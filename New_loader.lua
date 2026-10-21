@@ -1,13 +1,21 @@
--- [HILICHURL SINGLETON & RE-ENTRY GUARD]
-if _G.HilichurlHubLoaded or (getgenv and getgenv().HilichurlHubLoaded) then
-    return
-end
+-- [HILICHURL RELOAD & RE-ENTRY HANDLER]
 if _G.HilichurlLoaderRunning or (getgenv and getgenv().HilichurlLoaderRunning) then
     return
 end
 
-local function _h_is_hub_present()
-    local names = { "HilichurlHubPanel", "HiliIcon", "Hilichurl_KeySystem", "HilichurlKeyLoader" }
+-- Clean up older script session if currently running (preserve settings)
+if _G.UnloadScript then
+    pcall(function() _G.UnloadScript(true) end)
+end
+if getgenv and getgenv()._BloxFruit_Cleanup then
+    pcall(function() getgenv()._BloxFruit_Cleanup(true) end)
+end
+_G.HilichurlHubLoaded = nil
+if getgenv then getgenv().HilichurlHubLoaded = nil end
+
+-- Remove any old leftover UIs across gethui, CoreGui, PlayerGui
+local function _h_clean_old_hub()
+    local names = { "HilichurlHubPanel", "HiliIcon", "Hilichurl_KeySystem", "HilichurlKeyLoader", "TitaniumHub" }
     local containers = {}
     pcall(function() if gethui then table.insert(containers, gethui()) end end)
     pcall(function() table.insert(containers, game:GetService("CoreGui")) end)
@@ -18,16 +26,13 @@ local function _h_is_hub_present()
     for _, c in ipairs(containers) do
         if c and typeof(c) == "Instance" then
             for _, n in ipairs(names) do
-                if c:FindFirstChild(n) then return true end
+                local old = c:FindFirstChild(n)
+                if old then pcall(function() old:Destroy() end) end
             end
         end
     end
-    return false
 end
-
-if _h_is_hub_present() then
-    return
-end
+pcall(_h_clean_old_hub)
 
 _G.HilichurlLoaderRunning = true
 if getgenv then getgenv().HilichurlLoaderRunning = true end
