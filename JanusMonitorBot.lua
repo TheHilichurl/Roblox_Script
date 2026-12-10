@@ -449,6 +449,7 @@ end
 local ALLOWED_MENTIONS_ALL = {
     parse = { "everyone", "roles", "users" }
 }
+local WEBHOOK_AVATAR_URL = "https://raw.githubusercontent.com/TheHilichurl/Roblox_Script/main/gai_alime_roblox.png"
 local questPayloadWrapper = {
     Url = "",
     Method = "POST",
@@ -456,7 +457,8 @@ local questPayloadWrapper = {
     Body = ""
 }
 local questBodyTable = {
-    username = "Janus NPC monitor",
+    username = "Gái Alime Roblox",
+    avatar_url = WEBHOOK_AVATAR_URL,
     content = "",
     allowed_mentions = ALLOWED_MENTIONS_ALL
 }
@@ -467,7 +469,8 @@ local testPayloadWrapper = {
     Body = ""
 }
 local testBodyTable = {
-    username = "Janus NPC monitor",
+    username = "Gái Alime Roblox",
+    avatar_url = WEBHOOK_AVATAR_URL,
     content = "",
     allowed_mentions = ALLOWED_MENTIONS_ALL
 }
