@@ -3982,26 +3982,6 @@ do
         end
     end
 
-    function fxOwner.warmStartTrigger(cat, weaponKey, comp)
-        if not cat then
-            return
-        end
-        local now = os.clock()
-        local _, lRoot = getCharRoot()
-        local p = lRoot and lRoot.Position or nil
-        if p and not hasForeignWindowNear(p) then
-            pushWindow(localWindows, 28, {
-                cat = cat,
-                weaponKey = weaponKey,
-                off = (comp == nil),
-                pos = p,
-                eff = "__warm_trigger__",
-                createdAt = now,
-                expire = now + 2.2,
-                radius = 110
-            })
-        end
-    end
 
     local SHARED_CROSS_EFFECTS = {
         ["blastlayer"] = true, ["spriteslice"] = true, ["trailslash"] = true,
@@ -4327,6 +4307,27 @@ do
             table.remove(list, 1)
         end
         list[#list + 1] = entry
+    end
+
+    function fxOwner.warmStartTrigger(cat, weaponKey, comp)
+        if not cat then
+            return
+        end
+        local now = os.clock()
+        local _, lRoot = getCharRoot()
+        local p = lRoot and lRoot.Position or nil
+        if p and not hasForeignWindowNear(p) then
+            pushWindow(localWindows, 28, {
+                cat = cat,
+                weaponKey = weaponKey,
+                off = (comp == nil),
+                pos = p,
+                eff = "__warm_trigger__",
+                createdAt = now,
+                expire = now + 2.2,
+                radius = 110
+            })
+        end
     end
 
     function fxOwner.detachColorLock(inst)
@@ -5258,7 +5259,22 @@ do
         end
 
         -- BƯỚC 2: PHÂN LOẠI MÀU ĐÚNG LOẠI VŨ KHÍ + TÊN VŨ KHÍ (khóa cứng Race nếu là VFX tộc)
-        local resolvedCat = classifier.isRaceVfxInstance(inst) and "Race" or inferredCat
+        local isRaceFx = classifier.isRaceVfxInstance(inst)
+        local resolvedCat = isRaceFx and "Race" or inferredCat
+        local preferLocalWinWeapon = false
+        -- Hiệu ứng mượn tên nhóm khác (vd: Spikey Trident sinh "Dough/Drip/Generic" dù không dùng trái Dough): ưu tiên localW thay vì tên part
+        if not isRaceFx and localW and localW.cat and localW.cat ~= "Race" then
+            if inst.Name == "Dough/Drip/Generic" or (resolvedCat ~= nil and resolvedCat ~= localW.cat and not ownedMatchCat) then
+                if localW.off then
+                    if cacheTop then
+                        ownedFolderComp[cacheTop] = "OFF"
+                    end
+                    return false, nil, nil
+                end
+                resolvedCat = localW.cat
+                preferLocalWinWeapon = true
+            end
+        end
         if not resolvedCat then
             if localW then
                 if localW.off then
@@ -5277,7 +5293,8 @@ do
             end
         end
 
-        local resolvedWKey = classifier.inferWeaponKeyFromInstance(inst, resolvedCat)
+        local resolvedWKey = (preferLocalWinWeapon and localW and localW.weaponKey)
+            or classifier.inferWeaponKeyFromInstance(inst, resolvedCat)
             or (localW and localW.cat == resolvedCat and localW.weaponKey)
             or nil
         local comp = resolvedCat and getCompiledFor(resolvedCat, resolvedWKey) or nil
@@ -5455,6 +5472,75 @@ do
         end
         pcall(syncQuickSubtreeIfNeeded, inst, comp)
         return "DONE"
+    end
+
+    -- Tô màu ĐỒNG BỘ ngay trước khi ParticleEmitter:Emit(N) chạy (khắc phục hoàn toàn SignalBehavior.Deferred của Roblox khiến các vụ nổ 1-lần như Dragonstorm Z/X, DragonTalon C bắn hạt màu gốc trước khi DescendantAdded kịp chạy)
+    function fxOwner.syncBeforeEmit(pe)
+        if not (state.running and pe and pe.Parent) or preSyncedInst[pe] ~= nil then
+            return
+        end
+        if pe.Name:sub(1, 9) == "ModSkinFx" then
+            return
+        end
+        local inOrigin = pe:IsDescendantOf(worldOrigin)
+        local inTerrain = (not inOrigin) and pe:IsDescendantOf(workspace.Terrain)
+        if inOrigin or inTerrain then
+            if inOrigin and (isIgnoredOriginDescendant(pe) or isOtherPlayersGhostStorage(pe)) then
+                return
+            end
+            if isMovementDashOrGeppo(pe) then
+                return
+            end
+            local rootCont = inTerrain and workspace.Terrain or worldOrigin
+            local cacheTop = findEphemeralCacheTop(pe, rootCont)
+            if cacheTop then
+                if foreignFolders[cacheTop] then
+                    return
+                end
+                local cachedComp = ownedFolderComp[cacheTop]
+                if cachedComp == "OFF" then
+                    return
+                elseif cachedComp ~= nil then
+                    syncQuickVisualNode(pe, cachedComp)
+                    return
+                end
+            end
+            local pos = getInstanceWorldPosition(pe)
+            local okOwn, comp = fxOwner.checkSpawn(pe, inTerrain, nil, pos, false)
+            if okOwn == true and comp then
+                syncQuickVisualNode(pe, comp)
+            end
+            return
+        end
+        local lChar = LocalPlayer.Character
+        if lChar and pe:IsDescendantOf(lChar) then
+            fxOwner.preColorCharSync(lChar, pe)
+        end
+    end
+
+    -- Cài hook __namecall siêu nhẹ chỉ bắt đúng method "Emit" trên ParticleEmitter (O(1) pass-through cho mọi lệnh khác, không cộng dồn khi chạy lại script)
+    do
+        local env = getfenv()
+        local _hookmm = rawget(env, "hookmetamethod")
+        local _getncm = rawget(env, "getnamecallmethod")
+        local _newcc = rawget(env, "newcclosure")
+        _G.__ModSkinSyncBeforeEmit = fxOwner.syncBeforeEmit
+        if type(_hookmm) == "function" and type(_getncm) == "function" and not _G.__ModSkinEmitHookInstalled then
+            _G.__ModSkinEmitHookInstalled = true
+            local oldNc
+            local wrapFn = function(self, ...)
+                if _getncm() == "Emit" and typeof(self) == "Instance" and self.ClassName == "ParticleEmitter" then
+                    local cb = _G.__ModSkinSyncBeforeEmit
+                    if cb then
+                        pcall(cb, self)
+                    end
+                end
+                return oldNc(self, ...)
+            end
+            pcall(function()
+                oldNc = _hookmm(game, "__namecall", type(_newcc) == "function" and _newcc(wrapFn) or wrapFn)
+            end)
+        end
     end
 
     function fxOwner.preColorCharSync(char, inst)
@@ -6796,8 +6882,9 @@ local function createUI()
     screenGui.ResetOnSpawn = false
     screenGui.Enabled = not state.uiHidden
     screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    if type(syn) == "table" and type(syn.protect_gui) == "function" then
-        pcall(syn.protect_gui, screenGui)
+    local _syn = rawget(getfenv(), "syn")
+    if type(_syn) == "table" and type(_syn.protect_gui) == "function" then
+        pcall(_syn.protect_gui, screenGui)
     end
     screenGui.Parent = resolveGuiParent()
 
@@ -8038,8 +8125,11 @@ local function createUI()
             local triple = colorToHexString(getSlotColor(state.activeTab, 1))
                 .. ", " .. colorToHexString(getSlotColor(state.activeTab, 2))
                 .. ", " .. colorToHexString(getSlotColor(state.activeTab, 3))
-            local clipFn = (type(setclipboard) == "function" and setclipboard)
-                or (type(toclipboard) == "function" and toclipboard)
+            local _env = getfenv()
+            local _setclip = rawget(_env, "setclipboard")
+            local _toclip = rawget(_env, "toclipboard")
+            local clipFn = (type(_setclip) == "function" and _setclip)
+                or (type(_toclip) == "function" and _toclip)
                 or nil
             local copied = false
             if clipFn then
@@ -8351,7 +8441,10 @@ local function createUI()
     end
 
     trackConn(closeBtn.MouseButton1Click:Connect(destroyAll))
-    _G.__ModSkinCleanup = destroyAll
+    _G.__ModSkinCleanup = function()
+        _G.__ModSkinSyncBeforeEmit = nil
+        destroyAll()
+    end
 
     do
         local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
