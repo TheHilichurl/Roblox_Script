@@ -150,6 +150,7 @@ local state = {
     stripPartTextures = false,
     impactDetailsEnabled = true,
     iconColorEnabled = true,
+    transformColorEnabled = true,
     uiHidden = false,
     activeTab = "Fruit",
     lastCastCategory = nil,
@@ -193,24 +194,24 @@ local weaponCfg = {
         Melee = {
             "Dragon Talon", "Godhuman", "Sanguine Art", "Electric Claw",
             "Sharkman Karate", "Death Step", "Superhuman", "Dragon Breath",
-            "Water Kung Fu", "Electro", "Dark Step", "Combat", "Divine Art"
+            "Water Kung Fu", "Electro", "Dark Step", "Advanced Combat", "Combat", "Divine Art"
         },
         Sword = {
             "Shark Anchor", "Cursed Dual Katana", "True Triple Katana", "Dragonheart",
-            "Dark Blade", "Hallow Scythe", "Fox Lamp", "Gravity Blade",
+            "Dark Blade", "Triple Dark Blade", "Hallow Scythe", "Fox Lamp", "Gravity Blade",
             "Spikey Trident", "Tushita", "Yama", "Buddy Sword",
             "Canvander", "Dark Dagger", "Midnight Blade", "Rengoku",
             "Saber", "Pole (2nd Form)", "Pole (1st Form)", "Dragon Trident",
             "Koko", "Twin Hooks", "Flail", "Bisento",
-            "Soul Cane", "Jitte", "Saddi", "Shisui", "Wando",
-            "Pipe", "Dual-Headed Blade", "Longsword", "Gravity Cane",
+            "Soul Cane", "Saishi", "Shizu", "Oroshi",
+            "Pipe", "Dual-Headed Blade", "Longsword",
             "Warden's Sword", "Shark Saw", "Trident", "Cutlass",
             "Katana", "Dual Katana", "Triple Katana", "Iron Mace",
-            "Sword of the Brat"
+            "The Sword Of The Brat"
         },
         Gun = {
-            "Skull Guitar", "Soul Guitar", "Dragonstorm", "Kabucha",
-            "Venom Bow", "Serpent Bow", "Acidum Rifle", "Bizarre Rifle",
+            "Skull Guitar", "Dragonstorm", "Kabucha",
+            "Venom Bow", "Acidum Rifle", "Bizarre Revolver",
             "Bazooka", "Dual Flintlock", "Cannon", "Flintlock",
             "Magma Blaster", "Musket", "Refined Slingshot", "Slingshot"
         },
@@ -221,40 +222,225 @@ local weaponCfg = {
             "Phoenix", "Pain", "Gravity", "Sound", "Magma", "Flame",
             "Light", "Ice", "Dark", "Sand", "Quake", "Love",
             "Spider", "Ghost", "Diamond", "Creation", "Eagle", "Rubber",
-            "Barrier", "Bomb", "Smoke", "Spike", "Spin", "Rocket"
+            "Barrier", "Blade", "Magnet", "Bomb", "Smoke", "Spike", "Spin", "Rocket"
         },
         Race = {
             "Draco", "Angel", "Shark", "Cyborg", "Ghoul", "Mink", "Human"
         }
     },
     aliases = {
+        -- Shark Anchor (Anchor.Z & Anchor.X)
         anchor = "sharkanchor", anchoreffects = "sharkanchor", anchorstartpoint = "sharkanchor",
         anchorgroundimpact = "sharkanchor", sharkmodel = "sharkanchor", sharkgroundwater = "sharkanchor",
         groundexplosionsplashstart = "sharkanchor", downslamgroundhit = "sharkanchor", shieldbreakimpact = "sharkanchor",
+        upperslash = "sharkanchor", upperslashimpact = "sharkanchor", upperslashimpact2 = "sharkanchor",
+        downslashimpact = "sharkanchor", downslashimpact2 = "sharkanchor",
+        groundimpactspark = "sharkanchor", groundcut = "sharkanchor",
+        explosionstartimpact = "sharkanchor", explosionstartimpact2 = "sharkanchor", explosionimpact = "sharkanchor",
+        -- Swords (full dump mapping including renamed Shizu/Saishi/Oroshi/Flail/Gravity Blade)
+        cdk = "curseddualkatana", cdkzrelease = "curseddualkatana",
+        ttk = "truetriplekatana",
+        yoru = "darkblade", yoru2 = "darkblade", yoruslice = "darkblade",
+        darkbladedash = "darkblade", darkbladeheld = "darkblade",
+        jitte = "flail", smokeapparition = "flail", smokeleopard = "flail", smoketeleport = "flail",
+        gravitycane = "gravityblade",
+        scythe = "hallowscythe",
+        hookedblades = "twinhooks", hbgrabbed = "twinhooks",
+        spikeytrident2 = "spikeytrident", doughtrident = "spikeytrident", doughhurricane = "spikeytrident",
+        rengokuv2 = "rengoku", midnightblade2 = "midnightblade",
+        shisui = "shizu", shisui2 = "shizu", shisuicharge = "shizu", shisuiz = "shizu", shisuix = "shizu",
+        saddi = "saishi", saddi2 = "saishi", saddicharge = "saishi", saddiz = "saishi", saddix = "saishi",
+        wando = "oroshi", wandocharge = "oroshi", wandodragon = "oroshi", wandoheld = "oroshi", continuousslashing = "oroshi",
+        saber2 = "saber", purplesaber = "canvander", purpleslashtint = "canvander", purpledash = "canvander",
+        koko2 = "koko", electricstab = "koko", injectionshot = "koko",
+        sharksaw2 = "sharksaw",
+        bisentov12 = "bisento", bisentov22 = "bisento", bisentoball = "bisento",
+        wardenssword2 = "wardenssword",
+        buddy = "buddysword",
+        soulcane2 = "soulcane", swordcanez = "gravityblade",
+        dragontrident2 = "dragontrident",
+        tushita2 = "tushita", yama2 = "yama",
+        trident2 = "trident", waterpulse = "trident",
+        pipe2 = "pipe",
+        dualkatana2 = "dualkatana", dualtornado = "dualkatana",
+        dualheadedblade2 = "dualheadedblade",
+        triplekatana2 = "triplekatana", triplex = "triplekatana", triplexprojectile = "triplekatana",
+        polev2 = "pole2ndform",
+        swordofthebrat = "theswordofthebrat",
+        -- Guns (full dump mapping)
+        dragongatling = "dragonstorm",
+        soulguitar = "skullguitar", guitarm = "skullguitar", guitarz = "skullguitar", guitarx = "skullguitar", soulorb = "skullguitar",
+        skullx = "skullguitar", doubleswirlybeam1 = "skullguitar", basicbeam1 = "skullguitar", pulsingbeam = "skullguitar",
+        spiralinner = "skullguitar", spiralouter = "skullguitar",
+        guitarxbloom = "skullguitar", guitarxcolorinvert = "skullguitar", guitarxlines = "skullguitar", guitarzcolorinvert = "skullguitar",
+        serpentbow = "venombow",
+        bizarrerifle = "bizarrerevolver", bizarreholdeffect = "bizarrerevolver", bizarreprojectile = "bizarrerevolver",
+        bizarrezexplosion = "bizarrerevolver",
+        dualflintlocks = "dualflintlock", dualflintlocksx = "dualflintlock", dualflintlocksx2 = "dualflintlock",
+        acidum = "acidumrifle", acidprojectile = "acidumrifle", acidriflex = "acidumrifle",
+        bazookaeffects = "bazooka", bazookaexplosion = "bazooka",
+        cannonbombeffect = "cannon", cannonchaineffect = "cannon", cannonexplosioneffect = "cannon",
+        flintlockxeffect = "flintlock", flintlockzeffect = "flintlock", flintlockzexplosion = "flintlock", flintlockzhold = "flintlock",
+        kabuchaxdragon = "kabucha", kabuchaxhold = "kabucha", kabuchazexplosion = "kabucha", kabuchazholdeffect = "kabucha",
+        magmagun = "magmablaster",
+        musketarroweffect = "musket", musketarrowholdeffect = "musket", musketexplosioneffect = "musket", musketz1 = "musket", musketz2 = "musket",
+        refinedoctopusholdeffect = "refinedslingshot", refinedslingshotbomb = "refinedslingshot",
+        octopusholdeffect = "slingshot", slingshotbomb = "slingshot", slingshotzboom = "slingshot", octograb = "slingshot",
+        -- Melees
         talon = "dragontalon", dragonheadtween = "dragontalon", dragonclaw = "dragonbreath",
-        cdk = "curseddualkatana", ttk = "truetriplekatana", yoru = "darkblade",
-        polev2 = "pole2ndform", dragongatling = "dragonstorm",
-        guitarm = "soulguitar", guitarz = "soulguitar", guitarx = "soulguitar", soulorb = "soulguitar",
-        skullx = "skullguitar", kabuchaxdragon = "kabucha",
-        superhumanv2 = "godhuman", electrov2 = "electricclaw", electricstab = "electricclaw",
+        superhumanv2 = "godhuman", shv2cgrabbed = "godhuman", shv2zfinaltrigger = "godhuman",
+        electrov2 = "electricclaw",
         sharkman2 = "sharkmankarate", sharkman = "sharkmankarate",
         wkffistfx = "waterkungfu", fishmankarate = "waterkungfu", karatez = "waterkungfu",
-        blackleg = "darkstep", deathstep2 = "deathstep", combat2 = "combat", combat2v2 = "combat",
+        blackleg = "darkstep", blacklegzreleaser = "darkstep", blacklegzreleaser2 = "darkstep", blegtrailbody = "darkstep",
+        deathstep2 = "deathstep", combat2 = "combat",
+        combat2v2 = "advancedcombat", advcombatarcchunk = "advancedcombat", advcombatfloatrock = "advancedcombat", advcombatspike = "advancedcombat",
+        -- Fruits
         dragon2 = "dragon", dragonfruit = "dragon", dragoneastern = "dragon", dragonwestern = "dragon",
         dragonflight = "dragon", dragonmover = "dragon", dragonhitbox = "dragon",
         dragonxeffect = "dragon", dragonxdash = "dragon", dragontrailingcylinder = "dragon",
         opeope = "control", opefruit = "control", controlrework = "control",
         mochimochi = "dough", fiendyeti = "yeti", dino = "trex", lightning2 = "lightning",
         lightningfruit = "lightning", diamondrework = "diamond", bomb2 = "bomb",
-        love2 = "love", spin2 = "spin", ice1 = "ice", sand1 = "sand", revive = "ghost",
+        love2 = "love", spin2 = "spin", ice1 = "ice", sand1 = "sand",
+        revive = "ghost", revive2 = "ghost", snow = "blizzard",
+        string = "spider", paw = "pain", door = "portal", gravity2 = "gravity",
+        soul = "spirit", chop = "blade", hellfire = "gas", werewolf = "tiger", empyrean = "kitsune",
+        magma1 = "magma", light2 = "light", quakev1 = "quake", phoenix1 = "phoenix",
+        flame2blast = "flame", flame2bomb = "flame", flamebeampro = "flame",
+        flamebullet = "flame", flameeruption = "flame", flameexplosionmesh = "flame", flamex = "flame", dimensionslash = "dark",
+        -- Races
         skypiean = "angel", fishman = "shark", dracorace = "draco", dracotail = "draco", dracowing = "draco",
-        cyborgdrone = "cyborg", cyborgjump = "cyborg", leechvfx = "ghoul"
+        cyborgdrone = "cyborg", cyborgjump = "cyborg", leechvfx = "ghoul",
+        -- Auto-mined unique cloned asset names from game_dump.json (zero Fruit/NPC collision)
+        cdkcursedaura = "curseddualkatana", cdkslayerbloom = "curseddualkatana", cdkslayertint = "curseddualkatana", electrosmog = "curseddualkatana",
+        pixietrail = "curseddualkatana", slayercharge = "curseddualkatana", slayerhit = "curseddualkatana", tornadoexplosion = "curseddualkatana",
+        groundwindfx = "twinhooks", hookbeam = "twinhooks", hookbeaml = "twinhooks", hookbeamr = "twinhooks",
+        hookedbladeskick = "twinhooks", impacthooks = "twinhooks", spinninghooks = "twinhooks", spinninghooksground = "twinhooks",
+        whipwhirlparticles = "twinhooks", barrageimpact1 = "tushita", barrageimpact2 = "tushita", barrageimpact3 = "tushita",
+        finalimpactstart = "tushita", redtornado = "yama", hallowslash = "hallowscythe", scytherings = "hallowscythe",
+        scytherings2 = "hallowscythe", darkdaggerprojectile = "darkdagger", darkdaggerthrust = "darkdagger", trislash = "darkdagger",
+        bigmidcast = "dragontrident", shootexplosion = "dragontrident", whirpool = "dragontrident", orbhit = "foxlamp",
+        stafforb = "foxlamp", doughrope = "spikeytrident", mochiswirl = "spikeytrident", dashmesh1 = "spikeytrident",
+        dashmesh2 = "spikeytrident", heatslash2 = "buddysword", purpleslash = "canvander", bladeflame2 = "rengoku",
+        slasheshrp = "saishi", ringhalf1 = "shizu", multitargetslashvfx = "wardenssword", slashgroundvfx = "wardenssword",
+        tornadowind = "wardenssword", beforerocks = "truetriplekatana", startbefore = "truetriplekatana", tornadobefore = "truetriplekatana",
+        dashtrailflame = "dragonheart", armball = "bisento", cloudfly = "pole1stform", tornadopart = "dualkatana",
+        tornadoe = "dualheadedblade", spinimpact = "sharkanchor", spinimpact2 = "sharkanchor", spinimpact3 = "sharkanchor",
+        spinstart = "sharkanchor", beginingfloorflame = "dragonstorm", colorcorrectionshot = "dragonstorm", dragoncrackle = "dragonstorm",
+        dragonexplode = "dragonstorm", dragonexplodefinale = "dragonstorm", dragonexplodegrandfinale = "dragonstorm", floorfirecharge = "dragonstorm",
+        floorflame = "dragonstorm", floorflametriangle = "dragonstorm", floorglow = "dragonstorm", floorshockwavemodel = "dragonstorm",
+        floorshockwaveparticles = "dragonstorm", floorshoot = "dragonstorm", orbappear = "dragonstorm", postsplitenable = "dragonstorm",
+        presplit = "dragonstorm", presplitenable = "dragonstorm", trailwindup = "dragonstorm", birdapear = "kabucha",
+        birdimpact = "kabucha", birdshoot = "kabucha", firebird = "kabucha", floormagma = "magmablaster",
+        floorminimagma = "magmablaster", minifloormagma = "magmablaster", minimagma = "magmablaster", smallvolcanoe = "magmablaster",
+        disapearkraken = "refinedslingshot", kraken = "refinedslingshot", minioctograb = "refinedslingshot", minioctopus = "refinedslingshot",
+        octopus = "slingshot", soulabsorb = "skullguitar", soulguitarz = "skullguitar", hominghydra = "venombow",
+        poisonstart = "venombow", shockwavepoison = "venombow", snakehead = "venombow", xsnakehead = "venombow",
+        beamparticlesmodel = "dualflintlock", blackholeimpact = "sanguineart", ghoultentacle = "sanguineart", holdhandgrab = "sanguineart",
+        smalltentacleimpact = "sanguineart", startgrabimpact = "sanguineart", tentacleaura = "sanguineart", tentacleportal = "sanguineart",
+        tentacleportalimpact = "sanguineart", clonehitimpact = "sharkmankarate", clonehitimpact2 = "sharkmankarate", clonetrail = "sharkmankarate",
+        fishmanc = "sharkmankarate", fishmanz = "sharkmankarate", groundwater = "sharkmankarate", screencolorsfc = "sharkmankarate",
+        screencolorsfx = "sharkmankarate", sharkringbeam = "sharkmankarate", smallwatertrailmodel = "sharkmankarate", waterbubble = "sharkmankarate",
+        waterclone = "sharkmankarate", waterclonesholder = "sharkmankarate", waterpalm = "sharkmankarate", watertrail = "sharkmankarate",
+        afterpunchfx = "godhuman", bluestreaks = "godhuman", chargewindtrail = "godhuman", finalpunch = "godhuman",
+        pouncerush = "godhuman", punchburst = "godhuman", punchspike = "godhuman", scintillantpunch = "godhuman",
+        slashpartright = "godhuman", starkcc = "godhuman", stomprings = "godhuman", thickwindbeam = "godhuman",
+        electricpulse = "electricclaw", electricrumble = "electricclaw", electroexplosionshock = "electricclaw", electrojumpimpact = "electricclaw",
+        electrojumpshock = "electricclaw", electrojumpwave = "electricclaw", electrorumbleafterwind = "electricclaw", electrorumbleafterwind2 = "electricclaw",
+        electroslice = "electricclaw", electrozag = "electricclaw", lightningaftershock = "electricclaw", lightningafterspark = "electricclaw",
+        lightningctrail = "electricclaw", lightningspintrail = "electricclaw", beamclouds = "divineart", beamexplosionimpact = "divineart",
+        beamstartground = "divineart", borderclouds = "divineart", bordertrail = "divineart", chainbreak = "divineart",
+        cloneaura = "divineart", clonechain = "divineart", cloneoutimpact = "divineart", cloudreflection = "divineart",
+        cloudsend = "divineart", dashhitimpact = "divineart", distortioncontainer = "divineart", domeexplosion = "divineart",
+        hakaiimpact = "divineart", maindomainsphere = "divineart", prehakaiimpact = "divineart", rapidslashes = "divineart",
+        rapidslashes2 = "divineart", rapidslashes3 = "divineart", sphereareaimpact = "divineart", sphereareastars = "divineart",
+        spherebeams = "divineart", teleportgroundcrack = "divineart", thunderbolthand = "divineart", timeorb = "divineart",
+        timeorbbreakimpact = "divineart", beampartmodel = "dragontalon", firebrush2 = "dragontalon", screencolordfv2 = "dragontalon",
+        screencolordfv3 = "dragontalon", screencolordt = "dragontalon", clawhold = "dragonbreath", clawhold1weld = "dragonbreath",
+        clawhold2weld = "dragonbreath", clawholdweldhold = "dragonbreath", blacklegspinthing = "darkstep", puddlesource = "waterkungfu",
+        tonguestab = "waterkungfu", watearball1weld = "waterkungfu", watearball2weld = "waterkungfu",
+        -- [Auto-mined 100%-unique Fruit & Race VFX aliases from game_dump.json]
+        adsmokep = "magma", arcsteelmagnetmodel = "magnet", armsideauraarcsteel = "magnet", barrierc = "creation", barrierv = "creation",
+        barrierx = "creation", bigghost = "pain", blackholebamp = "gravity", blackholebampweld = "gravity", bladevisual = "blade",
+        blizzardevent = "blizzard", bombball = "bomb", boomsand = "sand", buddhaleap = "buddha", buddhatransform = "buddha",
+        chainsawglow = "gas", chopglow = "blade", cometmodel = "draco", controlc = "control", controlcce = "control",
+        controlm1fx = "control", controlvindicators = "control", controlxshaderscreen = "control", creationc = "creation", creationzholding = "creation",
+        crossroadssky = "portal", crowdashcone = "shadow", crown1 = "spider", darkbomb = "dark", darkbombcharge = "dark",
+        darkgrab = "dark", darkvortex = "dark", dashflame = "kitsune", dashflameend = "kitsune", dinotail = "trex",
+        discoball = "sound", discobeam = "sound", doughwheel = "dough", dracofieldcc = "draco", dracorb = "draco",
+        dragonclienthitboxpart = "dragon", dragondashtrail = "dragon", dragondragparticles = "dragon", dragonexplosion = "dragon", dragongrabinitiate = "dragon",
+        dragonhitboxesclient = "dragon", dragonrainprojectile = "dragon", dragontrailingcylinderpart = "dragon", dragonwallimpact = "dragon", dragonx = "dragon",
+        dragonxvisuals = "dragon", dronemodel = "cyborg", eeriefogplane = "shadow", enkaiball = "flame", enkaicharge = "flame",
+        explosionspikebeam = "spider", eyetigerl = "tiger", eyetigerr = "tiger", falcon = "eagle", falcontapeffect = "eagle",
+        featherhiteffect = "ghoul", featherspawn = "ghoul", fierybulletlaunchsound = "leopard", fireflakes = "dragon", fireflieblur = "flame",
+        fireflyball = "flame", flame2 = "flame", flameaura2 = "dragon", flameauraorbit = "kitsune", flamemark = "dough",
+        flyrockfolderdragon = "dragon", flyrockfolderdragon2 = "dragon", focustrailfolderdragon2 = "dragon", freezebody = "ice", freezebodythin = "ice",
+        gasarea = "gas", gasareamouth = "gas", gasareasword = "gas", gasring = "gas", gastrail = "gas",
+        gattlingdust = "rubber", gattlingrings = "rubber", gear2effect = "rubber", gear2ring = "rubber", gepporing = "mammoth",
+        ghostmodel = "pain", ghostpart = "pain", ghostpartbig = "pain", giantstringhead = "spider", giantstringimpact = "spider",
+        giantstringsegment = "spider", giantstringsegmentshell = "spider", giantstringtrack = "spider", glidefeathers = "angel", glidewinds = "angel",
+        gravitycolor = "gravity", gravityfloor = "gravity", gravityx = "gravity", gravityz = "gravity", groundburnfolderdragon = "dragon",
+        groundflamebeam = "kitsune", groundflameend = "kitsune", groundflametrail2 = "kitsune", groundflametrail2end = "kitsune", groundgasbig = "magnet",
+        groundlavacrackexplosion = "trex", groundslice = "control", groundsliceexplosion = "control", groundspawn = "dark", healmote = "spirit",
+        heartbig = "love", heartsmall = "love", hybridtransformeffects = "phoenix", hybridtransformsound = "phoenix", hydrahead = "venom",
+        hydralandblast = "venom", hydraseekerblast = "venom", icebeam = "spirit", icebeamhit = "spirit", icebeamstart = "spirit",
+        icebox = "ice", icedragon = "ice", icedragonhead = "ice", icemist = "spirit", icepath = "ice",
+        iceradius = "ice", icerockexplosion = "ice", icespear = "ice", icespearshockwave = "ice", icespike = "spirit",
+        icez = "ice", kitsunefruitvfxcolor = "kitsune", kitsunetail = "kitsune", kneelaura = "angel", kneelfx = "angel",
+        kneelimpact = "angel", lavabeammodel = "dragon", lavaexplosion = "trex", leopardfruitvfxcolor = "tiger", leopardrig = "leopard",
+        leopardrigclone = "leopard", leopardrigghost = "leopard", lifestealtrail = "ghoul", lightarrow = "light", lightawakeningv = "light",
+        lightcircles = "light", lightexplosion = "light", lightexplosion2 = "light", lightexplosion3 = "light", lightknockback = "light",
+        lightningflash = "rumble", lightninghit = "pain", lightningpart = "rumble", lightningprison = "rumble", lightningvortex = "rumble",
+        lightray = "light", lights = "gravity", lightswordexplode = "light", lightswordspawn = "light", lightv = "light",
+        magmaball = "magma", magmaballphysics = "magma", magmabody = "magma", magmac = "magma", magmagroundp = "magma",
+        magmahound = "magma", magmav = "magma", magmazleft = "magma", magmazright = "magma", magnetarms = "magnet",
+        magnetaura = "magnet", magnetauramodel = "magnet", magnetauramodel2 = "magnet", magnetcheld = "magnet", magnetctap = "magnet",
+        magnetevent = "magnet", magneteventenvironment = "magnet", magnetfjetpack = "magnet", magnetfjetpack2 = "magnet", magnetgrinddebris = "magnet",
+        magnethitaura = "magnet", magnetmodel = "magnet", magnetstormatmosphere = "magnet", magnetstormflash = "magnet", mammothaccessory = "mammoth",
+        mammothaccessoryjump = "mammoth", mammothdone = "mammoth", mammothsilhouette = "mammoth", minicrow = "shadow", minimusicalexplosion = "sound",
+        miniongastrail = "gas", momentumring = "cyborg", mouthflame = "dragon", mouthflame2 = "dragon", musicalblackhole = "sound",
+        musicalexplosion = "sound", musicalexplosionwindup = "sound", musicalplasma = "sound", musicalswipe = "sound", overheathit = "spider",
+        overheatlrslash = "spider", overheatrlslash = "spider", overheatwhip = "spider", overheatwhiptrail = "spider", overheatxshape = "spider",
+        painaura = "pain", painaura2 = "pain", painauradefault = "pain", painaurassjdefault = "pain", painaurassjmode = "pain",
+        painball = "pain", paincbeam = "pain", painfaces = "pain", painghost = "pain", painghostdisappear = "pain",
+        painsmoke = "pain", painvball = "pain", painzstarted = "pain", pawanimator = "pain", pawjail = "pain",
+        pawjailscreen = "pain", pawteleport = "pain", pesado = "sand", pesadoboom = "sand", pesadowave = "sand",
+        phoenixexpandingsphere = "phoenix", phoenixhealing = "phoenix", pillarflame = "kitsune", pillarfolderdragon = "dragon", portala = "gravity",
+        portalb = "gravity", portalcdeptheffect = "portal", portalchainattachment = "portal", portalchainattachment0 = "portal", portalchainattachment1 = "portal",
+        portalchainbeam = "portal", portaldashlines = "portal", portalstartimpact = "dragon", portalvcolorcontrast = "portal", portalvcolorflash = "portal",
+        portalxambience = "portal", portalxcolor = "portal", portalzbloom = "portal", portalzcolorinvert = "portal", prepareflame2bomb = "flame",
+        projectilefolderdragon = "dragon", projectilefolderdragon2 = "dragon", quakecrack = "quake", quakefinal = "quake", quakefistcrack = "quake",
+        quakepull = "quake", quakepulse = "quake", quakeradial = "quake", quakerocks = "quake", quakescreen = "quake",
+        quaketrail = "quake", raskypieangliding = "angel", redkitsune = "kitsune", redkitsuneatmosphere = "kitsune", redkitsuneblur = "kitsune",
+        refreshingkitsunetail = "kitsune", righeart = "love", rockflame = "dragon", rockflame2 = "dragon", roomgrow = "control",
+        roomshaderscreen = "control", ropecontainer = "dough", rumblec = "rumble", rumblez = "rumble", sandc = "sand",
+        sandslash = "sand", sandv = "sand", sandwall = "sand", sandx = "sand", sandz = "sand",
+        screencolorpaint = "pain", shadowabsorbpart = "shadow", shadowauraattachment = "shadow", shadowmissile = "shadow", shadowoverlay = "shadow",
+        shadowpuff = "shadow", shadowvburst = "shadow", shadowvcolorcorrection = "shadow", shadowxexplode = "shadow", shadowzbegin = "shadow",
+        shineexplosion = "light", shineflight = "light", sideflamemodel = "dragon", sliceball = "control", slicegroundbeam = "control",
+        slices = "mammoth", slices1ground = "mammoth", slices2 = "mammoth", slices2ground = "mammoth", smoke2 = "gravity",
+        smokearea = "smoke", smokeback = "mammoth", smokeblast = "smoke", smokefly = "smoke", smokehumanoid = "shadow",
+        smokelayer = "gravity", snowballsmall = "yeti", snowweld = "yeti", soundfruitmaxaura = "sound", soundmesh = "sound",
+        soundvbloom = "sound", soundvcolorcontrast = "sound", soundvcolorinvert = "sound", sparksring = "mink", spawnaura = "creation",
+        spawnimpact = "control", speedmote = "spirit", spikeball = "spike", spikeground = "mammoth", spikeshock = "mammoth",
+        splashring = "shark", spring = "spring", startspotlight = "sound", stringarchbeam = "spider", stringc = "spider",
+        stringcagesummonray = "spider", stringcasteffect = "spider", stringcurvemesh = "spider", stringf = "spider", stringflight = "spider",
+        stringflightshockwave = "spider", stringhold = "spider", stringline = "spider", stringnewx = "spider", strings = "spider",
+        stringspindecal = "spider", stringv = "spider", stringwind = "spider", stringx = "spider", stringz = "spider",
+        strongpawsplosion = "pain", sunlight = "dragon", tailflame = "kitsune", tailflamesmall = "kitsune", thorcloud = "rumble",
+        thornmodel = "draco", threadultspawn = "spider", tier3aurasidearcsteel = "magnet", tigeratmosphere = "tiger", tigerblur = "tiger",
+        tigercce = "tiger", tigerclone = "tiger", tigerstart = "tiger", tremorcrack = "quake", tremorspike = "quake",
+        trexbossgroundmeteorexplosion = "trex", trexbossmeteor = "trex", trexbossmeteorexplosion = "trex", ulthydrahead = "venom", ulthydraheadsmall = "venom",
+        underwaterbubbles = "shark", venombolt = "venom", venomwind = "venom", venomwind2 = "venom", venomxbezier = "venom",
+        venomxblast = "venom", venomxshotgun = "venom", venomzblast = "venom", venomzstart = "venom", wallspawn = "gravity",
+        worldofdarkness = "dark", xportalsurround = "portal", xspikes = "portal", yetiflooreffects = "yeti",
     },
     selected = { Sword = {}, Gun = {}, Fruit = {}, Melee = {}, Race = {} },
     adjust = { Sword = {}, Gun = {}, Fruit = {}, Melee = {}, Race = {} },
     recent = {},
     hsv = {},
-    activeKey = { Sword = "sharkanchor", Gun = "soulguitar", Fruit = "dragon", Melee = "dragontalon", Race = "draco" },
+    activeKey = { Sword = "sharkanchor", Gun = "skullguitar", Fruit = "dragon", Melee = "dragontalon", Race = "draco" },
     displayNames = {},
     lastCastKey = {}
 }
@@ -405,6 +591,8 @@ local function getSelectedSkinFor(cat, rawKey)
     return nil
 end
 
+local fxOwner = {}
+
 local function setSelectedSkinFor(cat, rawKey, themeOrNil)
     if not cat then
         return
@@ -417,6 +605,9 @@ local function setSelectedSkinFor(cat, rawKey, themeOrNil)
     local wk = (type(rawKey) == "string" and rawKey ~= "") and normalizeWeaponKey(rawKey) or getActiveWeaponKey(cat)
     if wk and wk ~= "" then
         tbl[wk] = themeOrNil or false
+    end
+    if fxOwner and fxOwner.onSkinColorChanged then
+        pcall(fxOwner.onSkinColorChanged, cat, wk, themeOrNil)
     end
 end
 
@@ -1225,7 +1416,7 @@ end
 -- ============================================================================
 -- NHẬN DIỆN LOẠI VŨ KHÍ & MEMOIZATION O(1) + ĐỒNG BỘ *FruitVFXColor
 -- ============================================================================
-local fxOwner = {}
+-- fxOwner forward-declared above
 local function getCompiledFor(cat, wKey)
     if not cat then
         return nil
@@ -1274,38 +1465,50 @@ do
     }
 
     local SWORD_FOLDER_KEYS = {
-        "curseddualkatana", "dragonheart", "dragontrident", "darkblade", "midnightblade",
+        "curseddualkatana", "cdkzrelease", "dragonheart", "dragontrident", "darkblade", "midnightblade",
         "gravityblade", "gravitycane", "foxlamp", "hallowscythe", "scythe", "sharkanchor",
         "anchoreffects", "anchorstartpoint", "anchorgroundimpact", "sharkmodel", "sharkgroundwater",
-        "groundexplosionsplashstart", "downslamgroundhit", "shieldbreakimpact", "spikeytrident",
-        "doughhurricane", "doughtrident", "buddysword", "canvander", "darkdagger", "twinhooks", "hookedblades",
-        "tushita", "yama", "truetriplekatana", "triplekatana", "triplex", "saddi", "shisui", "wando", "saber", "purplesaber",
-        "rengoku", "koko", "flail", "jitte", "bisento", "pole1stform", "pole2ndform", "polev2", "soulcane", "yoru",
-        "swordofthebrat", "dualheadedblade", "dualkatana", "ironmace", "longsword", "pipe", "sharksaw",
-        "trident", "wardenssword", "swordcane", "swordteleport", "dimensionslash", "weaponreworks", "cutlass", "katana"
+        "groundexplosionsplashstart", "downslamgroundhit", "shieldbreakimpact",
+        "upperslash", "upperslashimpact", "downslashimpact", "groundimpactspark", "groundcut",
+        "explosionstartimpact", "explosionimpact",
+        "spikeytrident", "doughhurricane", "doughtrident", "buddysword", "canvander", "darkdagger",
+        "twinhooks", "hookedblades", "hbgrabbed",
+        "tushita", "yama", "truetriplekatana", "triplekatana", "triplex",
+        "saddi", "saishi", "saddicharge", "shisui", "shizu", "shisuicharge",
+        "wando", "oroshi", "wandocharge", "continuousslashing", "wandodragon",
+        "saber", "purplesaber", "purpleslashtint", "purpledash",
+        "rengoku", "koko", "electricstab", "injectionshot",
+        "flail", "jitte", "smokeapparition", "bisento", "bisentoball",
+        "pole1stform", "pole2ndform", "polev2", "soulcane", "yoru",
+        "theswordofthebrat", "swordofthebrat", "dualheadedblade", "dualkatana", "dualtornado",
+        "ironmace", "longsword", "pipe", "sharksaw", "trident", "waterpulse",
+        "wardenssword", "swordcane", "swordteleport", "weaponreworks", "cutlass", "katana"
     }
     local GUN_FOLDER_KEYS = {
         "dragonstorm", "dragongatling", "skullguitar", "soulguitar", "kabuchaxdragon", "kabucha",
-        "guitarm", "guitarz", "guitarx", "skullx", "soulorb",
-        "acidum", "serpentbow", "venombow", "bizarrerifle", "bazooka",
-        "cannon", "dualflintlocks", "flintlock", "gunm1", "magmablaster", "musket", "refinedslingshot", "slingshot", "repeater"
+        "guitarm", "guitarz", "guitarx", "skullx", "soulorb", "doubleswirlybeam1", "basicbeam1", "pulsingbeam",
+        "acidum", "acidprojectile", "acidriflex", "serpentbow", "venombow",
+        "bizarrerifle", "bizarrerevolver", "bizarrezeffect", "bizarrezexplosion", "bizarreholdeffect", "bizarreprojectile",
+        "bazooka", "cannon", "dualflintlocks", "flintlock", "gunm1",
+        "magmablaster", "magmagun", "musket", "refinedslingshot", "slingshot", "octograb", "repeater"
     }
     local MELEE_FOLDER_KEYS = {
         "dragontalon", "dragonheadtween", "dragonclaw", "dragonbreath",
-        "sanguineart", "godhuman", "superhumanv2", "superhuman", "divineart",
-        "electricclaw", "electrov2", "electro", "electricstab",
-        "sharkman", "deathstep", "darkstep", "blackleg",
+        "sanguineart", "godhuman", "superhumanv2", "superhuman", "shv2", "divineart",
+        "electricclaw", "electrov2", "electro",
+        "sharkman", "deathstep", "darkstep", "blackleg", "blegtrail",
         "waterkungfu", "wkffistfx", "fishmankarate", "karatez",
-        "combat2", "combats"
+        "advancedcombat", "advcombat", "combat2", "combats"
     }
     local RACE_FOLDER_KEYS = {
-        "raceaura", "racev3aura", "racev3", "racev4", "racetransform", "raceawakening",
-        "raceeffects", "raceenergy", "wingv2", "dracorace", "dracowing", "dracotail",
-        "dracoaura", "dracorb", "dracofield", "dracotrial", "lifestealtrail",
-        "cyborgdrone", "cyborgjump", "leechvfx", "lightningring", "splashring",
-        "skypiean", "raskypiean", "glowingeyes", "tail7", "angelwing", "sharktail",
-        "waterbody", "energycore", "heavenlyblood", "heightenedsenses", "primordialreign",
-        "lastresort", "awakeningaura"
+        "raceaura", "racev3aura", "racev3", "racev4", "racetransform", "racetransformation",
+        "raceawakening", "raceauraeffect", "raceauracd", "raceeffects", "raceenergy", "wingv2",
+        "dracorace", "dracotail", "dracoaura", "dracorb", "dracofield", "dracofieldcc", "dracotrial",
+        "lifestealtrail", "cyborgdrone", "cyborgjump", "dronemodel", "momentumring",
+        "leechvfx", "lightningring", "splashring", "sparksring", "skypiean", "raskypiean",
+        "raskypieangliding", "glidefeathers", "glidewinds", "kneelaura", "kneelimpact", "kneelfx",
+        "underwaterbubbles", "angelwing", "sharktail", "minkelec", "minktail",
+        "ghoulcrow", "ghoulmask", "ghoulaura", "humanv4", "screensmoke"
     }
     local FRUIT_ANCHOR_PREFIXES = {
         "control", "opeope", "opefruit", "domain", "cdagger", "cfist", "xfist", "varenadimension",
@@ -1317,7 +1520,7 @@ do
         "bomb2", "mochimochi", "terror", "love2", "spin2", "ice1", "sand1", "doghouse", "tyrantcloudbreak", "dragon2", "dragonfruit", "dragoneastern", "dragonwestern",
         "dragonflight", "dragonmover", "dragonhitbox", "dragonxeffect", "dragonxdash",
         "dragontrailingcylinder", "focustrailfolderdragon2", "projectilefolderdragon2", "flyrockfolderdragon2",
-        "screencolordtec", "m1weldfor"
+        "screencolordtec", "m1weldfor", "dimensionslash"
     }
 
     -- Memoization caches: biến ~160 string.find + gsub thành tra bảng O(1)
@@ -1776,6 +1979,9 @@ do
         if bp and state.running then
             trackConn(bp.ChildAdded:Connect(function(ch)
                 if state.running and ch:IsA("Tool") then
+                    if fxOwner.onToolSwappedOrEquipped then
+                        fxOwner.onToolSwappedOrEquipped(ch)
+                    end
                     task.defer(syncNativeFruitVFXColors)
                 end
             end))
@@ -3063,10 +3269,21 @@ local function isDragonTalonColoredRibbon(inst)
     if not (inst and inst.Parent) then
         return false
     end
-    -- KHÔNG BAO GIỜ xóa Texture của Trail/Beam ở chế độ mặc định: Texture chứa kênh Alpha tạo vân/chi tiết mảnh bên trong dải;
-    -- xóa Texture sẽ biến cả dải Trail thành băng nhựa đặc kín 1 màu. Chỉ xóa khi người dùng chủ động bật "Xóa Tex: BẬT".
     if state.stripPartTextures then
         return inst:IsA("Trail") or inst:IsA("Beam")
+    end
+    -- Dải thân rồng Dragonheart (DashTrail / SpinTrail / HoldTrails) dùng ảnh lửa cam-đỏ nướng sẵn nên nếu giữ Texture sẽ không ra được màu trắng/xanh
+    if inst:IsA("Trail") then
+        local cur = inst.Parent
+        local depth = 0
+        while cur and cur ~= workspace and depth < 4 do
+            local cn = cur.Name
+            if cn == "DashTrail" or cn == "SpinTrail" or cn == "SpinTrail2" or cn == "HoldTrails" then
+                return true
+            end
+            cur = cur.Parent
+            depth = depth + 1
+        end
     end
     return false
 end
@@ -3173,8 +3390,88 @@ local function isSafeToStripMesh(inst)
     return true
 end
 
+-- Bộ đệm O(1) tên các quái đang tồn tại trong workspace.Enemies để chặn hiệu ứng mồ côi gắn tên quái trong _WorldOrigin (vd: SpikeBallFactory Staff, SpinCircle..., SpikeSpinDust...)
+local activeEnemyNameSet = {}
+local function rebuildEnemyNameSet()
+    table.clear(activeEnemyNameSet)
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, ch in ipairs(enemies:GetChildren()) do
+            local n = ch.Name
+            if type(n) == "string" and #n >= 4 then
+                activeEnemyNameSet[n] = true
+            end
+        end
+    end
+end
+do
+    rebuildEnemyNameSet()
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        trackConn(enemies.ChildAdded:Connect(function(ch)
+            local n = ch.Name
+            if type(n) == "string" and #n >= 4 then
+                activeEnemyNameSet[n] = true
+            end
+        end))
+        trackConn(enemies.ChildRemoved:Connect(function()
+            task.defer(rebuildEnemyNameSet)
+        end))
+    end
+end
+
+local function isNamedAfterEnemyOrForeignPlayer(inst, cacheTop)
+    local n1 = (cacheTop and cacheTop.Name) or (inst and inst.Name) or nil
+    if not n1 or #n1 < 5 then
+        return false
+    end
+    local myName = LocalPlayer.Name
+    if n1:find(myName, 1, true) then
+        return false
+    end
+    for eName in pairs(activeEnemyNameSet) do
+        local elen = #eName
+        if elen >= 5 and #n1 >= elen and n1:sub(-elen) == eName then
+            return true
+        end
+    end
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            local pn = plr.Name
+            local plen = #pn
+            if plen >= 5 and #n1 >= plen and n1:sub(-plen) == pn then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function isBlockedEnemyOrForeignChar(obj)
+    if typeof(obj) ~= "Instance" then
+        return false
+    end
+    local lChar = LocalPlayer.Character
+    if lChar and (obj == lChar or obj:IsDescendantOf(lChar)) then
+        return false
+    end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies and (obj == enemies or obj:IsDescendantOf(enemies)) then
+        return true
+    end
+    local npcs = workspace:FindFirstChild("NPCs")
+    if npcs and (obj == npcs or obj:IsDescendantOf(npcs)) then
+        return true
+    end
+    local chars = workspace:FindFirstChild("Characters")
+    if chars and obj:IsDescendantOf(chars) then
+        return true
+    end
+    return false
+end
+
 local function applyCompiledColor(inst, comp)
-    if not (inst and inst.Parent and comp) then
+    if not (inst and inst.Parent and comp) or isBlockedEnemyOrForeignChar(inst) then
         return
     end
     local role = getInstanceRole(inst)
@@ -3408,7 +3705,7 @@ do
                 scanPooledPartsNearPlayer(state.lastCastCategory, state.lastCastCompiled)
             end
 
-            if (now - lastSweepPassClock) >= 0.12 then
+            if (now - lastSweepPassClock) >= 0.08 then
                 lastSweepPassClock = now
 
                 -- Chỉ duyệt đúng tập pooledPartOwnerCat (O(số part đang hoạt động)) thay vì toàn bộ pooledParts
@@ -3900,6 +4197,8 @@ do
     local foreignWindows = {}
     local recentOwnEffClock = {}
     local recentForeignEffClock = {}
+    local recentOwnWeaponClock = {}
+    local recentForeignWeaponClock = {}
     local ownedFolderComp = setmetatable({}, { __mode = "k" })
     local foreignFolders = setmetatable({}, { __mode = "k" })
     local lastOwnActionAt = 0
@@ -3961,12 +4260,312 @@ do
 
     function fxOwner.onWeaponSwitched(newCat, newWeaponKey)
         local now = os.clock()
-        for i = 1, #localWindows do
+        for i = #localWindows, 1, -1 do
             local w = localWindows[i]
+            local isPrewarm = type(w.eff) == "string" and w.eff:sub(1, 8) == "prewarm."
             local diffWeapon = (w.cat ~= newCat) or (newWeaponKey ~= nil and newWeaponKey ~= "" and w.weaponKey ~= newWeaponKey)
-            if diffWeapon and w.expire > now + 0.12 then
-                w.expire = now + 0.12
+            -- Chỉ dọn cửa sổ đã hết hạn hoặc cửa sổ prewarm cũ; GIỮ NGUYÊN chiêu thật đang bay trong combo (TTK X, Anchor Z, Rengoku X...)
+            if now > (w.expire or 0) or (isPrewarm and diffWeapon) then
+                table.remove(localWindows, i)
             end
+        end
+        if newCat and newWeaponKey and newWeaponKey ~= "" then
+            weaponCfg.lastCastKey[newCat] = newWeaponKey
+            local newComp = getCompiledFor(newCat, newWeaponKey)
+            if state.lastCastCategory == newCat then
+                state.lastCastCompiled = newComp
+            end
+        end
+    end
+
+    -- =========================================================================
+    -- HỆ THỐNG ĐỔI MÀU MODEL BIẾN HÌNH (13 TRÁI — KHÔNG NHỰA, CHỈ LOCALPLAYER)
+    -- Tầng 1: SurfaceAppearance.Color (giữ nguyên ColorMap/NormalMap/RoughnessMap/MetalnessMap)
+    -- Tầng 2: Neon / ForceField / ParticleEmitter / Trail / Beam / PointLight
+    -- Tầng 3: MeshPart/SpecialMesh đời cũ -> giữ nguyên TextureID, tint nhẹ + Highlight bán trong suốt
+    -- Tầng 4: Snapshot đầy đủ thuộc tính gốc để hoàn nguyên 100% khi tắt hoặc chọn Mặc định
+    -- =========================================================================
+    local transformOrigProps = setmetatable({}, { __mode = "k" })
+    local transformHighlights = setmetatable({}, { __mode = "k" })
+    local TRANSFORM_RIG_HINTS = {
+        "fullbody", "bird", "tori", "wings", "hybridphoenixbf", "phoenixbf", "phoenixhybridmodel", "fullbodytori", "phoenix",
+        "westerndragonrig", "easternbloxfruitsdragon", "easterndragon", "dragonhybrid", "dragonhead", "dragonwest", "dragoneast", "dragonxvisuals", "dragon",
+        "empyrean", "kitsunetail", "kitsune", "armgalaxytransformed",
+        "yetirig", "fiendyeti", "redyeti", "yeticlone", "yetiflooreffects", "yeti",
+        "gasrig", "hellfire", "gasdomain", "groundgas", "hellfiregaseffects", "chainsawblade", "gas",
+        "buddhatransform", "buddha", "buddha2",
+        "hydrarig", "hydra", "venom",
+        "dinotail", "trex", "dino",
+        "mammothaccessory", "mammoth", "rigweld",
+        "tigerrig", "tigerclone", "leopardrig", "leopardrigclone", "leopard", "tiger", "werewolf",
+        "diamondshard", "diamond",
+        "eaglewings", "falconwings", "falconflight", "eagle",
+        "gear2effect", "gear2ring",
+        "beast", "hybrid"
+    }
+    local TRANSFORM_BODY_SKIP = {
+        HumanoidRootPart = true, Head = true, Torso = true, UpperTorso = true, LowerTorso = true,
+        LeftArm = true, RightArm = true, LeftLeg = true, RightLeg = true,
+        ["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true,
+        LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
+        RightUpperArm = true, RightLowerArm = true, RightHand = true,
+        LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true,
+        RightUpperLeg = true, RightLowerLeg = true, RightFoot = true
+    }
+
+    local function isTransformRigNode(inst, lChar)
+        if not (inst and lChar) then
+            return false
+        end
+        if inst:IsDescendantOf(lChar) then
+            if inst:FindFirstAncestor("EquippedWeapon") or inst:FindFirstAncestorOfClass("Tool") then
+                return false
+            end
+            if classifier.isRaceVfxInstance(inst) then
+                return false
+            end
+            local isTransformedAttr = lChar:GetAttribute("Transformed") == true
+                or lChar:GetAttribute("IsTransformed") == true
+                or lChar:FindFirstChild("FullBody") ~= nil
+                or lChar:FindFirstChild("Transformed") ~= nil
+                or lChar:FindFirstChild("buddhaTransform") ~= nil
+                or lChar:FindFirstChild("WesternDragonRig") ~= nil
+                or lChar:FindFirstChild("YetiRig") ~= nil
+                or lChar:FindFirstChild("GasRig") ~= nil
+                or lChar:FindFirstChild("TigerRig") ~= nil
+                or lChar:FindFirstChild("HydraRig") ~= nil
+            local cur = inst
+            local steps = 0
+            while cur and cur ~= lChar and steps < 7 do
+                local nk = normalizeWeaponKey(cur.Name)
+                if nk ~= "" then
+                    for i = 1, #TRANSFORM_RIG_HINTS do
+                        if nk:find(TRANSFORM_RIG_HINTS[i], 1, true) then
+                            return true
+                        end
+                    end
+                end
+                cur = cur.Parent
+                steps = steps + 1
+            end
+            if isTransformedAttr then
+                if inst:IsA("SurfaceAppearance") or inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("Light") then
+                    return true
+                end
+                if inst:IsA("BasePart") and not TRANSFORM_BODY_SKIP[inst.Name] then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    local function restoreTransformVisuals()
+        for obj, orig in pairs(transformOrigProps) do
+            if obj and obj.Parent then
+                pcall(function()
+                    if obj:IsA("SurfaceAppearance") then
+                        obj.Color = orig.Color
+                    elseif obj:IsA("BasePart") then
+                        obj.Color = orig.Color
+                    elseif obj:IsA("SpecialMesh") then
+                        obj.VertexColor = orig.VertexColor
+                    elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+                        obj.Color = orig.Color
+                    elseif obj:IsA("Light") then
+                        obj.Color = orig.Color
+                    end
+                end)
+            end
+            transformOrigProps[obj] = nil
+        end
+        for mdl, hl in pairs(transformHighlights) do
+            if hl and hl.Parent then
+                pcall(function() hl:Destroy() end)
+            end
+            transformHighlights[mdl] = nil
+        end
+    end
+
+    local function applyTransformNode(obj, comp, rigModel)
+        if not (obj and obj.Parent and comp) then
+            return
+        end
+        local c1 = comp.primary or comp.c1
+        local c2 = comp.secondary or comp.c2 or c1
+        local c3 = comp.accent or comp.tertiary or comp.c3 or c2
+        if not c1 then
+            return
+        end
+        local lowN = obj.Name:lower()
+        if obj:IsA("SurfaceAppearance") then
+            if not transformOrigProps[obj] then
+                transformOrigProps[obj] = { Color = obj.Color }
+            end
+            local isAccent = lowN:find("wing", 1, true) or lowN:find("accent", 1, true) or lowN:find("eye", 1, true) or lowN:find("horn", 1, true)
+            pcall(function()
+                obj.Color = isAccent and c2 or c1
+            end)
+        elseif obj:IsA("BasePart") then
+            local lCharNow = LocalPlayer.Character
+            if obj.Parent == lCharNow and TRANSFORM_BODY_SKIP[obj.Name] and obj.Material ~= Enum.Material.Neon and obj.Material ~= Enum.Material.ForceField then
+                return
+            end
+            local sa = obj:FindFirstChildWhichIsA("SurfaceAppearance")
+            if sa then
+                applyTransformNode(sa, comp, rigModel)
+                return
+            end
+            if obj.Material == Enum.Material.Neon or obj.Material == Enum.Material.ForceField or lowN:find("diamond", 1, true) or lowN:find("eye", 1, true) then
+                if not transformOrigProps[obj] then
+                    transformOrigProps[obj] = { Color = obj.Color }
+                end
+                local pick = (lowN:find("eye", 1, true) or lowN:find("core", 1, true)) and c3 or (lowN:find("neon", 1, true) and c2 or c1)
+                pcall(function() obj.Color = pick end)
+            else
+                if not transformOrigProps[obj] then
+                    transformOrigProps[obj] = { Color = obj.Color }
+                end
+                pcall(function()
+                    obj.Color = transformOrigProps[obj].Color:Lerp(c1, 0.72)
+                end)
+                local sm = obj:FindFirstChildWhichIsA("SpecialMesh")
+                if sm then
+                    if not transformOrigProps[sm] then
+                        transformOrigProps[sm] = { VertexColor = sm.VertexColor }
+                    end
+                    pcall(function()
+                        sm.VertexColor = Vector3.new(c1.R, c1.G, c1.B)
+                    end)
+                end
+                if rigModel and rigModel:IsA("Model") and not transformHighlights[rigModel] then
+                    local okHl, hl = pcall(function()
+                        local h = Instance.new("Highlight")
+                        h.Name = "ModSkinFxTransformHL"
+                        h.FillColor = c1
+                        h.OutlineColor = c2
+                        h.FillTransparency = 0.78
+                        h.OutlineTransparency = 0.45
+                        h.DepthMode = Enum.HighlightDepthMode.Occluded
+                        h.Adornee = rigModel
+                        h.Parent = rigModel
+                        return h
+                    end)
+                    if okHl and hl then
+                        transformHighlights[rigModel] = hl
+                    end
+                end
+            end
+        elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+            if not transformOrigProps[obj] then
+                transformOrigProps[obj] = { Color = obj.Color }
+            end
+            pcall(function()
+                obj.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, c1),
+                    ColorSequenceKeypoint.new(0.5, c2),
+                    ColorSequenceKeypoint.new(1, c3),
+                })
+            end)
+        elseif obj:IsA("Light") then
+            if not transformOrigProps[obj] then
+                transformOrigProps[obj] = { Color = obj.Color }
+            end
+            pcall(function() obj.Color = c2 end)
+        end
+    end
+
+    local function syncLocalTransformModels()
+        if not state.running or not state.transformColorEnabled then
+            restoreTransformVisuals()
+            return
+        end
+        local lChar = LocalPlayer.Character
+        if not lChar then
+            return
+        end
+        local fruitKey = nil
+        for _, cont in ipairs({ lChar, LocalPlayer:FindFirstChild("Backpack") }) do
+            if cont then
+                for _, item in ipairs(cont:GetChildren()) do
+                    if item:IsA("Tool") and classifier.getToolCategory(item) == "Fruit" then
+                        fruitKey = registerWeaponDisplay("Fruit", item.Name)
+                        break
+                    end
+                end
+            end
+            if fruitKey then break end
+        end
+        fruitKey = fruitKey or resolveTargetWeaponKey("Fruit", nil)
+        local comp = getCompiledFor("Fruit", fruitKey)
+        if not comp then
+            restoreTransformVisuals()
+            return
+        end
+        for mdl, hl in pairs(transformHighlights) do
+            if mdl and mdl.Parent and hl and hl.Parent then
+                pcall(function()
+                    hl.FillColor = comp.primary or comp.c1
+                    hl.OutlineColor = comp.secondary or comp.c2 or comp.primary or comp.c1
+                end)
+            else
+                transformHighlights[mdl] = nil
+            end
+        end
+        for _, desc in ipairs(lChar:GetDescendants()) do
+            if isTransformRigNode(desc, lChar) then
+                local rigMdl = desc:FindFirstAncestorOfClass("Model")
+                if rigMdl == lChar then
+                    rigMdl = nil
+                end
+                applyTransformNode(desc, comp, rigMdl)
+            end
+        end
+    end
+
+    fxOwner.syncLocalTransformModels = syncLocalTransformModels
+    fxOwner.restoreTransformVisuals = restoreTransformVisuals
+
+
+    function fxOwner.onSkinColorChanged(cat, wKey, themeOrNil)
+        if cat and wKey and wKey ~= "" then
+            local pref = cat .. "::" .. wKey .. "::"
+            for ck in pairs(compiledCache) do
+                if ck:sub(1, #pref) == pref then
+                    compiledCache[ck] = nil
+                end
+            end
+        else
+            table.clear(compiledCache)
+        end
+        table.clear(ownedFolderComp)
+        table.clear(preSyncedInst)
+        for i = #localWindows, 1, -1 do
+            local w = localWindows[i]
+            if w.cat == cat and (not wKey or wKey == "" or w.weaponKey == wKey) then
+                table.remove(localWindows, i)
+            end
+        end
+        if cat and wKey and wKey ~= "" then
+            local newComp = getCompiledFor(cat, wKey)
+            for i = #lockedInstList, 1, -1 do
+                local inst = lockedInstList[i]
+                local lc = inst and lockedComps[inst]
+                if lc and lc.category == cat and (not lc.weaponKey or lc.weaponKey == wKey) then
+                    if newComp then
+                        lockedComps[inst] = newComp
+                        pcall(applyCompiledColor, inst, newComp)
+                    else
+                        fxOwner.detachColorLock(inst)
+                    end
+                end
+            end
+            if state.lastCastCategory == cat and (weaponCfg.lastCastKey[cat] == wKey or not weaponCfg.lastCastKey[cat]) then
+                state.lastCastCompiled = newComp
+            end
+        end
+        if cat == "Fruit" or cat == nil then
+            task.defer(syncLocalTransformModels)
         end
     end
 
@@ -4080,10 +4679,10 @@ do
         for _, k in ipairs({
             "ExplosionCFrame", "TeleportStart", "FirePosition", "TargetPos", "targetPos", "TopCFrame",
             "TargetPosition", "targetPosition", "TargetCFrame", "RayData", "FloorRay",
-            "impactPos", "ImpactPos", "HitPos", "HitPosition", "EndCF", "EndCFrame",
+            "hitPos", "impactPos", "ImpactPos", "HitPos", "HitPosition", "EndCF", "EndCFrame", "SlashCF", "StartCF", "CF1",
             "EndPosition", "endPoint", "goalPos", "goalCF", "SlashCFrame", "MousePos",
             "VictimCF", "UserCF", "StartPos", "Origin", "origin", "originPos",
-            "Position", "StartCFrame", "CFrameGoal", "CFrame", "Start", "PositionObject"
+            "Position", "StartCFrame", "CFrameGoal", "CFrame", "cframe", "Start", "PositionObject"
         }) do
             local p = extractVecFromVal(params[k])
             if p then
@@ -4109,9 +4708,9 @@ do
         for _, k in ipairs({
             "TargetPos", "targetPos", "TopCFrame", "TargetPosition", "TargetCFrame", "RayData", "FloorRay",
             "FirePosition", "TeleportStart", "VictimCF", "VictimRoot", "victimRoot",
-            "MousePos", "EndCFrame", "EndCF", "EndPosition", "endPoint", "impactPos", "ImpactPos",
+            "MousePos", "EndCFrame", "EndCF", "SlashCF", "StartCF", "CF1", "EndPosition", "endPoint", "hitPos", "impactPos", "ImpactPos",
             "goalPos", "goalCF", "SlashCFrame", "StartPos", "Origin", "origin", "originPos",
-            "StartCFrame", "CFrame", "UserCF", "CFrameGoal", "Position", "PositionObject"
+            "StartCFrame", "CFrame", "cframe", "UserCF", "CFrameGoal", "Position", "PositionObject"
         }) do
             local p = extractVecFromVal(params[k])
             if p and (not primaryPos or (p - primaryPos).Magnitude > 14) then
@@ -4155,7 +4754,7 @@ do
     end
 
     local function refreshOtherHrps(now)
-        if (now - cachedOtherHrpsAt) <= 0.12 then
+        if (now - cachedOtherHrpsAt) <= 0.15 then
             return cachedOtherHrps, cachedOtherPlayerHrps
         end
         cachedOtherHrpsAt = now
@@ -4177,7 +4776,7 @@ do
         if enemiesFolder then
             for _, mob in ipairs(enemiesFolder:GetChildren()) do
                 local hrp = mob:FindFirstChild("HumanoidRootPart")
-                if hrp and (not lPos or (hrp.Position - lPos).Magnitude <= 260) then
+                if hrp and (not lPos or (hrp.Position - lPos).Magnitude <= 420) then
                     cachedOtherHrps[#cachedOtherHrps + 1] = hrp
                 end
             end
@@ -4245,7 +4844,7 @@ do
         if seg1 == "raceaura" or seg1 == "racetransformation" or seg1 == "raceawakenings" or seg1 == "dracorace" then
             return "Race"
         end
-        if seg1 == "soulguitar" then
+        if seg1 == "soulguitar" or seg1 == "gunm1" or seg1 == "gun_m1" or seg1 == "doubleswirlybeam1" or seg1 == "basicbeam1" or seg1 == "pulsingbeam" or seg1 == "serpentbow" or seg1 == "venombow" or seg1 == "bizarrerifle" or seg1 == "bizarrerevolver" then
             return "Gun"
         end
         if seg1 == "anchor" or seg1 == "sharkanchor" then
@@ -4256,7 +4855,7 @@ do
             or seg1 == "combat2" or seg1 == "combat2v2" or seg1 == "waterkungfu" or seg1 == "karatez"
             or seg1 == "fishmankarate" or seg1 == "superhuman" or seg1 == "superhumanv2"
             or seg1 == "sharkman" or seg1 == "sharkman2" or seg1 == "electro" or seg1 == "electrov2"
-            or seg1 == "electricstab" or seg1 == "deathstep" or seg1 == "deathstep2" or seg1 == "blackleg"
+            or seg1 == "deathstep" or seg1 == "deathstep2" or seg1 == "blackleg"
         then
             return "Melee"
         end
@@ -4419,25 +5018,44 @@ do
         end
     end
 
+    local function isPooledReusableObj(inst)
+        local cur = inst
+        local guard = 0
+        while cur and cur ~= workspace and cur ~= game and guard < 8 do
+            local n = cur.Name
+            if n == "Part_IclesPooled" or n == "ParticlesPooled" or n == "LightningCache" or n == "InteractiveEffects" then
+                return true
+            end
+            if cur:GetAttribute("cached") ~= nil then
+                return true
+            end
+            cur = cur.Parent
+            guard = guard + 1
+        end
+        return false
+    end
+
     function fxOwner.attachColorLock(inst, comp)
-        if not (state.running and inst and inst.Parent and comp) then
+        if not (state.running and inst and inst.Parent and comp) or isPooledReusableObj(inst) then
             return false
         end
         local isSeqOrPart = inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("BasePart")
+        local isMesh = inst:IsA("SpecialMesh") or inst:IsA("FileMesh")
         local isCC = inst:IsA("ColorCorrectionEffect")
-        if not (isSeqOrPart or isCC) then
+        local isLight = inst:IsA("Light")
+        if not (isSeqOrPart or isMesh or isCC or isLight) then
             return false
         end
         lockedComps[inst] = comp
         if colorLockConns[inst] then
             return true
         end
-        if #lockedInstList < 800 then
+        if #lockedInstList < 1200 then
             local idx = #lockedInstList + 1
             lockedInstList[idx] = inst
             lockedInstIndex[inst] = idx
         else
-            if lockedCursor > 800 or lockedCursor < 1 then
+            if lockedCursor > 1200 or lockedCursor < 1 then
                 lockedCursor = 1
             end
             local old = lockedInstList[lockedCursor]
@@ -4449,7 +5067,7 @@ do
             lockedInstIndex[inst] = idx
             lockedCursor = lockedCursor + 1
         end
-        local propName = isCC and "TintColor" or "Color"
+        local propName = isMesh and "VertexColor" or (isCC and "TintColor" or "Color")
         colorLockConns[inst] = inst:GetPropertyChangedSignal(propName):Connect(function()
             if not state.running or lockApplying[inst] then
                 return
@@ -4539,6 +5157,17 @@ do
             lastOwnActionAt = now
             lastOwnCombatAt = now
             lastOwnActionCat = cat
+            if cat and typeof(tool) == "Instance" then
+                local _wk = registerWeaponDisplay(cat, tool.Name)
+                if _wk and _wk ~= "" then
+                    recentOwnWeaponClock[_wk] = now
+                end
+            elseif cat then
+                local _wk = resolveTargetWeaponKey(cat, nil)
+                if _wk and _wk ~= "" then
+                    recentOwnWeaponClock[_wk] = now
+                end
+            end
             if cat == "Race" then
                 lastRaceCastAt = now
             end
@@ -4751,18 +5380,28 @@ do
                             end
                         end
                     end
-                    for _, k in ipairs({ "player", "Player", "plr", "Shooter", "Attacker", "AttackerHum", "Me", "Character", "Char", "char", "Root", "root", "HRP", "hrp", "RootPart", "OriginPart", "Tool", "Holding", "Proxy" }) do
+                    local VICTIM_KEYS = {
+                        Target = true, target = true, Victim = true, victim = true,
+                        VictimChar = true, VictimRoot = true, victimRoot = true, VictimHumanoid = true,
+                        HitTarget = true, GrabTarget = true, Enemy = true, EnemyRoot = true,
+                        Hit = true, HitRoot = true, HitLimb = true, Victims = true, Chars = true, Char2 = true
+                    }
+                    for _, k in ipairs({
+                        "player", "Player", "plr", "User", "UserRoot", "Caster", "Owner", "Source",
+                        "Shooter", "Attacker", "AttackerHum", "Me", "Character", "character", "Char", "char", "Char1",
+                        "Root", "root", "HRP", "hrp", "RootPart", "Humanoid", "RightHand", "Hand", "Handle",
+                        "OriginPart", "Tool", "Holding", "HoldValue", "Proxy"
+                    }) do
                         if isMine or isForeign then
                             break
                         end
                         local val = params[k]
                         if val == LocalPlayer or isFakeLocalProxy(val) then
-                            if not localIsVictim or k == "player" or k == "Player" or k == "Shooter" or k == "Attacker" or k == "Tool" or k == "Holding" then
+                            if not localIsVictim or k == "player" or k == "Player" or k == "User" or k == "Shooter" or k == "Attacker" or k == "Tool" or k == "Holding" or k == "HoldValue" then
                                 isMine = true
                                 break
                             end
                         elseif type(val) == "table" and rawget(val, "__EffectFakePlayer") == true then
-                            -- Fake player do LocalRunner tạo cho NPC/quái: nếu Character không phải LocalPlayer thì chắc chắn là địch
                             local fc = rawget(val, "Character")
                             if fc and fc ~= LocalPlayer.Character then
                                 isForeign = true
@@ -4776,9 +5415,37 @@ do
                                     break
                                 end
                             elseif owner ~= nil or isNpcOrForeignCharacter(val) then
-                                -- Chặn cả người chơi khác lẫn quái/NPC trong workspace.Enemies / workspace.NPCs
                                 isForeign = true
                                 break
+                            end
+                        end
+                    end
+                    if not isMine and not isForeign then
+                        for k, val in pairs(params) do
+                            if not VICTIM_KEYS[k] then
+                                if val == LocalPlayer or isFakeLocalProxy(val) then
+                                    if not localIsVictim then
+                                        isMine = true
+                                        break
+                                    end
+                                elseif type(val) == "table" and rawget(val, "__EffectFakePlayer") == true then
+                                    local fc = rawget(val, "Character")
+                                    if fc and fc ~= LocalPlayer.Character then
+                                        isForeign = true
+                                        break
+                                    end
+                                elseif typeof(val) == "Instance" then
+                                    local owner = getInstPlayer(val)
+                                    if owner == LocalPlayer then
+                                        if not localIsVictim then
+                                            isMine = true
+                                            break
+                                        end
+                                    elseif owner ~= nil or isNpcOrForeignCharacter(val) then
+                                        isForeign = true
+                                        break
+                                    end
+                                end
                             end
                         end
                     end
@@ -4803,12 +5470,34 @@ do
                         else
                             isForeign = true
                         end
-                    elseif lowEff ~= "" and (nowChk - (recentOwnEffClock[lowEff] or 0)) <= 5.5 and (nowChk - (recentForeignEffClock[lowEff] or 0)) > 6.5
+                    elseif lowEff ~= "" and (nowChk - (recentOwnEffClock[lowEff] or 0)) <= 5.0 and (nowChk - (recentForeignEffClock[lowEff] or 0)) > 7.5
                         and not (pos and hasForeignWindowNear(pos))
-                        and not (dOtherPlayerMin and dOtherPlayerMin <= 24 and dLocal and dOtherPlayerMin + 8 < dLocal)
+                        and not (dOtherPlayerMin and dOtherPlayerMin <= 24 and dLocal and dOtherPlayerMin + 6 < dLocal)
                     then
-                        -- Pha nổ nối tiếp từ server không gửi kèm Player/Character (vd: DragonTalon.X Stage 2, Dragonstorm.X Stage 3)
+                        -- Pha nổ nối tiếp / hậu chiêu từ server không gửi Sender (Dragonstorm Z/X, SkullGuitar, Kabucha, DragonTalon, Dragonheart...)
                         isMine = true
+                    elseif lowEff ~= "" and (function()
+                        local _dot = lowEff:find(".", 1, true)
+                        local _wk = normalizeWeaponKey(_dot and lowEff:sub(1, _dot - 1) or lowEff)
+                        if _wk == "" then return false end
+                        local _cat = classifyEffectPath(effName, params, nil)
+                        return _cat == "Gun"
+                            and (nowChk - (recentOwnWeaponClock[_wk] or 0)) <= 5.5
+                            and (nowChk - (recentForeignWeaponClock[_wk] or 0)) > 7.5
+                            and not (pos and hasForeignWindowNear(pos))
+                            and not (dOtherPlayerMin and dOtherPlayerMin <= 22 and dLocal and dOtherPlayerMin + 6 < dLocal)
+                    end)() then
+                        -- Hậu chiêu / vụ nổ xa của tất cả chiêu Súng có tên sub-effect khác pha bắn đầu
+                        isMine = true
+                    elseif lowEff == "buddy.x" and type(params) == "table" then
+                        local origPos = extractVecFromVal(params.Origin)
+                        local _, eqCatNow = classifier.getEquippedWeaponAndCategory()
+                        if origPos and (eqCatNow == "Sword" or (nowChk - (lastCategoryTriggerClock.Sword or 0)) <= 2.2) then
+                            local dL, dO = getDistancesForPos(origPos)
+                            if dL and dL <= 18 and (not dO or dL + 4 < dO) and not hasForeignWindowNear(origPos) then
+                                isMine = true
+                            end
+                        end
                     else
                         -- CHỈ cho phép thừa kế cửa sổ LocalPlayer với các hiệu ứng phụ dùng chung (SHARED_CROSS_EFFECTS / Dough drip-scatter / Portal.CreatePortal), KHÔNG bao giờ thừa kế cho chiêu vũ khí của người chơi khác
                         local canInheritSub = SHARED_CROSS_EFFECTS[lowEff]
@@ -4862,6 +5551,11 @@ do
                 if isForeign then
                     if lowEff ~= "" then
                         recentForeignEffClock[lowEff] = now
+                    local _fDot = lowEff:find(".", 1, true)
+                    local _fWKey = normalizeWeaponKey(_fDot and lowEff:sub(1, _fDot - 1) or lowEff)
+                    if _fWKey ~= "" then
+                        recentForeignWeaponClock[_fWKey] = now
+                    end
                     end
                     local fCat = classifyEffectPath(effName, params, nil)
                     pushWindow(foreignWindows, 40, { pos = pos, eff = lowEff, cat = fCat, createdAt = now, expire = now + 6.5, radius = 95 })
@@ -4902,7 +5596,14 @@ do
                     return
                 end
                 if cat == "Race" then
-                    lastRaceCastAt = now
+                    if lowEff == "raceaura"
+                        or lowEff:sub(1, 18) == "racetransformation"
+                        or lowEff == "dracorace.roar"
+                        or lowEff == "raceawakenings.cyborgjump"
+                        or lowEff == "raceawakenings.human"
+                    then
+                        lastRaceCastAt = now
+                    end
                 end
                 if lowEff:sub(1, 7) == "portal." then
                     lastLocalPortalAt = now
@@ -4912,11 +5613,32 @@ do
                 lastCategoryTriggerClock[cat] = now
                 if lowEff ~= "" then
                     recentOwnEffClock[lowEff] = now
+                    local _oDot = lowEff:find(".", 1, true)
+                    local _oWKey = normalizeWeaponKey(_oDot and lowEff:sub(1, _oDot - 1) or lowEff)
+                    if _oWKey ~= "" then
+                        recentOwnWeaponClock[_oWKey] = now
+                    end
                 end
 
                 local paramToolName = (type(params) == "table" and typeof(params.Tool) == "Instance") and params.Tool.Name or nil
                 local effDot = lowEff:find(".", 1, true)
                 local effSeg1 = effDot and lowEff:sub(1, effDot - 1) or lowEff
+                if effSeg1 == "gun_m1" then
+                    local lastSeg = lowEff:match("([^%.]+)$")
+                    if lastSeg and lastSeg ~= "requestm1" and lastSeg ~= "animate" then
+                        effSeg1 = lastSeg
+                    end
+                elseif effSeg1 == "weaponreworks" then
+                    if lowEff:find("darkblade", 1, true) then
+                        effSeg1 = "darkblade"
+                    end
+                elseif cat == "Melee" then
+                    if effSeg1 == "ghoul" then
+                        effSeg1 = "sanguineart"
+                    elseif effSeg1 == "angel" or effSeg1 == "angel2" then
+                        effSeg1 = "divineart"
+                    end
+                end
                 local effWeaponKey = nil
                 if isBorrowedSubEff and inheritedWin and inheritedWin.weaponKey then
                     effWeaponKey = inheritedWin.weaponKey
@@ -4936,8 +5658,16 @@ do
                 local hasStageOrRemote = (type(params) == "table" and (params.Stage ~= nil or params.stage ~= nil or params.RayData ~= nil or params.FloorRay ~= nil))
                     or (secPos ~= nil)
                     or (dLocal ~= nil and dLocal > 30)
+                local hasProjFlight = (type(params) == "table") and (
+                    params.fireDir ~= nil or params.targetPos ~= nil or params.TargetPos ~= nil
+                    or params.delayUntilTornado ~= nil or params.ProjDist ~= nil
+                )
+                local primaryIsRemote = hasProjFlight
+                    or (dLocal ~= nil and dLocal > 20)
+                    or (type(params) == "table" and (params.hitPos ~= nil or params.HitPos ~= nil or params.CF1 ~= nil or params.SlashCF ~= nil or params.EndCF ~= nil or params.EndCFrame ~= nil))
                 local isMultiPhaseEff = isAnchorEff
                     or hasStageOrRemote
+                    or hasProjFlight
                     or lowEff == "dragontalon.c"
                     or lowEff == "dragonheart.x"
                     or effSeg1 == "dragontalon"
@@ -4948,14 +5678,92 @@ do
                     or effSeg1 == "doughtrident"
                     or effSeg1 == "sanguineart"
                     or effSeg1 == "curseddualkatana"
+                    or effSeg1 == "truetriplekatana"
                     or effSeg1 == "soulguitar"
                     or effSeg1 == "skullguitar"
-                local isLongRangeEff = (effSeg1 == "dragonstorm" or effWeaponKey == "dragonstorm" or effSeg1 == "soulguitar" or effSeg1 == "skullguitar")
-                local winDur = (isAnchorEff or isLongRangeEff) and 7.2 or (isMultiPhaseEff and 6.4 or 3.6)
-                local winRad = isLongRangeEff and 105 or (isAnchorEff and 115 or (isMultiPhaseEff and 95 or 72))
-                pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = pos, eff = lowEff, createdAt = now, expire = now + winDur, radius = winRad })
+                local isLongRangeEff = (effSeg1 == "dragonstorm" or effWeaponKey == "dragonstorm"
+                    or effSeg1 == "soulguitar" or effSeg1 == "skullguitar"
+                    or effSeg1 == "truetriplekatana" or effWeaponKey == "truetriplekatana"
+                    or hasProjFlight)
+                local winDur = (effWeaponKey == "truetriplekatana" or isAnchorEff) and 9.0 or (isLongRangeEff and 7.8 or (isMultiPhaseEff and 6.8 or 5.2))
+                local winRad = (effWeaponKey == "truetriplekatana") and 140 or (isLongRangeEff and 125 or (isAnchorEff and 125 or (isMultiPhaseEff and 105 or 95)))
+                -- Tính Ống Đường Bay (Ray/Capsule Window 0..400 studs, bán kính ống 60 studs) cho mọi chiêu của LocalPlayer
+                local rayOrigin, rayDir = nil, nil
+                if cat ~= "Race" then
+                    local fDirRaw = (type(params) == "table" and params.fireDir ~= nil) and extractVecFromVal(params.fireDir) or nil
+                    local origRaw = (type(params) == "table") and (extractVecFromVal(params.origin) or extractVecFromVal(params.Origin)) or nil
+                    local pCFRaw = (type(params) == "table") and (
+                        (typeof(params.CFrame) == "CFrame" and params.CFrame)
+                        or (typeof(params.cframe) == "CFrame" and params.cframe)
+                        or (typeof(params.CF) == "CFrame" and params.CF)
+                        or nil
+                    ) or nil
+                    if fDirRaw and fDirRaw.Magnitude > 0.01 then
+                        rayOrigin = origRaw or pos
+                        rayDir = fDirRaw.Unit
+                    elseif secPos and pos and (secPos - pos).Magnitude > 4 then
+                        rayOrigin = pos
+                        rayDir = (secPos - pos).Unit
+                    elseif pCFRaw then
+                        rayOrigin = pCFRaw.Position
+                        rayDir = pCFRaw.LookVector
+                    else
+                        local _, lRootRay = getCharRoot()
+                        if lRootRay then
+                            rayOrigin = pos or lRootRay.Position
+                            rayDir = lRootRay.CFrame.LookVector
+                        end
+                    end
+                end
+                pushWindow(localWindows, 32, {
+                    cat = cat,
+                    weaponKey = effWeaponKey,
+                    off = (comp == nil),
+                    pos = pos,
+                    rayOrigin = rayOrigin,
+                    rayDir = rayDir,
+                    rayMaxDist = 400,
+                    tubeRadius = 62,
+                    eff = lowEff,
+                    createdAt = now,
+                    expire = now + winDur,
+                    radius = winRad,
+                    isRemoteTarget = primaryIsRemote or (rayDir ~= nil)
+                })
+                -- Chiêu phóng xa có origin + fireDir (26 kiếm rework như TTK X, Oroshi, Shizu, Saishi, Yama, Tushita, Saber...):
+                -- bơm thêm localWindow dọc đường bay để lốc xoáy / vụ nổ trễ xa LocalPlayer luôn ăn đúng màu
+                local projectedForward = false
+                if type(params) == "table" and params.fireDir ~= nil then
+                    local fDir = extractVecFromVal(params.fireDir)
+                    local origP = extractVecFromVal(params.origin) or extractVecFromVal(params.Origin) or pos
+                    if fDir and fDir.Magnitude > 0.01 and origP then
+                        local uDir = fDir.Unit
+                        pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = origP + uDir * 85, eff = lowEff, createdAt = now, expire = now + winDur, radius = 120, isRemoteTarget = true })
+                        pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = origP + uDir * 170, eff = lowEff, createdAt = now, expire = now + winDur, radius = 135, isRemoteTarget = true })
+                        projectedForward = true
+                    end
+                end
+                -- Chiếu thêm localWindow theo hướng CFrame.LookVector cho các chiêu phóng thẳng chỉ truyền CFrame (vd: RengokuV2.Skill2.Attack sinh Burn ở -80 studs, súng/kiếm/trái phóng xa)
+                if not projectedForward and cat ~= "Race" and type(params) == "table" then
+                    local pCF = (typeof(params.CFrame) == "CFrame" and params.CFrame)
+                        or (typeof(params.cframe) == "CFrame" and params.cframe)
+                        or (typeof(params.CF) == "CFrame" and params.CF)
+                        or nil
+                    if pCF then
+                        local fwdDur = math.max(winDur, 6.5)
+                        pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = pCF.Position + pCF.LookVector * 75, eff = lowEff, createdAt = now, expire = now + fwdDur, radius = 120, isRemoteTarget = true })
+                    end
+                end
                 if secPos then
-                    pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + ((isAnchorEff or isLongRangeEff) and 7.2 or 6.0), radius = isLongRangeEff and 115 or (isAnchorEff and 115 or 100) })
+                    pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + ((isAnchorEff or isLongRangeEff) and 7.2 or 6.0), radius = isLongRangeEff and 115 or (isAnchorEff and 115 or 100), isRemoteTarget = true })
+                end
+                -- Anchor.Z ID==2 bay xa theo ProjDist (100-300+ studs): bơm sẵn localWindow tại đúng điểm rơi của AnchorGroundImpact và điểm nổ WaterExplosion/Bite
+                if lowEff == "anchor.z" and type(params) == "table" and typeof(params.CFrame) == "CFrame" and type(params.ProjDist) == "number" and params.ProjDist > 10 then
+                    local pDist = params.ProjDist
+                    local landPos = (params.CFrame * CFrame.new(0, 0, -pDist)).Position
+                    local midPos = (params.CFrame * CFrame.new(0, 0, -pDist * 0.75)).Position
+                    pushWindow(localWindows, 28, { cat = "Sword", weaponKey = "sharkanchor", off = (comp == nil), pos = landPos, eff = lowEff, createdAt = now, expire = now + 8.5, radius = 135, isRemoteTarget = true })
+                    pushWindow(localWindows, 28, { cat = "Sword", weaponKey = "sharkanchor", off = (comp == nil), pos = midPos, eff = lowEff, createdAt = now, expire = now + 8.5, radius = 115, isRemoteTarget = true })
                 end
                 -- Theo dõi VFX gắn trực tiếp lên mục tiêu trúng đòn của LocalPlayer (vd: DarkDagger.X hitEffect trên kẻ địch)
                 if comp and type(params) == "table" then
@@ -5102,14 +5910,30 @@ do
         for i = #localWindows, 1, -1 do
             local w = localWindows[i]
             if now <= w.expire then
-                local rad = w.radius or 75
+                local rad = (w.cat == "Gun" and w.weaponKey == "skullguitar") and math.max(w.radius or 75, 220) or (w.radius or 75)
                 local d = nil
                 if w.pos and pos then
                     local dist = (pos - w.pos).Magnitude
                     if dist <= rad then
                         d = dist
                     end
-                elseif pos and dLocal and dLocal <= 55 and (not dOtherMin or dLocal <= dOtherMin + 2) and (now - (w.createdAt or 0)) <= 0.9 then
+                end
+                if pos and w.rayOrigin and w.rayDir then
+                    local rel = pos - w.rayOrigin
+                    local maxD = w.rayMaxDist or 400
+                    local proj = rel:Dot(w.rayDir)
+                    if proj >= -18 and proj <= maxD + 18 then
+                        local t = math.clamp(proj, 0, maxD)
+                        local closest = w.rayOrigin + w.rayDir * t
+                        local tubeD = (pos - closest).Magnitude
+                        if tubeD <= (w.tubeRadius or 62) then
+                            if not d or tubeD < d then
+                                d = tubeD
+                            end
+                        end
+                    end
+                end
+                if d == nil and (not w.pos) and pos and dLocal and dLocal <= 65 and (not dOtherMin or dLocal <= dOtherMin + 2) and (now - (w.createdAt or 0)) <= 0.9 then
                     d = dLocal
                 end
                 if d ~= nil then
@@ -5206,7 +6030,7 @@ do
 
     -- Tách bạch 2 bước: (1) Xác thực quyền sở hữu LocalPlayer chặt chẽ, (2) Phân loại vũ khí ưu tiên tên chiêu -> cửa sổ khớp -> vũ khí đang cầm
     function fxOwner.checkSpawn(inst, isTerrain, inferredCatOverride, knownPos, isFrame0)
-        if not state.running or not inst or not inst.Parent then
+        if not state.running or not inst or not inst.Parent or isBlockedEnemyOrForeignChar(inst) then
             return false, nil, nil
         end
         if not isTerrain and isOtherPlayersGhostStorage(inst) then
@@ -5242,6 +6066,12 @@ do
             end
         end
         local folderUidMine = false
+        if isNamedAfterEnemyOrForeignPlayer(inst, cacheTop) then
+            if cacheTop then
+                foreignFolders[cacheTop] = true
+            end
+            return false, nil, nil
+        end
         if cacheTop then
             local dgUid = cacheTop.Name:match("^DragonGatlingX_(%d+)")
             if dgUid then
@@ -5284,32 +6114,59 @@ do
 
         local dLocal, dOtherMin, dOtherPlayerMin = dLocalPre, dOtherPre, dOtherPlayerPre
         -- Chỉ cho phép mượn cửa sổ khác nhóm khi KHÔNG suy luận được nhóm (hiệu ứng dùng chung) hoặc đúng trường hợp Spikey Trident sinh Dough/Drip/Generic
-        local allowCrossCat = (inferredCat == nil) or (inst.Name == "Dough/Drip/Generic")
+        local lowInstN = inst.Name:lower()
+        local isCrossWeaponSub = (inst.Name == "Dough/Drip/Generic")
+            or lowInstN:find("water", 1, true) ~= nil
+            or lowInstN:find("splash", 1, true) ~= nil
+            or lowInstN:find("shark", 1, true) ~= nil
+            or lowInstN:find("lightning", 1, true) ~= nil
+            or lowInstN:find("electric", 1, true) ~= nil
+            or lowInstN:find("bolt", 1, true) ~= nil
+            or lowInstN:find("petal", 1, true) ~= nil
+            or lowInstN:find("rose", 1, true) ~= nil
+            or lowInstN:find("spiral", 1, true) ~= nil
+            or lowInstN:find("swirly", 1, true) ~= nil
+            or lowInstN:find("basicbeam", 1, true) ~= nil
+            or lowInstN:find("pulsingbeam", 1, true) ~= nil
+            or lowInstN:find("spintrail", 1, true) ~= nil
+            or lowInstN:find("dashtrail", 1, true) ~= nil
+            or lowInstN:find("upperslash", 1, true) ~= nil
+            or lowInstN:find("downslash", 1, true) ~= nil
+            or lowInstN:find("groundimpactspark", 1, true) ~= nil
+            or lowInstN:find("groundcut", 1, true) ~= nil
+            or lowInstN:find("explosionstartimpact", 1, true) ~= nil
+            or lowInstN:find("explosionimpact", 1, true) ~= nil
+            or lowInstN:find("tornado", 1, true) ~= nil
+            or lowInstN:find("groundburn", 1, true) ~= nil
+            or lowInstN:find("slashprojectile", 1, true) ~= nil
+        local allowCrossCat = (inferredCat == nil) or isCrossWeaponSub
         local localW, localDist = findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, allowCrossCat)
 
-        -- ĐẤU TAY ĐÔI KHOẢNG CÁCH + THỜI GIAN + NHÓM VŨ KHÍ (chống cướp màu khi combat tần suất cao):
-        -- Khi combat nhanh, localW.createdAt có thể mới hơn foreignWObj, nên phải so cả khoảng cách tới tâm tung chiêu và khớp nhóm vũ khí!
+        -- ĐẤU TAY ĐÔI KHOẢNG CÁCH + THỜI GIAN + NHÓM VŨ KHÍ (chống cướp màu từ quái Enemies và người chơi khác):
         local fwWins = false
         if localW and foreignWObj then
             local fCatMatches = (inferredCat ~= nil and foreignWObj.cat == inferredCat)
             local lCatMatches = (inferredCat ~= nil and localW.cat == inferredCat)
             if fCatMatches and not lCatMatches then
                 fwWins = true
-            elseif foreignDist and localDist and (foreignDist + 10 < localDist) then
+            elseif foreignDist and localDist and (foreignDist + 2 < localDist) then
                 fwWins = true
-            elseif foreignDist and foreignDist <= 38 and dOtherPlayerMin and dOtherPlayerMin <= 28 and dLocal and (dOtherPlayerMin + 8 < dLocal) then
+            elseif dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 4 < dLocal) then
                 fwWins = true
-            elseif not ownedMatchCat and (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.05 then
+
+            elseif (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.03 and not (localDist and foreignDist and localDist + 10 < foreignDist) then
                 fwWins = true
             end
             if fwWins then
                 localW = nil
             end
         end
-        -- Chặn mượn localW khi hiệu ứng sinh sát ngay người chơi khác (PvP) và cách xa tâm nổ của localW
-        if localW and not isExplicitLocal and dOtherPlayerMin and dOtherPlayerMin <= 26 and dLocal and (dOtherPlayerMin + 8 < dLocal) then
-            if not localDist or localDist > 32 then
-                localW = nil
+        -- Chặn mượn localW khi hiệu ứng sinh sát ngay người chơi khác (PvP); KHÔNG tự hủy chiêu của LocalPlayer chỉ vì điểm nổ nằm trên người quái (Enemies)
+        if localW and not isExplicitLocal then
+            if dOtherPlayerMin and dOtherPlayerMin <= 30 and dLocal and (dOtherPlayerMin + 5 < dLocal) then
+                if not localW.isRemoteTarget or not localDist or localDist > 28 then
+                    localW = nil
+                end
             end
         end
 
@@ -5320,7 +6177,7 @@ do
         local isOwnPostHitMatch = (ownedMatchCat ~= nil)
             and (ownedMatchCat == eqCat or ownedMatchCat == state.lastCastCategory)
             and sinceOwnCast <= 5.5
-            and (dLocal == nil or dLocal <= 300)
+            and (dLocal == nil or dLocal <= 420)
             and not foreignW
             and not nearOtherPlayer
 
@@ -5344,17 +6201,17 @@ do
                 return false, nil, nil
             end
             if not localW and not isOwnPostHitMatch then
-                local pvpNear = (dOtherPlayerMin ~= nil and dOtherPlayerMin <= 65)
-                local maxRecentDist = pvpNear and 42 or 95
-                local maxRecentTime = pvpNear and 1.15 or 2.4
-                local recentOwn = dLocal ~= nil and dLocal <= maxRecentDist
-                    and sinceOwnCast <= maxRecentTime
-                    and (not dOtherPlayerMin or dLocal + 3 < dOtherPlayerMin)
-                    and (not dOtherMin or dLocal <= dOtherMin + 4)
-                    and not (justDamaged and dLocal <= 20 and not ownRecentCast)
+                -- Hiệu ứng mồ côi (không có Effect.Bindable xác nhận LocalPlayer):
+                -- CHỈ nhận khi nổ ngay sát LocalPlayer (<= 18 studs), trong 0.45s sau khi chính bạn bấm chiêu,
+                -- KHÔNG có foreignWindow, và gần bạn hơn MỌI quái (Enemies) lẫn người chơi khác ít nhất 5 studs!
+                local recentOwn = dLocal ~= nil and dLocal <= 18
+                    and sinceOwnCast <= 0.45
+                    and not foreignW
+                    and not justDamaged
+                    and (not dOtherPlayerMin or dLocal + 6 < dOtherPlayerMin)
+                    and (not dOtherMin or dLocal + 5 < dOtherMin)
                 if not recentOwn then
-                    -- Hỗ trợ script gán .Parent = _WorldOrigin TRƯỚC .CFrame = ... (lúc frame 0 part vẫn nằm ở tọa độ template Studio)
-                    if isFrame0 and sinceOwnCast <= 1.8 and not foreignW and not justDamaged and not pvpNear then
+                    if isFrame0 and sinceOwnCast <= 0.65 and not foreignW and not justDamaged and (not dOtherMin or dOtherMin > 28) then
                         return nil, nil, nil
                     end
                     return false, nil, nil
@@ -5366,9 +6223,10 @@ do
         local isRaceFx = classifier.isRaceVfxInstance(inst)
         local resolvedCat = isRaceFx and "Race" or inferredCat
         local preferLocalWinWeapon = false
-        -- Hiệu ứng mượn tên nhóm khác (vd: Spikey Trident sinh "Dough/Drip/Generic" dù không dùng trái Dough): ưu tiên localW thay vì tên part
+        -- CHỈ cho phép mượn nhóm khác với các sub-effect dùng chung đã xác minh (isCrossWeaponSub);
+        -- TUYỆT ĐỐI KHÔNG cướp hiệu ứng của nhóm khác (vd quái tung Fruit/Melee khi bạn cầm Sword) để tô theo màu vũ khí trên tay!
         if not isRaceFx and localW and localW.cat and localW.cat ~= "Race" then
-            if inst.Name == "Dough/Drip/Generic" or (resolvedCat ~= nil and resolvedCat ~= localW.cat and not ownedMatchCat) then
+            if isCrossWeaponSub then
                 if localW.off then
                     if cacheTop then
                         ownedFolderComp[cacheTop] = "OFF"
@@ -5377,6 +6235,8 @@ do
                 end
                 resolvedCat = localW.cat
                 preferLocalWinWeapon = true
+            elseif resolvedCat ~= nil and resolvedCat ~= localW.cat and not isExplicitLocal and not ownedMatchCat then
+                return false, nil, nil
             end
         end
         if not resolvedCat then
@@ -5397,8 +6257,15 @@ do
             end
         end
 
+        local instWKey = classifier.inferWeaponKeyFromInstance(inst, resolvedCat)
+        -- Chặn quái/boss tung chiêu cùng nhóm nhưng KHÁC tên vũ khí với localW của LocalPlayer (vd bạn cầm Shark Anchor, boss tung Saber/Dark Blade)
+        if not isExplicitLocal and not preferLocalWinWeapon and instWKey and localW and localW.weaponKey and instWKey ~= localW.weaponKey then
+            if not ownedMatchCat then
+                return false, nil, nil
+            end
+        end
         local resolvedWKey = (preferLocalWinWeapon and localW and localW.weaponKey)
-            or classifier.inferWeaponKeyFromInstance(inst, resolvedCat)
+            or instWKey
             or (localW and localW.cat == resolvedCat and localW.weaponKey)
             or nil
         local comp = resolvedCat and getCompiledFor(resolvedCat, resolvedWKey) or nil
@@ -5455,6 +6322,84 @@ do
     end
 
     local coloredSubtreeRoots = setmetatable({}, { __mode = "k" })
+
+    -- Làm nóng tức thì (0ms) khi rút vũ khí từ kho / đổi slot cầm tay:
+    -- Xóa sạch cache cũ (ownedFolderComp/preSyncedInst), cập nhật activeKey + lastCastKey + biên dịch sẵn bảng màu
+    function fxOwner.onToolSwappedOrEquipped(tool)
+        if not (state.running and typeof(tool) == "Instance" and tool:IsA("Tool")) then
+            return
+        end
+        local cat = classifier.getToolCategory(tool)
+        if not cat then
+            return
+        end
+        local wKey = registerWeaponDisplay(cat, tool.Name)
+        if wKey and wKey ~= "" then
+            weaponCfg.activeKey[cat] = wKey
+            weaponCfg.lastCastKey[cat] = wKey
+        end
+        table.clear(ownedFolderComp)
+        table.clear(preSyncedInst)
+        if coloredSubtreeRoots then
+            table.clear(coloredSubtreeRoots)
+        end
+        local comp = getCompiledFor(cat, wKey)
+        if cat ~= "Race" then
+            state.lastCastCategory = cat
+            state.lastCastCompiled = comp
+        end
+        if cat == "Fruit" then
+            task.defer(syncNativeFruitVFXColors)
+            task.defer(syncLocalTransformModels)
+        end
+    end
+
+    -- Bơm sẵn Ống Đường Bay (0..400 studs) ngay tại frame 0 khi bấm phím Z/X/C/V/F hoặc M1
+    -- giúp phát đánh ĐẦU TIÊN sau khi lấy vũ khí từ kho luôn ăn màu tức thì trước cả khi Effect.Bindable kịp về
+    function fxOwner.preWarmCastWindow()
+        if not state.running then
+            return
+        end
+        local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
+        if not eqTool or not eqCat or eqCat == "Race" then
+            return
+        end
+        local wKey = registerWeaponDisplay(eqCat, eqTool.Name)
+        if wKey and wKey ~= "" then
+            weaponCfg.activeKey[eqCat] = wKey
+            weaponCfg.lastCastKey[eqCat] = wKey
+        end
+        local comp = getCompiledFor(eqCat, wKey)
+        local now = os.clock()
+        lastOwnActionAt = now
+        lastOwnActionCat = eqCat
+        state.lastSkillTriggerClock = now
+        state.lastCastCategory = eqCat
+        state.lastCastCompiled = comp
+        state.activeUntil = math.max(state.activeUntil, now + 5.2)
+        if comp then
+            local _, lRoot = getCharRoot()
+            if lRoot then
+                local pos = lRoot.Position
+                local dir = lRoot.CFrame.LookVector
+                pushWindow(localWindows, 32, {
+                    cat = eqCat,
+                    weaponKey = wKey,
+                    off = false,
+                    pos = pos,
+                    rayOrigin = pos,
+                    rayDir = dir,
+                    rayMaxDist = 400,
+                    tubeRadius = 62,
+                    eff = "prewarm." .. tostring(wKey or eqCat),
+                    createdAt = now,
+                    expire = now + 5.0,
+                    radius = 95,
+                    isRemoteTarget = true
+                })
+            end
+        end
+    end
 
     local function watchStudioOriginMove(inst, isTerrain)
         if not (state.running and inst and inst.Parent) then
@@ -5579,7 +6524,7 @@ do
 
     -- Tô màu ĐỒNG BỘ ngay trước khi ParticleEmitter:Emit(N) chạy (khắc phục hoàn toàn SignalBehavior.Deferred của Roblox khiến các vụ nổ 1-lần như Dragonstorm Z/X, DragonTalon C bắn hạt màu gốc trước khi DescendantAdded kịp chạy)
     function fxOwner.syncBeforeEmit(pe)
-        if not (state.running and pe and pe.Parent) or preSyncedInst[pe] ~= nil then
+        if not (state.running and pe and pe.Parent) or isBlockedEnemyOrForeignChar(pe) then
             return
         end
         if pe.Name:sub(1, 9) == "ModSkinFx" then
@@ -5604,14 +6549,20 @@ do
                 if cachedComp == "OFF" then
                     return
                 elseif cachedComp ~= nil then
-                    syncQuickVisualNode(pe, cachedComp)
+                    if preSyncedInst[pe] ~= cachedComp then
+                        syncQuickVisualNode(pe, cachedComp)
+                        preSyncedInst[pe] = cachedComp
+                    end
                     return
                 end
             end
             local pos = getInstanceWorldPosition(pe)
             local okOwn, comp = fxOwner.checkSpawn(pe, inTerrain, nil, pos, false)
             if okOwn == true and comp then
-                syncQuickVisualNode(pe, comp)
+                if preSyncedInst[pe] ~= comp then
+                    syncQuickVisualNode(pe, comp)
+                    preSyncedInst[pe] = comp
+                end
             end
             return
         end
@@ -5684,6 +6635,28 @@ do
             if not comp then
                 return
             end
+        elseif state.transformColorEnabled and isTransformRigNode(inst, LocalPlayer.Character) then
+            -- Model biến hình của LocalPlayer (Phoenix FullBody, Dragon, Kitsune, Buddha, Yeti, Gas, Venom...): nhuộm trực tiếp không nhựa, không bị chặn bởi ownRecent
+            local fKey = nil
+            local lCh = LocalPlayer.Character
+            for _, cont in ipairs({ lCh, LocalPlayer:FindFirstChild("Backpack") }) do
+                if cont then
+                    for _, item in ipairs(cont:GetChildren()) do
+                        if item:IsA("Tool") and classifier.getToolCategory(item) == "Fruit" then
+                            fKey = registerWeaponDisplay("Fruit", item.Name)
+                            break
+                        end
+                    end
+                end
+                if fKey then break end
+            end
+            local fComp = getCompiledFor("Fruit", fKey or resolveTargetWeaponKey("Fruit", nil))
+            if fComp then
+                local rigMdl = inst:FindFirstAncestorOfClass("Model")
+                if rigMdl == LocalPlayer.Character then rigMdl = nil end
+                applyTransformNode(inst, fComp, rigMdl)
+            end
+            return
         else
             local now = os.clock()
             local ownRecent = (now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)) <= 1.25
@@ -5696,7 +6669,9 @@ do
                 return
             end
             local infCat = classifier.inferCategoryFromInstance(inst)
-            if infCat == "Race" then
+            local raceJustCast = (now - lastRaceCastAt) <= 1.2 and lastRaceCastAt > lastOwnActionAt
+            local isGenericRaceChild = raceJustCast and ownedMatch == nil and infCat == nil
+            if infCat == "Race" or isGenericRaceChild then
                 comp = getCompiledFor("Race", classifier.inferWeaponKeyFromInstance(inst, "Race"))
                 if not comp then
                     return
@@ -5704,6 +6679,9 @@ do
             else
                 local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
                 local wCat = fxOwner.getLocalWindowCat(getInstanceWorldPosition(inst), infCat or ownedMatch or eqCat)
+                if wCat == "OFF" and ownedMatch == nil and infCat == nil then
+                    return
+                end
                 local cat = ownedMatch or infCat or (wCat and wCat ~= "OFF" and wCat) or (ownRecent and eqCat or nil)
                 if (ownedMatch ~= nil or infCat ~= nil or wCat ~= "OFF") and cat then
                     local wKey = classifier.inferWeaponKeyFromInstance(inst, cat)
@@ -5749,6 +6727,12 @@ do
     function fxOwner.clearCategoryState(cat)
         if not cat then
             return
+        end
+        table.clear(ownedFolderComp)
+        table.clear(recentOwnEffClock)
+        table.clear(recentOwnWeaponClock)
+        if state.lastCastCategory == cat then
+            state.lastCastCompiled = nil
         end
         for i = #lockedInstList, 1, -1 do
             local inst = lockedInstList[i]
@@ -6144,6 +7128,17 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gameProcessed)
         if hum and hum.FloorMaterial == Enum.Material.Air then
             state.lastMovementClock = os.clock()
         end
+    elseif not gameProcessed and (
+        input.KeyCode == Enum.KeyCode.Z
+        or input.KeyCode == Enum.KeyCode.X
+        or input.KeyCode == Enum.KeyCode.C
+        or input.KeyCode == Enum.KeyCode.V
+        or input.KeyCode == Enum.KeyCode.F
+        or input.UserInputType == Enum.UserInputType.MouseButton1
+    ) then
+        if fxOwner.preWarmCastWindow then
+            fxOwner.preWarmCastWindow()
+        end
         return
     end
     if (input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.Y) and not gameProcessed and not UserInputService:GetFocusedTextBox() then
@@ -6395,7 +7390,7 @@ local function handleSpawnedVfx(inst, isTerrain)
             if ok2 == true and comp2 then
                 finishDeferred(comp2, pos2, cat2)
             elseif ok2 == nil then
-                task.delay(0.035, function()
+                task.delay(0.016, function()
                     if not (state.running and inst.Parent) or isMovementDashOrGeppo(inst) then
                         return
                     end
@@ -6404,7 +7399,7 @@ local function handleSpawnedVfx(inst, isTerrain)
                     if ok3 == true and comp3 then
                         finishDeferred(comp3, pos3, cat3)
                     elseif ok3 == nil then
-                        task.delay(0.10, function()
+                        task.delay(0.05, function()
                             if not (state.running and inst.Parent) or isMovementDashOrGeppo(inst) then
                                 return
                             end
@@ -6641,6 +7636,38 @@ local function bindCharacter(char)
     end
     if syncCharacterRaceVisuals then
         task.defer(syncCharacterRaceVisuals)
+        if fxOwner.syncLocalTransformModels then
+            task.defer(fxOwner.syncLocalTransformModels)
+        end
+        if char then
+            trackConn(char.ChildAdded:Connect(function(ch)
+                if not state.running then
+                    return
+                end
+                if ch:IsA("Tool") then
+                    if fxOwner.onToolSwappedOrEquipped then
+                        fxOwner.onToolSwappedOrEquipped(ch)
+                    end
+                elseif ch.Name ~= "EquippedWeapon" and (ch:IsA("Model") or ch:IsA("Folder") or ch:IsA("Accessory") or ch:IsA("StringValue")) then
+                    if fxOwner.syncLocalTransformModels then
+                        task.defer(fxOwner.syncLocalTransformModels)
+                        task.delay(0.30, fxOwner.syncLocalTransformModels)
+                    end
+                end
+            end))
+            trackConn(char:GetAttributeChangedSignal("Transformed"):Connect(function()
+                if fxOwner.syncLocalTransformModels then
+                    task.delay(0.15, fxOwner.syncLocalTransformModels)
+                    task.delay(0.6, fxOwner.syncLocalTransformModels)
+                end
+            end))
+            trackConn(char:GetAttributeChangedSignal("IsTransformed"):Connect(function()
+                if fxOwner.syncLocalTransformModels then
+                    task.delay(0.15, fxOwner.syncLocalTransformModels)
+                    task.delay(0.6, fxOwner.syncLocalTransformModels)
+                end
+            end))
+        end
     end
 
     connRefs.charDesc = char.DescendantAdded:Connect(function(inst)
@@ -7531,7 +8558,8 @@ local function createUI()
                 if getSelectedSkinFor(state.activeTab, getActiveWeaponKey(state.activeTab)) == nil then
                     restoreCategoryToDefault(state.activeTab)
                 end
-                syncNativeFruitVFXColors(true)
+                if fxOwner.restoreTransformVisuals then pcall(fxOwner.restoreTransformVisuals) end
+        syncNativeFruitVFXColors(true)
                 iconSystem.queueSync()
                 renderList()
             end)
@@ -8446,37 +9474,48 @@ local function createUI()
     footer.BackgroundTransparency = 1
 
     local impactBtn = Instance.new("TextButton", footer)
-    impactBtn.Size = UDim2.new(1 / 3, -4, 1, 0)
+    impactBtn.Size = UDim2.new(0.25, -4, 1, 0)
     impactBtn.Position = UDim2.fromScale(0, 0)
     impactBtn.BackgroundColor3 = Color3.fromRGB(46, 138, 87)
     impactBtn.BorderSizePixel = 0
     impactBtn.Font = Enum.Font.GothamBold
-    impactBtn.TextSize = 13
+    impactBtn.TextSize = 12
     impactBtn.TextColor3 = Color3.new(1, 1, 1)
     impactBtn.Text = "Hiệu ứng: BẬT"
     Instance.new("UICorner", impactBtn).CornerRadius = UDim.new(0, 7)
 
     local texBtn = Instance.new("TextButton", footer)
-    texBtn.Size = UDim2.new(1 / 3, -4, 1, 0)
-    texBtn.Position = UDim2.new(1 / 3, 2, 0, 0)
+    texBtn.Size = UDim2.new(0.25, -4, 1, 0)
+    texBtn.Position = UDim2.new(0.25, 1, 0, 0)
     texBtn.BackgroundColor3 = state.stripPartTextures and Color3.fromRGB(64, 102, 185) or Color3.fromRGB(80, 84, 98)
     texBtn.BorderSizePixel = 0
     texBtn.Font = Enum.Font.GothamBold
-    texBtn.TextSize = 13
+    texBtn.TextSize = 12
     texBtn.TextColor3 = Color3.new(1, 1, 1)
     texBtn.Text = state.stripPartTextures and "Xóa Tex: BẬT" or "Xóa Tex: TẮT"
     Instance.new("UICorner", texBtn).CornerRadius = UDim.new(0, 7)
 
     local iconBtn = Instance.new("TextButton", footer)
-    iconBtn.Size = UDim2.new(1 / 3, -4, 1, 0)
-    iconBtn.Position = UDim2.new(2 / 3, 4, 0, 0)
+    iconBtn.Size = UDim2.new(0.25, -4, 1, 0)
+    iconBtn.Position = UDim2.new(0.50, 2, 0, 0)
     iconBtn.BackgroundColor3 = Color3.fromRGB(142, 74, 194)
     iconBtn.BorderSizePixel = 0
     iconBtn.Font = Enum.Font.GothamBold
-    iconBtn.TextSize = 13
+    iconBtn.TextSize = 12
     iconBtn.TextColor3 = Color3.new(1, 1, 1)
     iconBtn.Text = "Màu Icon: BẬT"
     Instance.new("UICorner", iconBtn).CornerRadius = UDim.new(0, 7)
+
+    local transformBtn = Instance.new("TextButton", footer)
+    transformBtn.Size = UDim2.new(0.25, -4, 1, 0)
+    transformBtn.Position = UDim2.new(0.75, 3, 0, 0)
+    transformBtn.BackgroundColor3 = state.transformColorEnabled and Color3.fromRGB(204, 118, 38) or Color3.fromRGB(80, 84, 98)
+    transformBtn.BorderSizePixel = 0
+    transformBtn.Font = Enum.Font.GothamBold
+    transformBtn.TextSize = 12
+    transformBtn.TextColor3 = Color3.new(1, 1, 1)
+    transformBtn.Text = state.transformColorEnabled and "Biến hình: BẬT" or "Biến hình: TẮT"
+    Instance.new("UICorner", transformBtn).CornerRadius = UDim.new(0, 7)
 
     trackConn(impactBtn.MouseButton1Click:Connect(function()
         state.impactDetailsEnabled = not state.impactDetailsEnabled
@@ -8496,6 +9535,15 @@ local function createUI()
         iconBtn.Text = state.iconColorEnabled and "Màu Icon: BẬT" or "Màu Icon: TẮT"
         iconBtn.BackgroundColor3 = state.iconColorEnabled and Color3.fromRGB(142, 74, 194) or Color3.fromRGB(80, 84, 98)
         iconSystem.queueSync()
+    end))
+
+    trackConn(transformBtn.MouseButton1Click:Connect(function()
+        state.transformColorEnabled = not state.transformColorEnabled
+        transformBtn.Text = state.transformColorEnabled and "Biến hình: BẬT" or "Biến hình: TẮT"
+        transformBtn.BackgroundColor3 = state.transformColorEnabled and Color3.fromRGB(204, 118, 38) or Color3.fromRGB(80, 84, 98)
+        if fxOwner.syncLocalTransformModels then
+            fxOwner.syncLocalTransformModels()
+        end
     end))
 
     local minimized = false
