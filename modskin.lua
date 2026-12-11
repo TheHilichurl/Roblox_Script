@@ -213,6 +213,212 @@ local function buildCustomTheme(cat)
 end
 
 local compiledCache = {}
+
+local savedCustomPalettes = {}
+local paletteStore = {}
+do
+    local HttpService = game:GetService("HttpService")
+    local SAVE_FILE = "ModSkin_SavedPalettes.json"
+    local nextSavedId = 0
+
+    local function trimString(s)
+        if type(s) ~= "string" then
+            return ""
+        end
+        return (s:gsub("^%s+", ""):gsub("%s+$", ""):gsub("[%c]", ""))
+    end
+
+    local function colorToBytes(col)
+        return {
+            math.clamp(math.floor(col.R * 255 + 0.5), 0, 255),
+            math.clamp(math.floor(col.G * 255 + 0.5), 0, 255),
+            math.clamp(math.floor(col.B * 255 + 0.5), 0, 255)
+        }
+    end
+
+    local function bytesToColor(arr, fallback)
+        if type(arr) == "table" and tonumber(arr[1]) and tonumber(arr[2]) and tonumber(arr[3]) then
+            return Color3.fromRGB(
+                math.clamp(math.floor(tonumber(arr[1]) + 0.5), 0, 255),
+                math.clamp(math.floor(tonumber(arr[2]) + 0.5), 0, 255),
+                math.clamp(math.floor(tonumber(arr[3]) + 0.5), 0, 255)
+            )
+        end
+        return fallback
+    end
+
+    local function invalidateCompiledForId(themeId)
+        local suffix = "::" .. tostring(themeId)
+        local slen = #suffix
+        for key in pairs(compiledCache) do
+            if #key > slen and key:sub(-slen) == suffix then
+                compiledCache[key] = nil
+            end
+        end
+    end
+
+    local function serializePalettes()
+        local out = {}
+        for i = 1, #savedCustomPalettes do
+            local p = savedCustomPalettes[i]
+            out[i] = {
+                id = p.id,
+                name = p.name,
+                c1 = colorToBytes(p.primary),
+                c2 = colorToBytes(p.secondary),
+                c3 = colorToBytes(p.accent)
+            }
+        end
+        local ok, encoded = pcall(function()
+            return HttpService:JSONEncode(out)
+        end)
+        if ok and type(encoded) == "string" then
+            return encoded
+        end
+        return nil
+    end
+
+    local function persistPalettes()
+        local encoded = serializePalettes()
+        if not encoded then
+            return false
+        end
+        pcall(function()
+            local env = (type(getgenv) == "function" and getgenv()) or _G
+            env.__ModSkinSavedPalettesJson = encoded
+        end)
+        if type(writefile) == "function" then
+            pcall(writefile, SAVE_FILE, encoded)
+        end
+        return true
+    end
+
+    function paletteStore.load()
+        table.clear(savedCustomPalettes)
+        nextSavedId = 0
+        local rawJson = nil
+        if type(isfile) == "function" and type(readfile) == "function" then
+            local okFile, exists = pcall(isfile, SAVE_FILE)
+            if okFile and exists then
+                local okRead, content = pcall(readfile, SAVE_FILE)
+                if okRead and type(content) == "string" and #content > 0 then
+                    rawJson = content
+                end
+            end
+        end
+        if not rawJson then
+            pcall(function()
+                local env = (type(getgenv) == "function" and getgenv()) or _G
+                if type(env.__ModSkinSavedPalettesJson) == "string" then
+                    rawJson = env.__ModSkinSavedPalettesJson
+                end
+            end)
+        end
+        if not rawJson then
+            return
+        end
+        local okDec, decoded = pcall(function()
+            return HttpService:JSONDecode(rawJson)
+        end)
+        if not okDec or type(decoded) ~= "table" then
+            return
+        end
+        local seenNames = {}
+        for _, item in ipairs(decoded) do
+            if type(item) == "table" then
+                local name = trimString(item.name)
+                if name ~= "" and not seenNames[name] then
+                    seenNames[name] = true
+                    local id = type(item.id) == "string" and item.id or nil
+                    local numPart = id and tonumber(id:match("^saved_(%d+)$"))
+                    if numPart and numPart > nextSavedId then
+                        nextSavedId = numPart
+                    end
+                    if not id or id == "" then
+                        nextSavedId = nextSavedId + 1
+                        id = "saved_" .. tostring(nextSavedId)
+                    end
+                    table.insert(savedCustomPalettes, {
+                        id = id,
+                        isSavedCustom = true,
+                        name = name,
+                        primary = bytesToColor(item.c1, Color3.fromRGB(220, 45, 55)),
+                        secondary = bytesToColor(item.c2, Color3.fromRGB(255, 255, 255)),
+                        accent = bytesToColor(item.c3, Color3.fromRGB(255, 110, 60))
+                    })
+                end
+            end
+        end
+    end
+
+    function paletteStore.save(rawName, c1, c2, c3)
+        local name = trimString(rawName)
+        if name == "" then
+            local idx = #savedCustomPalettes + 1
+            repeat
+                name = "Màu lưu #" .. tostring(idx)
+                local taken = false
+                for i = 1, #savedCustomPalettes do
+                    if savedCustomPalettes[i].name == name then
+                        taken = true
+                        break
+                    end
+                end
+                if taken then
+                    idx = idx + 1
+                else
+                    break
+                end
+            until false
+        end
+        for i = 1, #savedCustomPalettes do
+            local existing = savedCustomPalettes[i]
+            if existing.name == name then
+                existing.primary = c1
+                existing.secondary = c2
+                existing.accent = c3
+                invalidateCompiledForId(existing.id)
+                persistPalettes()
+                return existing, true
+            end
+        end
+        nextSavedId = nextSavedId + 1
+        local entry = {
+            id = "saved_" .. tostring(nextSavedId),
+            isSavedCustom = true,
+            name = name,
+            primary = c1,
+            secondary = c2,
+            accent = c3
+        }
+        table.insert(savedCustomPalettes, entry)
+        persistPalettes()
+        return entry, false
+    end
+
+    function paletteStore.remove(themeId)
+        local removed = false
+        for i = #savedCustomPalettes, 1, -1 do
+            if savedCustomPalettes[i].id == themeId then
+                table.remove(savedCustomPalettes, i)
+                removed = true
+            end
+        end
+        if not removed then
+            return false
+        end
+        invalidateCompiledForId(themeId)
+        for cat, cur in pairs(selectedSkins) do
+            if cur and cur.id == themeId then
+                selectedSkins[cat] = nil
+            end
+        end
+        persistPalettes()
+        return true
+    end
+
+    paletteStore.load()
+end
 local function getCompiledSkin(theme, cat)
     if not theme then
         return nil
@@ -3740,8 +3946,8 @@ local function createUI()
     end
 
     local mainFrame = Instance.new("Frame")
-    mainFrame.Size = UDim2.fromOffset(430, 684)
-    mainFrame.Position = UDim2.new(1, -446, 0.5, -342)
+    mainFrame.Size = UDim2.fromOffset(430, 724)
+    mainFrame.Position = UDim2.new(1, -446, 0.5, -362)
     mainFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
     mainFrame.BorderSizePixel = 0
     mainFrame.Active = true
@@ -3758,7 +3964,7 @@ local function createUI()
             return
         end
         local vp = cam.ViewportSize
-        local sy = (vp.Y > 0) and ((vp.Y - 20) / 684) or 1
+        local sy = (vp.Y > 0) and ((vp.Y - 20) / 724) or 1
         local sx = (vp.X > 0) and ((vp.X - 20) / 430) or 1
         uiScale.Scale = math.clamp(math.min(sx, sy, 1), 0.50, 1)
     end
@@ -3895,6 +4101,7 @@ local function createUI()
     end
 
     local function makeListRow(order, labelText, themeOrNil, isSelected)
+        local isSavedRow = themeOrNil and themeOrNil.isSavedCustom == true
         local row = Instance.new("TextButton", listFrame)
         row.Size = UDim2.new(1, 0, 0, 38)
         row.BackgroundColor3 = isSelected and Color3.fromRGB(40, 58, 88) or Color3.fromRGB(27, 30, 39)
@@ -3928,8 +4135,9 @@ local function createUI()
             textLeft = 62
         end
 
+        local rightReserve = isSavedRow and 132 or 86
         local lbl = Instance.new("TextLabel", row)
-        lbl.Size = UDim2.new(1, -(textLeft + 86), 1, 0)
+        lbl.Size = UDim2.new(1, -(textLeft + rightReserve), 1, 0)
         lbl.Position = UDim2.fromOffset(textLeft, 0)
         lbl.BackgroundTransparency = 1
         lbl.Font = Enum.Font.GothamMedium
@@ -3941,7 +4149,7 @@ local function createUI()
 
         local badge = Instance.new("TextLabel", row)
         badge.Size = UDim2.fromOffset(80, 24)
-        badge.Position = UDim2.new(1, -86, 0.5, -12)
+        badge.Position = UDim2.new(1, isSavedRow and -126 or -86, 0.5, -12)
         badge.BackgroundTransparency = 1
         badge.Font = Enum.Font.GothamBold
         badge.TextSize = 12
@@ -3949,8 +4157,41 @@ local function createUI()
         badge.TextColor3 = isSelected and Color3.fromRGB(110, 235, 150) or Color3.fromRGB(145, 155, 175)
         badge.Text = isSelected and "ĐANG DÙNG" or "Chọn"
 
+        if isSavedRow then
+            local delBtn = Instance.new("TextButton", row)
+            delBtn.Size = UDim2.fromOffset(36, 24)
+            delBtn.Position = UDim2.new(1, -42, 0.5, -12)
+            delBtn.BackgroundColor3 = Color3.fromRGB(145, 48, 56)
+            delBtn.BorderSizePixel = 0
+            delBtn.Font = Enum.Font.GothamBold
+            delBtn.TextSize = 11
+            delBtn.TextColor3 = Color3.new(1, 1, 1)
+            delBtn.Text = "Xóa"
+            Instance.new("UICorner", delBtn).CornerRadius = UDim.new(0, 5)
+            delBtn.MouseButton1Click:Connect(function()
+                paletteStore.remove(themeOrNil.id)
+                if lastCastCompiled and lastCastCompiled.theme and lastCastCompiled.theme.id == themeOrNil.id then
+                    lastCastCompiled = nil
+                    activeUntil = 0
+                end
+                syncNativeFruitVFXColors()
+                syncAllInventoryIcons()
+                renderList()
+            end)
+        end
+
         row.MouseButton1Click:Connect(function()
             selectedSkins[activeTab] = themeOrNil
+            if isSavedRow then
+                local slots = { themeOrNil.primary, themeOrNil.secondary, themeOrNil.accent }
+                for idx = 1, 3 do
+                    local h, s, v = slots[idx]:ToHSV()
+                    customHSV[activeTab][idx] = { h = h, s = s, v = v }
+                end
+                if syncCustomPanelToTab then
+                    syncCustomPanelToTab()
+                end
+            end
             syncNativeFruitVFXColors()
             syncAllInventoryIcons()
             local comp = getCompiledSkin(themeOrNil, activeTab)
@@ -3987,6 +4228,11 @@ local function createUI()
             nextOrder = nextOrder + 1
         end
 
+        for _, savedTheme in ipairs(savedCustomPalettes) do
+            makeListRow(nextOrder, savedTheme.name, savedTheme, curTheme and curTheme.id == savedTheme.id)
+            nextOrder = nextOrder + 1
+        end
+
         local list = PALETTES[activeTab]
         for idx, theme in ipairs(list) do
             makeListRow(nextOrder + idx - 1, theme.name, theme, curTheme == theme)
@@ -3997,7 +4243,7 @@ local function createUI()
     -- BẢNG PICK COLOR 3 MÀU KẾT HỢP + ĐỘ SÁNG TỐI / ĐỘ TƯƠNG PHẢN
     -- ========================================================================
     local customPanel = Instance.new("Frame", body)
-    customPanel.Size = UDim2.new(1, 0, 0, 292)
+    customPanel.Size = UDim2.new(1, 0, 0, 332)
     customPanel.Position = UDim2.fromOffset(0, 206)
     customPanel.BackgroundColor3 = Color3.fromRGB(25, 28, 37)
     customPanel.BorderSizePixel = 0
@@ -4227,15 +4473,47 @@ local function createUI()
         local brightLbl, brightBar, brightKnob = makeToneSlider(173, Color3.fromRGB(16, 18, 24), Color3.fromRGB(128, 134, 148), Color3.fromRGB(255, 255, 255))
         local contrastLbl, contrastBar, contrastKnob = makeToneSlider(211, Color3.fromRGB(115, 120, 130), Color3.fromRGB(128, 150, 195), Color3.fromRGB(60, 195, 255))
 
+        local customNameBox = Instance.new("TextBox", customPanel)
+        customNameBox.Size = UDim2.new(1, -16, 0, 32)
+        customNameBox.Position = UDim2.fromOffset(8, 250)
+        customNameBox.BackgroundColor3 = Color3.fromRGB(22, 25, 34)
+        customNameBox.BorderSizePixel = 0
+        customNameBox.Font = Enum.Font.GothamMedium
+        customNameBox.TextSize = 13
+        customNameBox.TextXAlignment = Enum.TextXAlignment.Left
+        customNameBox.TextColor3 = Color3.fromRGB(238, 242, 252)
+        customNameBox.PlaceholderColor3 = Color3.fromRGB(130, 140, 162)
+        customNameBox.PlaceholderText = "Đặt tên màu tùy chỉnh..."
+        customNameBox.Text = ""
+        customNameBox.ClearTextOnFocus = false
+        Instance.new("UICorner", customNameBox).CornerRadius = UDim.new(0, 6)
+        local nameStroke = Instance.new("UIStroke", customNameBox)
+        nameStroke.Color = Color3.fromRGB(56, 64, 84)
+        nameStroke.Thickness = 1
+        local namePad = Instance.new("UIPadding", customNameBox)
+        namePad.PaddingLeft = UDim.new(0, 10)
+        namePad.PaddingRight = UDim.new(0, 10)
+
         local applyCustomBtn = Instance.new("TextButton", customPanel)
-        applyCustomBtn.Size = UDim2.new(1, -16, 0, 34)
-        applyCustomBtn.Position = UDim2.fromOffset(8, 250)
+        applyCustomBtn.Size = UDim2.new(0.62, -12, 0, 34)
+        applyCustomBtn.Position = UDim2.fromOffset(8, 290)
         applyCustomBtn.BackgroundColor3 = Color3.fromRGB(54, 118, 186)
         applyCustomBtn.BorderSizePixel = 0
         applyCustomBtn.Font = Enum.Font.GothamBold
-        applyCustomBtn.TextSize = 14
+        applyCustomBtn.TextSize = 13
         applyCustomBtn.TextColor3 = Color3.new(1, 1, 1)
         Instance.new("UICorner", applyCustomBtn).CornerRadius = UDim.new(0, 6)
+
+        local saveCustomBtn = Instance.new("TextButton", customPanel)
+        saveCustomBtn.Size = UDim2.new(0.38, -10, 0, 34)
+        saveCustomBtn.Position = UDim2.new(0.62, 2, 0, 290)
+        saveCustomBtn.BackgroundColor3 = Color3.fromRGB(48, 148, 96)
+        saveCustomBtn.BorderSizePixel = 0
+        saveCustomBtn.Font = Enum.Font.GothamBold
+        saveCustomBtn.TextSize = 13
+        saveCustomBtn.TextColor3 = Color3.new(1, 1, 1)
+        saveCustomBtn.Text = "Lưu màu"
+        Instance.new("UICorner", saveCustomBtn).CornerRadius = UDim.new(0, 6)
 
         local function refreshCustomPreview()
             local c1 = getSlotColor(activeTab, 1)
@@ -4267,7 +4545,7 @@ local function createUI()
             contrastLbl.Text = string.format("Độ tương phản: %d%%  (Chạm để 100%%)", math.floor(adj.contrast * 100 + 0.5))
             contrastKnob.Position = UDim2.fromScale(math.clamp((adj.contrast - 0.40) / 1.80, 0, 1), 0.5)
             rgbReadout.Text = "Màu " .. activeSlot .. ": (" .. colorTo255String(cols[activeSlot]) .. ")"
-            applyCustomBtn.Text = "Áp dụng Mix 3 Màu (" .. WEAPON_LABELS[activeTab] .. ")"
+            applyCustomBtn.Text = "Áp dụng (" .. WEAPON_LABELS[activeTab] .. ")"
         end
 
         local function applyToneChangesForTab(skipListRender)
@@ -4440,8 +4718,28 @@ local function createUI()
 
         syncCustomPanelToTab = refreshCustomPreview
 
+        local saveFeedbackSeq = 0
         trackConn(applyCustomBtn.MouseButton1Click:Connect(function()
             applyCustomForCurrentTab(false)
+        end))
+        trackConn(saveCustomBtn.MouseButton1Click:Connect(function()
+            local c1 = getSlotColor(activeTab, 1)
+            local c2 = getSlotColor(activeTab, 2)
+            local c3 = getSlotColor(activeTab, 3)
+            local savedTheme, wasUpdated = paletteStore.save(customNameBox.Text, c1, c2, c3)
+            selectedSkins[activeTab] = savedTheme
+            applyToneChangesForTab(false)
+            customNameBox.Text = ""
+            saveFeedbackSeq = saveFeedbackSeq + 1
+            local mySeq = saveFeedbackSeq
+            saveCustomBtn.Text = wasUpdated and "Đã cập nhật!" or "Đã lưu!"
+            saveCustomBtn.BackgroundColor3 = Color3.fromRGB(38, 170, 128)
+            task.delay(1.4, function()
+                if running and saveFeedbackSeq == mySeq and saveCustomBtn and saveCustomBtn.Parent then
+                    saveCustomBtn.Text = "Lưu màu"
+                    saveCustomBtn.BackgroundColor3 = Color3.fromRGB(48, 148, 96)
+                end
+            end)
         end))
         refreshCustomPreview()
     end
@@ -4451,7 +4749,7 @@ local function createUI()
     -- ========================================================================
     local lightingPanel = Instance.new("Frame", body)
     lightingPanel.Size = UDim2.new(1, 0, 0, 86)
-    lightingPanel.Position = UDim2.fromOffset(0, 504)
+    lightingPanel.Position = UDim2.fromOffset(0, 544)
     lightingPanel.BackgroundColor3 = Color3.fromRGB(25, 28, 37)
     lightingPanel.BorderSizePixel = 0
     Instance.new("UICorner", lightingPanel).CornerRadius = UDim.new(0, 7)
@@ -4682,7 +4980,7 @@ local function createUI()
     trackConn(minBtn.MouseButton1Click:Connect(function()
         minimized = not minimized
         body.Visible = not minimized
-        mainFrame.Size = minimized and UDim2.fromOffset(430, 38) or UDim2.fromOffset(430, 684)
+        mainFrame.Size = minimized and UDim2.fromOffset(430, 38) or UDim2.fromOffset(430, 724)
         minBtn.Text = minimized and "+" or "-"
     end))
 
