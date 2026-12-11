@@ -47,12 +47,13 @@ local CAST_COOLDOWN_SECONDS = 0.08
 local SKILL_FX_COOLDOWN = 0.025
 local MAX_ACTIVE_ENHANCEMENTS = 28   -- Đủ khe cho chiêu nhiều mảnh mà không làm hụt chiêu kế tiếp
 
-local WEAPON_ORDER = { "Sword", "Gun", "Fruit", "Melee" }
+local WEAPON_ORDER = { "Sword", "Gun", "Fruit", "Melee", "Race" }
 local WEAPON_LABELS = {
     Sword = "Kiếm",
     Gun = "Súng",
     Fruit = "Trái",
-    Melee = "Melee"
+    Melee = "Melee",
+    Race = "Tộc"
 }
 
 local DEFAULT_FRUIT_TRIADS = {
@@ -82,7 +83,8 @@ local PALETTES = {
     Sword = buildWeaponPresets("sw", "Kiếm"),
     Gun = buildWeaponPresets("gn", "Súng"),
     Fruit = buildWeaponPresets("fr", "Trái"),
-    Melee = buildWeaponPresets("ml", "Melee")
+    Melee = buildWeaponPresets("ml", "Melee"),
+    Race = buildWeaponPresets("rc", "Tộc")
 }
 
 -- KHÔNG bỏ InteractiveEffects vào đây vì Pain lưu GhostProxyStorage trong InteractiveEffects
@@ -133,7 +135,8 @@ local selectedSkins = {
     Sword = PALETTES.Sword[1],
     Gun = PALETTES.Gun[1],
     Fruit = PALETTES.Fruit[1],
-    Melee = PALETTES.Melee[1]
+    Melee = PALETTES.Melee[1],
+    Race = PALETTES.Race[1]
 }
 
 local customHSV = {}
@@ -163,7 +166,8 @@ local weaponAdjust = {
     Sword = { brightness = 0, contrast = 1 },
     Gun = { brightness = 0, contrast = 1 },
     Fruit = { brightness = 0, contrast = 1 },
-    Melee = { brightness = 0, contrast = 1 }
+    Melee = { brightness = 0, contrast = 1 },
+    Race = { brightness = 0, contrast = 1 }
 }
 
 local function computeWhitenessFactor(col)
@@ -561,6 +565,17 @@ end
 -- ============================================================================
 -- NHẬN DIỆN LOẠI VŨ KHÍ & ĐỒNG BỘ HỆ THỐNG MÀU GỐC (*FruitVFXColor)
 -- ============================================================================
+local RACE_TOOL_NAMES = {
+    ["Awakening"] = true,
+    ["Last Resort"] = true,
+    ["Agility"] = true,
+    ["Water Body"] = true,
+    ["Heavenly Blood"] = true,
+    ["Heightened Senses"] = true,
+    ["Energy Core"] = true,
+    ["Primordial Reign"] = true
+}
+
 local function getToolCategory(tool)
     if not (tool and tool:IsA("Tool")) or tool.ToolTip == "Wear" then
         return nil
@@ -574,6 +589,17 @@ local function getToolCategory(tool)
         return "Fruit"
     elseif wType == "Melee" or tool.ToolTip == "Melee" then
         return "Melee"
+    end
+    if RACE_TOOL_NAMES[tool.Name] then
+        return "Race"
+    end
+    local effRefs = tool:GetAttribute("EffectReferences")
+    if type(effRefs) == "string" and (effRefs:find("RaceAura", 1, true) or effRefs:find("RaceTransformation", 1, true) or effRefs:find("DracoRace", 1, true) or effRefs:find("RaceAwakenings", 1, true)) then
+        return "Race"
+    end
+    local fldRefs = tool:GetAttribute("FolderReferences")
+    if type(fldRefs) == "string" and (fldRefs:find("Race", 1, true) or fldRefs:find("Draco", 1, true)) then
+        return "Race"
     end
     return nil
 end
@@ -658,7 +684,7 @@ end
 local GENERIC_EFFECT_PREFIXES = {
     shakecam = true, tweencharacter = true, blindcam = true, colorcorrection = true,
     trailslash = true, m1weldfor = true, emitparticles = true, highlight = true,
-    ringwind = true, raceaura = true, debris = true, slash = true, smoke = true,
+    ringwind = true, debris = true, slash = true, smoke = true,
     explosion = true, aura = true, localscreen = true, afterimage = true,
     afterimagemove = true, dough = true, ope = true,
     dragon = true, dragontest = true, dragonmodel = true, dragonparticle = true,
@@ -683,33 +709,59 @@ end
 local SWORD_FOLDER_KEYS = {
     "curseddualkatana", "dragonheart", "dragontrident", "darkblade", "midnightblade",
     "gravityblade", "foxlamp", "hallowscythe", "sharkanchor", "spikeytrident",
-    "doughhurricane", "buddysword", "canvander", "darkdagger", "twinhooks", "tushita", "yama",
-    "truetriplekatana", "triplekatana", "saddi", "shisui", "wando", "saber",
-    "rengoku", "koko", "flail", "jitte", "bisento", "polev2", "soulcane", "yoru"
+    "doughhurricane", "doughtrident", "buddysword", "canvander", "darkdagger", "twinhooks", "hookedblades",
+    "tushita", "yama", "truetriplekatana", "triplekatana", "triplex", "saddi", "shisui", "wando", "saber", "purplesaber",
+    "rengoku", "koko", "flail", "jitte", "bisento", "pole1stform", "pole2ndform", "polev2", "soulcane", "yoru",
+    "swordofthebrat", "dualheadedblade", "dualkatana", "ironmace", "longsword", "pipe", "sharksaw",
+    "trident", "wardenssword", "swordcane", "swordteleport", "dimensionslash", "weaponreworks", "cutlass", "katana"
 }
 local GUN_FOLDER_KEYS = {
     "dragonstorm", "dragongatling", "skullguitar", "soulguitar", "kabuchaxdragon", "kabucha",
     "guitarm", "guitarz", "guitarx", "skullx", "soulorb",
-    "acidum", "serpentbow", "venombow", "bizarrerifle", "bazooka"
+    "acidum", "serpentbow", "venombow", "bizarrerifle", "bazooka",
+    "cannon", "dualflintlocks", "flintlock", "gunm1", "magmablaster", "musket", "refinedslingshot", "slingshot", "repeater"
 }
 local MELEE_FOLDER_KEYS = {
-    "dragontalon", "dragonheadtween", "sanguineart", "godhuman", "electricclaw", "sharkman",
-    "deathstep", "superhuman", "darkstep", "waterkungfu", "electro"
+    "dragontalon", "dragonheadtween", "dragonclaw", "dragonbreath",
+    "sanguineart", "godhuman", "superhumanv2", "superhuman", "divineart",
+    "electricclaw", "electrov2", "electro", "electricstab",
+    "sharkman", "deathstep", "darkstep", "blackleg",
+    "waterkungfu", "wkffistfx", "fishmankarate", "karatez",
+    "combat2", "combats"
+}
+local RACE_FOLDER_KEYS = {
+    "raceaura", "racev3aura", "racetransformation", "raceawakening", "raceeffects",
+    "dracorace", "dracowing", "dracotail", "dracorb", "lifestealtrail",
+    "cyborgdrone", "cyborgjump", "leechvfx", "lightningring", "splashring", "skypiean"
 }
 
 local function matchExplicitWeaponKey(normKey)
     if type(normKey) ~= "string" or normKey == "" then
         return nil
     end
+    for i = 1, #RACE_FOLDER_KEYS do
+        if normKey:find(RACE_FOLDER_KEYS[i], 1, true) then
+            return "Race"
+        end
+    end
     for i = 1, #GUN_FOLDER_KEYS do
         if normKey:find(GUN_FOLDER_KEYS[i], 1, true) then
             return "Gun"
         end
     end
+    -- Phân tách Ghoul (Sanguine Art = Melee) khỏi RaceAwakenings.Ghoul, Talon khỏi FTalon (Phoenix), Angel/Angel2 (Divine Art) khỏi AngelQuest
+    if normKey == "ghoul" or normKey == "angel" or normKey == "angel2"
+        or normKey == "combat" or normKey == "talon" or normKey:sub(1, 5) == "talon"
+    then
+        return "Melee"
+    end
     for i = 1, #MELEE_FOLDER_KEYS do
         if normKey:find(MELEE_FOLDER_KEYS[i], 1, true) then
             return "Melee"
         end
+    end
+    if normKey == "buddy" or normKey == "anchor" or normKey == "weapons" then
+        return "Sword"
     end
     for i = 1, #SWORD_FOLDER_KEYS do
         if normKey:find(SWORD_FOLDER_KEYS[i], 1, true) then
@@ -770,13 +822,14 @@ end
 local FRUIT_ANCHOR_PREFIXES = {
     "control", "opeope", "opefruit", "domain", "cdagger", "cfist", "xfist", "varenadimension",
     "xworld", "xportal", "xspikes", "vportal", "cportal", "portal", "spaceatmosphere",
-    "pain", "kitsune", "yeti", "tiger", "leopard", "dough", "gas", "venom",
+    "pain", "kitsune", "yeti", "fiendyeti", "tiger", "leopard", "dough", "gas", "hellfire", "venom",
     "spirit", "shadow", "quake", "buddha", "magnet", "gravity", "revive",
     "dino", "trex", "mammoth", "blizzard", "phoenix", "rumble", "lightning2", "lightningfruit",
-    "magma", "flame", "dragon2", "dragonfruit", "dragoneastern", "dragonwestern",
-    "dragonbreath", "dragonflight", "dragonmover", "dragonhitbox", "dragonxeffect", "dragonxdash",
+    "magma", "flame", "celestial", "oni", "creation", "eagle", "diamondrework", "controlrework",
+    "bomb2", "doghouse", "tyrantcloudbreak", "dragon2", "dragonfruit", "dragoneastern", "dragonwestern",
+    "dragonflight", "dragonmover", "dragonhitbox", "dragonxeffect", "dragonxdash",
     "dragontrailingcylinder", "focustrailfolderdragon2", "projectilefolderdragon2", "flyrockfolderdragon2",
-    "screencolordtec", "awakening", "racetransformation"
+    "screencolordtec", "m1weldfor"
 }
 
 local function matchExactNameToCategory(instName, isVisualLeaf)
@@ -818,7 +871,7 @@ local function matchExactNameToCategory(instName, isVisualLeaf)
     if key == "darkvortex" or key == "worldofdarkness" or key == "darkfruit" then
         return "Fruit"
     end
-    if key == "ope" or key == "bladefruit" or key == "lovefruit" or key == "soundfruit" or key == "eaglefruit" or key == "bombfruit" then
+    if key == "ope" or key == "bladefruit" or key == "lovefruit" or key == "soundfruit" or key == "eaglefruit" or key == "bombfruit" or key == "worldofdarkness" then
         return "Fruit"
     end
     return nil
@@ -859,10 +912,12 @@ end
 
 local syncWeaponFxTemplates = nil
 
+local syncCharacterRaceVisuals = nil
+
 local function syncNativeFruitVFXColors()
     rebuildToolEffectMap()
     for _, child in ipairs(LocalPlayer:GetChildren()) do
-        if child:IsA("Folder") and child.Name:match("VFXColor$") and child.Name ~= "DracoRaceVFXColors" then
+        if child:IsA("Folder") and (child.Name:match("VFXColor$") or child.Name:match("VFXColors$")) then
             local cat = getVfxFolderCategory(child.Name)
             applyNativeVFXPaletteFolder(child, getCompiledSkin(selectedSkins[cat], cat))
         end
@@ -894,10 +949,13 @@ local function syncNativeFruitVFXColors()
     if syncWeaponFxTemplates then
         pcall(syncWeaponFxTemplates)
     end
+    if syncCharacterRaceVisuals then
+        pcall(syncCharacterRaceVisuals)
+    end
 end
 
 trackConn(LocalPlayer.ChildAdded:Connect(function(child)
-    if running and child:IsA("Folder") and child.Name:match("VFXColor$") and child.Name ~= "DracoRaceVFXColors" then
+    if running and child:IsA("Folder") and (child.Name:match("VFXColor$") or child.Name:match("VFXColors$")) then
         local cat = getVfxFolderCategory(child.Name)
         applyNativeVFXPaletteFolder(child, getCompiledSkin(selectedSkins[cat], cat))
     end
@@ -2076,7 +2134,9 @@ local function isSafeToStripMesh(inst)
     if char and inst:IsDescendantOf(char) and BODY_PART_NAMES[inst.Name] then
         return false
     end
-    if not stripPartTextures and inst:IsA("MeshPart") and inst.Transparency > 0.02 and inst.Material ~= Enum.Material.Neon then
+    -- Giữ nguyên texture alpha cutout của chém/vòng khi Xóa Tex đang tắt; riêng mesh đầu rồng đặc (DragonTalon) vẫn xóa lớp vảy đỏ cam mặc định
+    local isSolidDragonHead = (inst.Name == "Body_low" or inst.Name == "Cube_363" or inst.Name == "Cube_361.001")
+    if not stripPartTextures and not isSolidDragonHead and inst:IsA("MeshPart") and inst.Transparency > 0.02 and inst.Material ~= Enum.Material.Neon then
         return false
     end
     local p = inst.Parent
@@ -2363,69 +2423,21 @@ do
     end
 
     syncWeaponFxTemplates = function()
-        if not fxRootRef then
-            fxRootRef = ReplicatedStorage:FindFirstChild("FX")
-        end
-        if not ecRootRef then
-            ecRootRef = ReplicatedStorage:FindFirstChild("EffectContainer")
-        end
-        local comps = {}
-        local changedCats = {}
-        for _, cat in ipairs({ "Sword", "Gun", "Melee" }) do
-            local comp = getCompiledSkin(selectedSkins[cat], cat)
-            local sig = buildCompSignature(comp)
-            if appliedTplKey[cat] ~= sig then
-                appliedTplKey[cat] = sig
-                changedCats[cat] = true
-                comps[cat] = comp
-            end
-        end
-        if not next(changedCats) then
+        -- Không sửa trực tiếp prefab dùng chung trong ReplicatedStorage.FX / EffectContainer
+        -- để người chơi khác không bị đổi màu theo client. Chỉ khôi phục nếu từng ghi trước đó.
+        if next(savedTplProps) == nil then
             return
         end
-
-        local function syncRootContainer(container)
-            if not container then
-                return
-            end
-            for _, child in ipairs(container:GetChildren()) do
-                local cat = getTemplateFolderCategory(child.Name)
-                if cat and changedCats[cat] then
-                    local comp = comps[cat]
-                    for _, d in ipairs(child:GetDescendants()) do
-                        if d:IsA("BasePart") or d:IsA("SpecialMesh") or d:IsA("FileMesh")
-                            or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam")
-                            or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles")
-                            or d:IsA("Light") or d:IsA("Decal") or d:IsA("Texture")
-                            or d:IsA("SurfaceAppearance") or d:IsA("ColorCorrectionEffect")
-                        then
-                            if isTemplateVisualSafe(d) then
-                                local rec = captureOriginalTpl(d)
-                                if comp then
-                                    if rec and rec.kind == "BasePart" and rec.tex ~= nil and d:IsA("MeshPart") then
-                                        pcall(function()
-                                            d.TextureID = rec.tex
-                                        end)
-                                    elseif rec and rec.kind == "Mesh" and rec.tex ~= nil then
-                                        pcall(function()
-                                            d.TextureId = rec.tex
-                                        end)
-                                    end
-                                    pcall(applyCompiledColor, d, comp)
-                                else
-                                    pcall(restoreOriginalTpl, d)
-                                end
-                            end
-                        end
-                    end
-                end
+        for inst in pairs(savedTplProps) do
+            if inst and inst.Parent then
+                pcall(restoreOriginalTpl, inst)
             end
         end
-
-        syncRootContainer(fxRootRef)
-        syncRootContainer(ecRootRef)
+        table.clear(savedTplProps)
     end
 end
+
+local fxOwner = {}
 
 local function runSharedSweepLoop()
     while running and (#sweepInsts > 0 or #pendingDestroy > 0 or #fxAnchors > 0 or os.clock() <= pooledWatchUntil) do
@@ -2454,6 +2466,12 @@ local function runSharedSweepLoop()
                     coloredObjects[part] = nil
                     for _, d in ipairs(part:GetDescendants()) do
                         coloredObjects[d] = nil
+                        if fxOwner.detachColorLock then
+                            fxOwner.detachColorLock(d)
+                        end
+                    end
+                    if fxOwner.detachColorLock then
+                        fxOwner.detachColorLock(part)
                     end
                     pooledPartOwnerCat[part] = nil
                 end
@@ -2466,6 +2484,9 @@ local function runSharedSweepLoop()
             local isPooledHidden = pooledPartOwnerCat[inst] ~= nil and inst:IsA("BasePart")
                 and (math.abs(inst.Position.Y) >= 5e4 or math.abs(inst.Position.X) >= 5e4 or math.abs(inst.Position.Z) >= 5e4)
             if not (inst and inst.Parent) or now > sweepExpires[i] or isPooledHidden then
+                if fxOwner.detachColorLock then
+                    fxOwner.detachColorLock(inst)
+                end
                 if isPooledHidden then
                     coloredObjects[inst] = nil
                     pooledPartOwnerCat[inst] = nil
@@ -2511,6 +2532,9 @@ local function runSharedSweepLoop()
                 pcall(safeDestroyInst, fxAnchors[j].node)
             end
         end
+        if fxOwner.clearAllLocks then
+            fxOwner.clearAllLocks()
+        end
         table.clear(fxAnchors)
         table.clear(sweepInsts)
         table.clear(sweepComps)
@@ -2534,7 +2558,7 @@ end
 
 local sweepCursor = 1
 local function addSweepTarget(inst, comp, holdSeconds)
-    local exp = os.clock() + (holdSeconds or SWEEP_HOLD_SECONDS)
+    local exp = os.clock() + math.max(holdSeconds or SWEEP_HOLD_SECONDS, 6.2)
     if #sweepInsts < MAX_SWEEP_ITEMS then
         local idx = #sweepInsts + 1
         sweepInsts[idx] = inst
@@ -2544,10 +2568,16 @@ local function addSweepTarget(inst, comp, holdSeconds)
         if sweepCursor > MAX_SWEEP_ITEMS or sweepCursor < 1 then
             sweepCursor = 1
         end
+        if sweepInsts[sweepCursor] and fxOwner.detachColorLock then
+            fxOwner.detachColorLock(sweepInsts[sweepCursor])
+        end
         sweepInsts[sweepCursor] = inst
         sweepComps[sweepCursor] = comp
         sweepExpires[sweepCursor] = exp
         sweepCursor = sweepCursor + 1
+    end
+    if fxOwner.attachColorLock then
+        fxOwner.attachColorLock(inst, comp)
     end
     ensureSweepLoop()
 end
@@ -2557,6 +2587,9 @@ local function colorSingleWith(inst, comp, holdSeconds)
         return
     end
     if coloredObjects[inst] == comp then
+        if fxOwner.attachColorLock then
+            fxOwner.attachColorLock(inst, comp)
+        end
         return
     end
     coloredObjects[inst] = comp
@@ -2663,7 +2696,7 @@ local function isMovementSuppressedForSpawn(inst, root, isOwnGhost, isCharChild,
     if isMovementDashOrGeppo(inst) then
         return true
     end
-    if isOwnGhost or hasInferredCat then
+    if isOwnGhost or hasInferredCat or (fxOwner.hasRecentBindableForInst and fxOwner.hasRecentBindableForInst(inst)) then
         return false
     end
     local now = os.clock()
@@ -3013,18 +3046,902 @@ local function enhanceSkillSpawnPart(part, comp)
 end
 
 -- ============================================================================
+-- BỘ LỌC QUYỀN SỞ HỮU LOCALPLAYER (CHỈ ĐỔI MÀU CHIÊU DO NGƯỜI DÙNG SCRIPT TUNG)
+-- ============================================================================
+do
+    local PlayersSvc = game:GetService("Players")
+    local EffectSvc = ReplicatedStorage:FindFirstChild("Effect")
+    local ecRoot = ReplicatedStorage:FindFirstChild("EffectContainer")
+
+    local localWindows = {}
+    local foreignWindows = {}
+    local ownedFolderComp = setmetatable({}, { __mode = "k" })
+    local foreignFolders = setmetatable({}, { __mode = "k" })
+    local lastOwnActionAt = 0
+    local lastOwnCombatAt = 0
+    local lastOwnActionCat = nil
+    local lastRaceCastAt = 0
+    local lastLocalPortalAt = 0
+    local lastForeignPortalAt = 0
+
+    local colorLockConns = setmetatable({}, { __mode = "k" })
+    local lockedComps = setmetatable({}, { __mode = "k" })
+    local lockApplying = setmetatable({}, { __mode = "k" })
+    local lockedInstList = {}
+    local grabWatchConns = setmetatable({}, { __mode = "k" })
+
+    local PERSISTENT_POOL_NAMES = {
+        Part_IclesPooled = true,
+        LightningCache = true,
+        SubFolder = true,
+        Debris = true,
+        Effects = true,
+        Slash = true,
+        Effect = true
+    }
+
+    local SHARED_CROSS_EFFECTS = {
+        ["blastlayer"] = true,
+        ["spriteslice"] = true,
+        ["trailslash"] = true,
+        ["slash"] = true,
+        ["swordslash"] = true,
+        ["traveltrail"] = true,
+        ["chop.punch"] = true,
+        ["rubber.transformed.axe"] = true,
+        ["superhumanv2.travel"] = true,
+        ["dough.misc.debris.trail"] = true,
+        ["dough.explosions.dripscatter"] = true,
+        ["dough.misc.drip.generic"] = true,
+        ["dough.shockwaves.slash"] = true,
+        ["ope-ope.lightning.explosion"] = true,
+        ["portal.createportal"] = true,
+        ["hit.combat"] = true,
+        ["ember"] = true,
+        ["ringwind"] = true,
+        ["expandring"] = true,
+        ["groundsmash"] = true,
+        ["basicexplosion"] = true,
+        ["bangexplosion"] = true,
+        ["dustexplosion"] = true,
+        ["fireexplosion"] = true,
+        ["wind"] = true,
+        ["windlayer"] = true,
+        ["windknockback"] = true,
+        ["windslash"] = true,
+        ["windtornado"] = true,
+        ["highlight"] = true,
+        ["emitparticles"] = true,
+        ["m1weldfor"] = true,
+        ["visualizepart"] = true,
+        ["clonefade"] = true,
+        ["afterimage"] = true,
+        ["afterimagemove"] = true,
+        ["dusttrail"] = true
+    }
+
+    local function getInstPlayer(obj)
+        if typeof(obj) ~= "Instance" then
+            return nil
+        end
+        if obj == LocalPlayer or obj:IsDescendantOf(LocalPlayer) then
+            return LocalPlayer
+        end
+        local lc = LocalPlayer.Character
+        if lc and (obj == lc or obj:IsDescendantOf(lc)) then
+            return LocalPlayer
+        end
+        local pl = PlayersSvc:GetPlayerFromCharacter(obj)
+        if pl then
+            return pl
+        end
+        local mdl = obj:FindFirstAncestorOfClass("Model")
+        local guard = 0
+        while mdl and mdl ~= workspace and guard < 6 do
+            local p = PlayersSvc:GetPlayerFromCharacter(mdl)
+            if p then
+                return p
+            end
+            guard = guard + 1
+            mdl = mdl.Parent and mdl.Parent:FindFirstAncestorOfClass("Model") or nil
+        end
+        return nil
+    end
+
+    local function isFakeLocalProxy(val)
+        return type(val) == "table"
+            and rawget(val, "__EffectFakePlayer") == true
+            and (val.Name == LocalPlayer.Name or val.Character == LocalPlayer.Character)
+    end
+
+    local function getRelativeEffectName(modOrImpl, meta)
+        if type(meta) == "table" and type(meta.Name) == "string" and meta.Name ~= "" then
+            return meta.Name
+        end
+        local mod = (type(meta) == "table" and typeof(meta.Module) == "Instance") and meta.Module or (typeof(modOrImpl) == "Instance" and modOrImpl or nil)
+        if mod and ecRoot and mod:IsDescendantOf(ecRoot) then
+            local segs = {}
+            local cur = mod
+            while cur and cur ~= ecRoot do
+                table.insert(segs, 1, cur.Name)
+                cur = cur.Parent
+            end
+            return table.concat(segs, ".")
+        end
+        return ""
+    end
+
+    local function extractParamPos(params)
+        if type(params) ~= "table" then
+            return nil
+        end
+        for _, k in ipairs({ "origin", "Position", "StartCFrame", "CFrameGoal", "CFrame", "Start", "goalCF" }) do
+            local v = params[k]
+            if typeof(v) == "Vector3" then
+                return v
+            elseif typeof(v) == "CFrame" then
+                return v.Position
+            end
+        end
+        for _, k in ipairs({ "Root", "root", "HRP", "hrp", "RootPart", "OriginPart", "Character", "char" }) do
+            local inst = params[k]
+            if typeof(inst) == "Instance" then
+                local p = getInstanceWorldPosition(inst)
+                if p then
+                    return p
+                end
+            end
+        end
+        return nil
+    end
+
+    local function getDistancesForPos(pos)
+        local dLocal, dOtherMin = nil, nil
+        local _, lRoot = getCharRoot()
+        if pos and lRoot then
+            dLocal = (pos - lRoot.Position).Magnitude
+        end
+        if pos then
+            for _, pl in ipairs(PlayersSvc:GetPlayers()) do
+                if pl ~= LocalPlayer and pl.Character then
+                    local hrp = pl.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        local d = (pos - hrp.Position).Magnitude
+                        if not dOtherMin or d < dOtherMin then
+                            dOtherMin = d
+                        end
+                    end
+                end
+            end
+        end
+        return dLocal, dOtherMin
+    end
+
+    local function classifyEffectPath(effName, params, fallbackCat)
+        local low = type(effName) == "string" and effName:lower() or ""
+        local dot = low:find(".", 1, true)
+        local seg1 = normalizeEffectKey(dot and low:sub(1, dot - 1) or low)
+        local seg1NoNum = seg1:gsub("%d+$", "")
+        local _, eqCat = getEquippedWeaponAndCategory()
+
+        if SHARED_CROSS_EFFECTS[low] or SHARED_CROSS_EFFECTS[seg1] then
+            if low == "dough.shockwaves.slash" and (fallbackCat == "Race" or (os.clock() - lastRaceCastAt) <= 2.2) then
+                return "Race"
+            end
+            if low == "hit.combat" and type(params) == "table" then
+                local ht = tostring(params.Type or "")
+                if ht == "Sword" then
+                    return "Sword"
+                elseif ht == "Kitsune" then
+                    return "Fruit"
+                else
+                    return "Melee"
+                end
+            end
+            if low == "ember" then
+                return fallbackCat or eqCat or "Fruit"
+            end
+            if fallbackCat then
+                return fallbackCat
+            end
+            if eqCat then
+                return eqCat
+            end
+        end
+
+        if seg1 == "raceaura" or seg1 == "racetransformation" or seg1 == "raceawakenings" or seg1 == "dracorace" then
+            return "Race"
+        end
+        if seg1 == "soulguitar" then
+            return "Gun"
+        end
+        if seg1 == "angel" or seg1 == "angel2" or seg1 == "ghoul"
+            or seg1 == "dragontalon" or seg1 == "talon" or seg1 == "dragonclaw" or seg1 == "dragonbreath"
+            or seg1 == "combat2" or seg1 == "combat2v2" or seg1 == "waterkungfu" or seg1 == "karatez"
+            or seg1 == "fishmankarate" or seg1 == "superhuman" or seg1 == "superhumanv2"
+            or seg1 == "sharkman" or seg1 == "sharkman2" or seg1 == "electro" or seg1 == "electrov2"
+            or seg1 == "electricstab" or seg1 == "deathstep" or seg1 == "deathstep2" or seg1 == "blackleg"
+        then
+            return "Melee"
+        end
+
+        local exp = matchExplicitWeaponKey(seg1) or matchExplicitWeaponKey(seg1NoNum)
+        if exp then
+            return exp
+        end
+        local exact = matchExactNameToCategory(seg1, false) or matchExactNameToCategory(seg1NoNum, false)
+        if exact then
+            return exact
+        end
+        return fallbackCat or eqCat
+    end
+
+    local function pushWindow(list, cap, entry)
+        local now = os.clock()
+        local i = 1
+        while i <= #list do
+            if now > list[i].expire then
+                table.remove(list, i)
+            else
+                i = i + 1
+            end
+        end
+        if #list >= cap then
+            table.remove(list, 1)
+        end
+        list[#list + 1] = entry
+    end
+
+    function fxOwner.detachColorLock(inst)
+        local conn = colorLockConns[inst]
+        if conn then
+            pcall(function()
+                conn:Disconnect()
+            end)
+            colorLockConns[inst] = nil
+        end
+        lockedComps[inst] = nil
+        lockApplying[inst] = nil
+    end
+
+    function fxOwner.attachColorLock(inst, comp)
+        if not (running and inst and inst.Parent and comp) then
+            return
+        end
+        local isSeqOrPart = inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("BasePart")
+        local isCC = inst:IsA("ColorCorrectionEffect")
+        if not (isSeqOrPart or isCC) then
+            return
+        end
+        lockedComps[inst] = comp
+        if colorLockConns[inst] then
+            return
+        end
+        if #lockedInstList >= 700 then
+            local old = table.remove(lockedInstList, 1)
+            if old and old ~= inst then
+                fxOwner.detachColorLock(old)
+            end
+        end
+        lockedInstList[#lockedInstList + 1] = inst
+        local propName = isCC and "TintColor" or "Color"
+        colorLockConns[inst] = inst:GetPropertyChangedSignal(propName):Connect(function()
+            if not running or lockApplying[inst] then
+                return
+            end
+            local lc = lockedComps[inst]
+            if not (lc and inst.Parent) then
+                fxOwner.detachColorLock(inst)
+                return
+            end
+            lockApplying[inst] = true
+            pcall(applyCompiledColor, inst, lc)
+            lockApplying[inst] = nil
+        end)
+    end
+
+    function fxOwner.clearAllLocks()
+        for i = 1, #lockedInstList do
+            fxOwner.detachColorLock(lockedInstList[i])
+        end
+        table.clear(lockedInstList)
+        for inst, conn in pairs(grabWatchConns) do
+            if conn then
+                pcall(function()
+                    conn:Disconnect()
+                end)
+            end
+            grabWatchConns[inst] = nil
+        end
+    end
+
+    function fxOwner.noteLocalAction(cat, isRealTrigger, tool)
+        local now = os.clock()
+        if isRealTrigger then
+            lastOwnActionAt = now
+            lastOwnCombatAt = now
+            lastOwnActionCat = cat
+            if cat == "Race" then
+                lastRaceCastAt = now
+            end
+            if cat == "Fruit" and tool and tool.Name:find("Portal", 1, true) then
+                lastLocalPortalAt = now
+            end
+        elseif cat == "Fruit" and tool and tool.Name:find("Portal", 1, true) then
+            lastLocalPortalAt = now
+        end
+    end
+
+    local function watchGrabTarget(targetObj, comp)
+        if not (targetObj and comp and running) then
+            return
+        end
+        local mdl = targetObj:IsA("Model") and targetObj or targetObj:FindFirstAncestorOfClass("Model")
+        if not mdl or mdl == LocalPlayer.Character or grabWatchConns[mdl] then
+            return
+        end
+        local exp = os.clock() + 4.5
+        local conn
+        conn = mdl.DescendantAdded:Connect(function(d)
+            if not running or os.clock() > exp or not mdl.Parent then
+                if grabWatchConns[mdl] then
+                    grabWatchConns[mdl]:Disconnect()
+                    grabWatchConns[mdl] = nil
+                end
+                return
+            end
+            if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") then
+                pcall(applyCompiledColor, d, comp)
+                colorSingleWith(d, comp, 4.0)
+            end
+        end)
+        grabWatchConns[mdl] = conn
+        task.delay(4.6, function()
+            if grabWatchConns[mdl] == conn then
+                pcall(function()
+                    conn:Disconnect()
+                end)
+                grabWatchConns[mdl] = nil
+            end
+        end)
+    end
+
+    if EffectSvc then
+        local bindable = EffectSvc:FindFirstChild("Bindable")
+        if bindable and bindable:IsA("BindableEvent") then
+            trackConn(bindable.Event:Connect(function(arg1, modOrImpl, params, meta)
+                if not running then
+                    return
+                end
+                if arg1 ~= "spawn" then
+                    meta = params
+                    params = modOrImpl
+                    modOrImpl = arg1
+                end
+                local effName = getRelativeEffectName(modOrImpl, meta)
+                local lowEff = effName:lower()
+                if lowEff == "shakecam" or lowEff == "tweencharacter" or lowEff == "blindcam" then
+                    return
+                end
+
+                local isMine, isForeign = false, false
+                if type(meta) == "table" then
+                    local sender = meta.Sender or meta.Player
+                    if typeof(sender) == "Instance" and sender:IsA("Player") then
+                        if sender == LocalPlayer then
+                            isMine = true
+                        else
+                            isForeign = true
+                        end
+                    end
+                end
+                if not isMine and not isForeign and type(params) == "table" then
+                    for _, k in ipairs({ "player", "Player", "plr", "Shooter", "Me", "Character", "char", "Root", "root", "HRP", "hrp", "RootPart", "OriginPart", "Tool", "Holding", "Proxy" }) do
+                        local val = params[k]
+                        if val == LocalPlayer or isFakeLocalProxy(val) then
+                            isMine = true
+                            break
+                        elseif typeof(val) == "Instance" then
+                            local owner = getInstPlayer(val)
+                            if owner == LocalPlayer then
+                                isMine = true
+                                break
+                            elseif owner ~= nil then
+                                isForeign = true
+                                break
+                            end
+                        end
+                    end
+                end
+
+                local pos = extractParamPos(params)
+                local dLocal, dOtherMin = getDistancesForPos(pos)
+                if not isMine and not isForeign then
+                    if lowEff == "hit.combat" then
+                        if (os.clock() - lastOwnCombatAt) <= 1.35 and dLocal and dLocal <= 90 and (not dOtherMin or dLocal <= dOtherMin + 8) then
+                            isMine = true
+                        else
+                            isForeign = true
+                        end
+                    elseif dOtherMin and (not dLocal or dOtherMin + 8 < dLocal) then
+                        isForeign = true
+                    elseif dLocal and dLocal <= 28 then
+                        isMine = true
+                    elseif (os.clock() - lastOwnActionAt) <= 0.45 and (not dOtherMin or (dLocal and dLocal <= dOtherMin)) then
+                        isMine = true
+                    end
+                end
+
+                local now = os.clock()
+                if isForeign then
+                    pushWindow(foreignWindows, 32, {
+                        pos = pos,
+                        eff = lowEff,
+                        expire = now + 2.8
+                    })
+                    if lowEff == "portal.vloaddimension" or lowEff == "portal.x" or lowEff:sub(1, 7) == "portal." then
+                        lastForeignPortalAt = now
+                    end
+                    return
+                end
+
+                if not isMine then
+                    return
+                end
+
+                local paramToolCat = (type(params) == "table" and typeof(params.Tool) == "Instance") and getToolCategory(params.Tool) or nil
+                local fallback = paramToolCat or ((now - lastOwnActionAt <= 2.4) and lastOwnActionCat or nil)
+                local cat = classifyEffectPath(effName, params, fallback)
+                if not cat then
+                    return
+                end
+                if cat == "Race" then
+                    lastRaceCastAt = now
+                end
+                if lowEff:sub(1, 7) == "portal." then
+                    lastLocalPortalAt = now
+                end
+                lastOwnActionAt = now
+                lastOwnActionCat = cat
+                lastCategoryTriggerClock[cat] = now
+
+                local comp = selectedSkins[cat] and getCompiledSkin(selectedSkins[cat], cat) or nil
+                pushWindow(localWindows, 24, {
+                    cat = cat,
+                    off = (comp == nil),
+                    pos = pos,
+                    eff = lowEff,
+                    expire = now + 6.5
+                })
+                if comp then
+                    lastCastCategory = cat
+                    lastCastCompiled = comp
+                    lastCastClock = now
+                    activeUntil = math.max(activeUntil, now + 6.5)
+                    if type(params) == "table" and typeof(params.GrabTarget) == "Instance" then
+                        watchGrabTarget(params.GrabTarget, comp)
+                    end
+                end
+            end))
+        end
+    end
+
+    local function checkDirectWeldOwner(inst)
+        local function checkObj(w)
+            if w:IsA("Weld") or w:IsA("WeldConstraint") or w:IsA("Motor6D") then
+                local p0 = w.Part0 and getInstPlayer(w.Part0) or nil
+                if p0 == LocalPlayer then
+                    return "local"
+                elseif p0 ~= nil then
+                    return "foreign"
+                end
+                local p1 = w.Part1 and getInstPlayer(w.Part1) or nil
+                if p1 == LocalPlayer then
+                    return "local"
+                elseif p1 ~= nil then
+                    return "foreign"
+                end
+            end
+            return nil
+        end
+        local selfRes = checkObj(inst)
+        if selfRes then
+            return selfRes
+        end
+        local children = inst:GetChildren()
+        local cap = math.min(#children, 10)
+        for i = 1, cap do
+            local r = checkObj(children[i])
+            if r then
+                return r
+            end
+        end
+        if inst:IsA("Model") and inst.PrimaryPart then
+            local pKids = inst.PrimaryPart:GetChildren()
+            for i = 1, math.min(#pKids, 6) do
+                local r = checkObj(pKids[i])
+                if r then
+                    return r
+                end
+            end
+        end
+        return nil
+    end
+
+    local function findTopFolder(inst, rootContainer)
+        if not inst or not rootContainer then
+            return nil
+        end
+        local cur = inst
+        local p = cur.Parent
+        local guard = 0
+        while p and p ~= rootContainer and p ~= workspace and guard < 10 do
+            cur = p
+            p = cur.Parent
+            guard = guard + 1
+        end
+        if p == rootContainer then
+            return cur
+        end
+        return nil
+    end
+
+    local function findBestLocalWindow(pos)
+        local now = os.clock()
+        local best = nil
+        for i = #localWindows, 1, -1 do
+            local w = localWindows[i]
+            if now <= w.expire then
+                if not w.pos or not pos or (pos - w.pos).Magnitude <= 95 then
+                    best = w
+                    break
+                end
+            end
+        end
+        return best
+    end
+
+    local function hasForeignWindowNear(pos)
+        local now = os.clock()
+        for i = #foreignWindows, 1, -1 do
+            local fw = foreignWindows[i]
+            if now <= fw.expire then
+                if fw.pos and pos and (pos - fw.pos).Magnitude <= 85 then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    function fxOwner.hasRecentBindableForInst(inst)
+        local pos = getInstanceWorldPosition(inst)
+        local w = findBestLocalWindow(pos)
+        return w ~= nil and not w.off
+    end
+
+    function fxOwner.getLocalWindowCat(pos)
+        local w = findBestLocalWindow(pos)
+        if w then
+            if w.off then
+                return "OFF"
+            end
+            return w.cat
+        end
+        return nil
+    end
+
+    function fxOwner.isForeignNearPos(pos)
+        if not pos then
+            return false
+        end
+        local dLocal, dOtherMin = getDistancesForPos(pos)
+        if hasForeignWindowNear(pos) and not findBestLocalWindow(pos) then
+            return true
+        end
+        if dOtherMin and (not dLocal or dOtherMin + 12 < dLocal) then
+            return true
+        end
+        return false
+    end
+
+    function fxOwner.canColorPortalArena()
+        local now = os.clock()
+        if (now - lastLocalPortalAt) <= 18 and lastLocalPortalAt >= lastForeignPortalAt then
+            return true
+        end
+        if (now - lastForeignPortalAt) <= 6 and lastForeignPortalAt > lastLocalPortalAt then
+            return false
+        end
+        local bp = LocalPlayer:FindFirstChild("Backpack")
+        local ch = LocalPlayer.Character
+        if (bp and (bp:FindFirstChild("Portal") or bp:FindFirstChild("Portal-Portal")))
+            or (ch and (ch:FindFirstChild("Portal") or ch:FindFirstChild("Portal-Portal")))
+        then
+            return true
+        end
+        return false
+    end
+
+    function fxOwner.canColorLightingFx(child)
+        if not child then
+            return false
+        end
+        if PORTAL_GLOBAL_NAMES[child.Name] then
+            return fxOwner.canColorPortalArena()
+        end
+        local now = os.clock()
+        if (now - lastForeignPortalAt) <= 1.5 and lastForeignPortalAt > lastLocalPortalAt then
+            return false
+        end
+        return (now - lastOwnActionAt) <= 3.0 or #localWindows > 0
+    end
+
+    function fxOwner.checkSpawn(inst, isTerrain, inferredCat)
+        if not running or not inst or not inst.Parent then
+            return false, nil
+        end
+        if not isTerrain and isOtherPlayersGhostStorage(inst) then
+            return false, nil
+        end
+        local rootCont = isTerrain and workspace.Terrain or worldOrigin
+        local top = findTopFolder(inst, rootCont)
+        local cacheTop = (top and not PERSISTENT_POOL_NAMES[top.Name]) and top or nil
+
+        if cacheTop then
+            if foreignFolders[cacheTop] then
+                return false, nil
+            end
+            local cached = ownedFolderComp[cacheTop]
+            if cached == "OFF" then
+                return false, nil
+            elseif cached ~= nil then
+                return true, cached
+            end
+        end
+
+        if not isTerrain and inst:FindFirstAncestor("GhostProxyStorage_" .. LocalPlayer.Name) then
+            local comp = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+            return (comp ~= nil), comp
+        end
+
+        local po = inst:FindFirstChild("PlayerObject") or (cacheTop and cacheTop:FindFirstChild("PlayerObject"))
+        if po and po:IsA("ObjectValue") and typeof(po.Value) == "Instance" then
+            if po.Value ~= LocalPlayer then
+                if cacheTop then
+                    foreignFolders[cacheTop] = true
+                end
+                return false, nil
+            end
+        end
+
+        local weldOwner = checkDirectWeldOwner(inst) or (cacheTop and cacheTop ~= inst and checkDirectWeldOwner(cacheTop) or nil)
+        if weldOwner == "foreign" then
+            if cacheTop then
+                foreignFolders[cacheTop] = true
+            end
+            return false, nil
+        end
+
+        local isExplicitLocal = (weldOwner == "local") or (po and po.Value == LocalPlayer)
+        local pos = getInstanceWorldPosition(inst)
+        if not isExplicitLocal and ((not pos and cacheTop and cacheTop == inst and inst:IsA("Folder") and #inst:GetChildren() == 0) or (pos and pos.Magnitude < 2.5)) then
+            -- Folder trống hoặc prefab mới clone ở gốc Studio (0,0,0) trước khi dời CFrame/gắn Weld -> đợi bước defer
+            return nil, nil
+        end
+
+        local dLocal, dOtherMin = getDistancesForPos(pos)
+        local localW = findBestLocalWindow(pos)
+        local foreignW = hasForeignWindowNear(pos)
+
+        if foreignW and not isExplicitLocal and (not localW or (dOtherMin and dOtherMin < (dLocal or 1e9) and (os.clock() - lastOwnActionAt) > 0.65)) then
+            if cacheTop then
+                foreignFolders[cacheTop] = true
+            end
+            return false, nil
+        end
+        if not isExplicitLocal and not localW and dOtherMin and (not dLocal or dOtherMin + 12 < dLocal) then
+            if cacheTop then
+                foreignFolders[cacheTop] = true
+            end
+            return false, nil
+        end
+
+        local resolvedCat = (localW and localW.cat) or inferredCat
+        if localW and localW.off and not inferredCat then
+            if cacheTop then
+                ownedFolderComp[cacheTop] = "OFF"
+            end
+            return false, nil
+        end
+        if not resolvedCat then
+            local now = os.clock()
+            local recentOwn = isExplicitLocal or (dLocal and dLocal <= 135 and (now - lastOwnActionAt <= 2.6 or now <= activeUntil))
+            if not recentOwn then
+                return false, nil
+            end
+            local _, eqCat = getEquippedWeaponAndCategory()
+            if now <= activeUntil and lastCastCategory and (now - lastOwnActionAt <= 3.5) then
+                resolvedCat = lastCastCategory
+            else
+                resolvedCat = eqCat or lastOwnActionCat
+            end
+        end
+
+        local comp = resolvedCat and selectedSkins[resolvedCat] and getCompiledSkin(selectedSkins[resolvedCat], resolvedCat) or nil
+        if not comp then
+            if cacheTop and (resolvedCat ~= nil or localW ~= nil) then
+                ownedFolderComp[cacheTop] = "OFF"
+            end
+            return false, nil
+        end
+        if cacheTop then
+            ownedFolderComp[cacheTop] = comp
+        end
+        return true, comp
+    end
+
+    local function syncQuickVisualNode(obj, comp)
+        local role = getInstanceRole(obj)
+        if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+            obj.Color = comp.seqSet[role]
+            if comp.whiteness and comp.whiteness > 0.05 then
+                obj.LightEmission = math.max(obj.LightEmission, math.clamp(0.45 + comp.whiteness * 0.55, 0, 1))
+            end
+        elseif obj:IsA("BasePart") then
+            obj.Color = comp.slots[(obj.Material == Enum.Material.Neon) and ((role % 3) + 1) or role]
+        elseif obj:IsA("Fire") then
+            obj.Color = comp.slots[role]
+            obj.SecondaryColor = comp.slots[(role % 3) + 1]
+        elseif obj:IsA("Smoke") then
+            obj.Color = comp.slots[role]
+        elseif obj:IsA("Light") then
+            obj.Color = comp.slots[(role % 3) + 1]
+        end
+    end
+
+    function fxOwner.preColorSync(inst, isTerrain)
+        if not (running and inst and inst.Parent) or inst.Name:sub(1, 9) == "ModSkinFx" then
+            return
+        end
+        if not isTerrain and (isIgnoredOriginDescendant(inst) or isOtherPlayersGhostStorage(inst)) then
+            return
+        end
+        if isMovementDashOrGeppo(inst) then
+            return
+        end
+        local inferred = inferCategoryFromInstance(inst)
+        local okOwn, comp = fxOwner.checkSpawn(inst, isTerrain, inferred)
+        if not (okOwn and comp) then
+            return
+        end
+        if isMovementSuppressedForSpawn(inst, select(2, getCharRoot()), false, false, inferred ~= nil) then
+            return
+        end
+        pcall(syncQuickVisualNode, inst, comp)
+        if inst:IsA("Model") or inst:IsA("Folder") or inst:IsA("BasePart") or inst:IsA("Attachment") then
+            local desc = inst:GetDescendants()
+            local cap = math.min(#desc, 90)
+            for i = 1, cap do
+                pcall(syncQuickVisualNode, desc[i], comp)
+            end
+        end
+    end
+
+    function fxOwner.preColorCharSync(char, inst)
+        if not (running and char and inst and inst.Parent) or inst.Name:sub(1, 9) == "ModSkinFx" then
+            return
+        end
+        if inst:IsA("Accessory") or inst:FindFirstAncestorOfClass("Accessory") then
+            return
+        end
+        if inst:IsA("BasePart") and BODY_PART_NAMES[inst.Name] then
+            return
+        end
+        if isMovementDashOrGeppo(inst) then
+            return
+        end
+        local comp = nil
+        local eqAnc = inst:FindFirstAncestor("EquippedWeapon")
+        if eqAnc then
+            local wName = eqAnc:GetAttribute("WeaponName")
+            local eqCat = (type(wName) == "string" and matchExplicitWeaponKey(normalizeEffectKey(wName))) or select(2, getEquippedWeaponAndCategory())
+            comp = eqCat and selectedSkins[eqCat] and getCompiledSkin(selectedSkins[eqCat], eqCat) or nil
+        elseif inst.Name == "WingV2" or inst:FindFirstAncestor("WingV2") or inst.Name == "DracoTail" or inst:FindFirstAncestor("DracoTail") then
+            comp = selectedSkins.Race and getCompiledSkin(selectedSkins.Race, "Race") or nil
+        else
+            local inf = inferCategoryFromInstance(inst)
+            local wCat = fxOwner.getLocalWindowCat(getInstanceWorldPosition(inst))
+            local cat = (wCat and wCat ~= "OFF" and wCat) or inf
+            if not cat and os.clock() <= activeUntil and lastCastCategory then
+                cat = lastCastCategory
+            end
+            if wCat ~= "OFF" and cat then
+                comp = selectedSkins[cat] and getCompiledSkin(selectedSkins[cat], cat) or nil
+            end
+        end
+        if not comp then
+            return
+        end
+        pcall(syncQuickVisualNode, inst, comp)
+        if inst:IsA("Model") or inst:IsA("Folder") or inst:IsA("BasePart") or inst:IsA("Attachment") then
+            local desc = inst:GetDescendants()
+            local cap = math.min(#desc, 60)
+            for i = 1, cap do
+                local d = desc[i]
+                if not (d:IsA("BasePart") and BODY_PART_NAMES[d.Name]) then
+                    pcall(syncQuickVisualNode, d, comp)
+                end
+            end
+        end
+    end
+
+    -- Bắt Ember sinh trực tiếp trong workspace (Dragonstorm X, BlazeEmber...) chỉ khi thuộc về LocalPlayer
+    emberConn = trackConn(workspace.ChildAdded:Connect(function(ch)
+        if not running or not (ch:IsA("Model") or ch:IsA("BasePart")) then
+            return
+        end
+        local name = ch.Name
+        if not (name:find("Ember", 1, true) or ch:GetAttribute("IsPlayerEmber")) then
+            return
+        end
+        task.defer(function()
+            if not (running and ch.Parent) then
+                return
+            end
+            local pos = getInstanceWorldPosition(ch)
+            local localW = findBestLocalWindow(pos)
+            if not localW and fxOwner.isForeignNearPos(pos) then
+                return
+            end
+            local cat = (localW and localW.cat) or ((os.clock() - lastOwnActionAt <= 2.5) and lastOwnActionCat or nil)
+            local comp = cat and selectedSkins[cat] and getCompiledSkin(selectedSkins[cat], cat) or nil
+            if comp then
+                colorSubtreeWith(ch, comp, 6.0)
+            end
+        end)
+    end))
+
+    function fxOwner.cleanup()
+        fxOwner.clearAllLocks()
+        table.clear(localWindows)
+        table.clear(foreignWindows)
+        if emberConn then
+            pcall(function()
+                emberConn:Disconnect()
+            end)
+            emberConn = nil
+        end
+    end
+end
+
+-- ============================================================================
 -- KÍCH HOẠT KHI ĐÁNH / RA CHIÊU (PC + MOBILE UI SKILLS)
 -- ============================================================================
 local function recolorToolVfx(tool, comp)
-    if not (tool and comp) then
+    if not comp then
         return
     end
-    local desc = tool:GetDescendants()
-    for i = 1, #desc do
-        local d = desc[i]
-        if d:IsA("Trail") or d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Light") or d:IsA("Fire") then
-            pcall(applyCompiledColor, d, comp)
+    local function sweepObjVfx(rootObj)
+        if not rootObj then
+            return
         end
+        local desc = rootObj:GetDescendants()
+        for i = 1, #desc do
+            local d = desc[i]
+            if d:IsA("Trail") or d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Light") or d:IsA("Fire") then
+                pcall(applyCompiledColor, d, comp)
+                if fxOwner.attachColorLock then
+                    fxOwner.attachColorLock(d, comp)
+                end
+            end
+        end
+    end
+    sweepObjVfx(tool)
+    local char = LocalPlayer.Character
+    local eqModel = char and char:FindFirstChild("EquippedWeapon")
+    if eqModel then
+        sweepObjVfx(eqModel)
     end
 end
 
@@ -3096,15 +4013,17 @@ scanPooledPartsNearPlayer = function(cat, comp)
                     clearColorSubtreeCache(part)
                     pooledPartOwnerCat[part] = nil
                 end
-            elseif not isMovementDashOrGeppo(part) and (pos - rootPos).Magnitude <= 450 then
-                local partCat = inferCategoryFromInstance(part) or cat
-                local ownerCat = pooledPartOwnerCat[part]
-                if partCat == cat and (ownerCat == nil or ownerCat == cat) then
-                    if coloredObjects[part] ~= comp then
-                        clearColorSubtreeCache(part)
-                        pooledPartOwnerCat[part] = cat
-                        colorSubtreeWith(part, comp, SWEEP_HOLD_SECONDS)
-                        enhanceSkillSpawnPart(part, comp)
+            elseif not isMovementDashOrGeppo(part) and ((pos - rootPos).Magnitude <= 145 or (fxOwner.hasRecentBindableForInst and fxOwner.hasRecentBindableForInst(part))) then
+                if not (fxOwner.isForeignNearPos and fxOwner.isForeignNearPos(pos)) then
+                    local partCat = inferCategoryFromInstance(part) or cat
+                    local ownerCat = pooledPartOwnerCat[part]
+                    if partCat == cat and (ownerCat == nil or ownerCat == cat) then
+                        if coloredObjects[part] ~= comp then
+                            clearColorSubtreeCache(part)
+                            pooledPartOwnerCat[part] = cat
+                            colorSubtreeWith(part, comp, 6.5)
+                            enhanceSkillSpawnPart(part, comp)
+                        end
                     end
                 end
             end
@@ -3117,6 +4036,9 @@ local function activateCastForCategory(cat, tool, isRealTrigger)
         return nil
     end
     local now = os.clock()
+    if fxOwner.noteLocalAction then
+        fxOwner.noteLocalAction(cat, isRealTrigger, tool)
+    end
     if isRealTrigger then
         lastSkillTriggerClock = now
         lastCategoryTriggerClock[cat] = now
@@ -3186,7 +4108,16 @@ local function resolveActiveCompiledForSpawn(inst)
         return selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
     end
     if isPortalGlobalFx(inst) then
+        if not fxOwner.canColorPortalArena() then
+            return nil
+        end
         return selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+    end
+    local winCat = fxOwner.getLocalWindowCat and fxOwner.getLocalWindowCat(getInstanceWorldPosition(inst)) or nil
+    if winCat == "OFF" then
+        return nil
+    elseif winCat then
+        return selectedSkins[winCat] and getCompiledSkin(selectedSkins[winCat], winCat) or nil
     end
     local inferredCat = inferCategoryFromInstance(inst)
     if inferredCat then
@@ -3274,6 +4205,10 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gameProcessed)
         end
         return
     end
+    if (input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.Y) and not gameProcessed and not UserInputService:GetFocusedTextBox() then
+        activateCastForCategory("Race", nil, true)
+        return
+    end
     local tool, cat = getEquippedWeaponAndCategory()
     if not cat then
         return
@@ -3287,6 +4222,10 @@ end))
 
 trackConn(UserInputService.InputEnded:Connect(function(input)
     if not running then
+        return
+    end
+    if input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.Y then
+        activateCastForCategory("Race", nil, true)
         return
     end
     if SKILL_KEYS[input.KeyCode] then
@@ -3354,6 +4293,10 @@ task.spawn(function()
                     lastMovementClock = os.clock()
                 end
             end))
+        elseif obj.Name == "RaceV4Button" then
+            trackConn(obj.MouseButton1Down:Connect(function()
+                activateCastForCategory("Race", nil, true)
+            end))
         end
     end
     for _, d in ipairs(pg:GetDescendants()) do
@@ -3399,35 +4342,27 @@ local function syncPortalArenaIfPresent(compOverride)
     end
 end
 
-local function applySpawnedInstance(inst, isOwnGhost, allowSubtree, customHold, forcedComp)
+local function applySpawnedInstance(inst, isOwnGhost, allowSubtree, customHold, forcedComp, isTerrain)
     local _, root = getCharRoot()
     local inferredCat = inferCategoryFromInstance(inst)
     if isMovementSuppressedForSpawn(inst, root, isOwnGhost, false, inferredCat ~= nil) then
         return
     end
-    if not forcedComp and not inferredCat and os.clock() > activeUntil and not isOwnGhost then
-        if isMovementWindowActive() then
-            return
-        end
-        local tool, cat = getEquippedWeaponAndCategory()
-        local pos = getInstanceWorldPosition(inst)
-        if cat and root and pos and (pos - root.Position).Magnitude <= 120 then
-            activateCastForCategory(cat, tool, false)
-        else
-            return
-        end
-    end
 
-    local comp = forcedComp or resolveActiveCompiledForSpawn(inst)
+    local comp = forcedComp
     if not comp then
-        return
+        local okOwn, ownedComp = fxOwner.checkSpawn(inst, isTerrain == true, inferredCat)
+        if not okOwn or not ownedComp then
+            return
+        end
+        comp = ownedComp
     end
 
     if pooledParts[inst] and comp.category then
         pooledPartOwnerCat[inst] = comp.category
     end
 
-    local hold = customHold or (isOwnGhost and 8 or SWEEP_HOLD_SECONDS)
+    local hold = customHold or (isOwnGhost and 8 or 6.5)
     if allowSubtree then
         colorSubtreeWith(inst, comp, hold)
     else
@@ -3452,13 +4387,16 @@ local function handleSpawnedVfx(inst, isTerrain)
     registerIfPooled(inst)
 
     if isPortalGlobalFx(inst) then
+        if not fxOwner.canColorPortalArena() then
+            return
+        end
         local fruitComp = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
         if fruitComp then
             local allowSub = inst:IsA("Model") or inst:IsA("Folder") or inst:IsA("BasePart") or inst:IsA("Attachment")
-            applySpawnedInstance(inst, false, allowSub, 14, fruitComp)
+            applySpawnedInstance(inst, false, allowSub, 14, fruitComp, isTerrain)
             if inst.Name == "VArenaDimension" or inst.Name == "XWorldParticles" then
                 task.delay(0.8, function()
-                    if running and inst.Parent and selectedSkins.Fruit then
+                    if running and inst.Parent and selectedSkins.Fruit and fxOwner.canColorPortalArena() then
                         local c = getCompiledSkin(selectedSkins.Fruit, "Fruit")
                         if c then
                             colorSubtreeWith(inst, c, 14)
@@ -3472,32 +4410,35 @@ local function handleSpawnedVfx(inst, isTerrain)
 
     local isOwnGhost = (not isTerrain) and (inst:FindFirstAncestor("GhostProxyStorage_" .. LocalPlayer.Name) ~= nil)
     local allowSubtree = (not isOwnGhost) and inst.Name ~= "AttachmentPairContainer" and (inst:IsA("Model") or inst:IsA("Folder") or inst:IsA("BasePart") or inst:IsA("Attachment"))
-    local _, root = getCharRoot()
-    if isOwnGhost or isNearRoot(inst, root) then
-        applySpawnedInstance(inst, isOwnGhost, allowSubtree)
+    local inferredCat = inferCategoryFromInstance(inst)
+    local okOwn, ownComp = fxOwner.checkSpawn(inst, isTerrain, inferredCat)
+    if okOwn == true and ownComp then
+        applySpawnedInstance(inst, isOwnGhost, allowSubtree, isOwnGhost and 8 or 6.5, ownComp, isTerrain)
+        return
+    elseif okOwn == false then
         return
     end
 
-    -- Prefab clone tại gốc Studio (0,0,0) hoặc welded mesh (vd: Dragonstorm/DragonTalon/Dragonheart)
-    -- có thể chưa kịp di chuyển / weld khi DescendantAdded vừa bắn ra -> kiểm tra lại sau defer / 1 physics step
-    if not pooledParts[inst] and (os.clock() <= activeUntil or inferCategoryFromInstance(inst) ~= nil) and pendingDeferChecks < 300 then
+    -- okOwn == nil: thư mục trống hoặc prefab mới clone tại (0,0,0) trước khi dời CFrame / gắn Weld
+    if not pooledParts[inst] and pendingDeferChecks < 300 then
         pendingDeferChecks = pendingDeferChecks + 1
         task.defer(function()
             pendingDeferChecks = math.max(0, pendingDeferChecks - 1)
             if not (running and inst.Parent) or isMovementDashOrGeppo(inst) then
                 return
             end
-            local _, curRoot = getCharRoot()
-            if isNearRoot(inst, curRoot) then
-                applySpawnedInstance(inst, false, allowSubtree)
-            else
+            local inf2 = inferCategoryFromInstance(inst)
+            local ok2, comp2 = fxOwner.checkSpawn(inst, isTerrain, inf2)
+            if ok2 == true and comp2 then
+                applySpawnedInstance(inst, isOwnGhost, allowSubtree, 6.5, comp2, isTerrain)
+            elseif ok2 == nil then
                 task.delay(0.035, function()
                     if not (running and inst.Parent) or isMovementDashOrGeppo(inst) then
                         return
                     end
-                    local _, stepRoot = getCharRoot()
-                    if isNearRoot(inst, stepRoot) then
-                        applySpawnedInstance(inst, false, allowSubtree)
+                    local ok3, comp3 = fxOwner.checkSpawn(inst, isTerrain, inferCategoryFromInstance(inst))
+                    if ok3 == true and comp3 then
+                        applySpawnedInstance(inst, isOwnGhost, allowSubtree, 6.5, comp3, isTerrain)
                     end
                 end)
             end
@@ -3505,11 +4446,12 @@ local function handleSpawnedVfx(inst, isTerrain)
     end
 end
 
--- Luôn defer sang cuối frame trước render để TUYỆT ĐỐI không ngắt quãng hàm setup/Emit/Parent của script chiêu gốc
+-- Sync tức thì màu cơ bản ngay frame 0 trước :Emit() để không lộ màu gốc dù không sửa ReplicatedStorage.FX dùng chung
 trackConn(worldOrigin.DescendantAdded:Connect(function(inst)
     if not running or inst.Name:sub(1, 9) == "ModSkinFx" then
         return
     end
+    pcall(fxOwner.preColorSync, inst, false)
     task.defer(function()
         if running and inst.Parent then
             handleSpawnedVfx(inst, false)
@@ -3521,6 +4463,7 @@ trackConn(workspace.Terrain.DescendantAdded:Connect(function(inst)
     if not running or inst.Name:sub(1, 9) == "ModSkinFx" then
         return
     end
+    pcall(fxOwner.preColorSync, inst, true)
     task.defer(function()
         if running and inst.Parent then
             handleSpawnedVfx(inst, true)
@@ -3533,6 +4476,9 @@ trackConn(Lighting.ChildAdded:Connect(function(child)
         return
     end
     if child:IsA("ColorCorrectionEffect") or child:IsA("Atmosphere") then
+        if not fxOwner.canColorLightingFx(child) then
+            return
+        end
         local comp
         if PORTAL_GLOBAL_NAMES[child.Name] or child.Name == "PainScreen" then
             comp = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
@@ -3648,6 +4594,9 @@ local function bindCharacter(char)
     if existingTool then
         bindToolActivated(existingTool)
     end
+    if syncCharacterRaceVisuals then
+        task.defer(syncCharacterRaceVisuals)
+    end
 
     charDescConn = char.DescendantAdded:Connect(function(inst)
         if not running then
@@ -3659,6 +4608,7 @@ local function bindCharacter(char)
             queueIconSync()
             return
         end
+        pcall(fxOwner.preColorCharSync, char, inst)
         task.defer(function()
             if not (running and inst.Parent) then
                 return
@@ -3670,18 +4620,40 @@ local function bindCharacter(char)
                 end
                 return
             end
+            local eqAnc = inst:FindFirstAncestor("EquippedWeapon")
+            if eqAnc then
+                local wName = eqAnc:GetAttribute("WeaponName")
+                local eqCat = (type(wName) == "string" and matchExplicitWeaponKey(normalizeEffectKey(wName))) or select(2, getEquippedWeaponAndCategory())
+                local eqComp = eqCat and selectedSkins[eqCat] and getCompiledSkin(selectedSkins[eqCat], eqCat) or nil
+                if eqComp and (inst:IsA("Trail") or inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Light") or inst:IsA("Fire")) then
+                    colorSingleWith(inst, eqComp, 6.5)
+                end
+                return
+            end
             local toolAnc = inst:FindFirstAncestorOfClass("Tool")
             if toolAnc then
                 local tCat = getToolCategory(toolAnc)
                 local tComp = tCat and selectedSkins[tCat] and getCompiledSkin(selectedSkins[tCat], tCat) or nil
                 if tComp and (not inst:IsA("BasePart") or inst.Name:match("Slash") or inst.Name:match("VFX") or inst.Name:match("Aura")) and isVisualObject(inst) then
-                    colorSingleWith(inst, tComp, SWEEP_HOLD_SECONDS)
+                    colorSingleWith(inst, tComp, 6.5)
+                end
+                return
+            end
+            local wingAnc = inst:FindFirstAncestor("WingV2") or (inst.Name == "WingV2" and inst or nil)
+            if wingAnc or inst.Name == "DracoTail" or inst:FindFirstAncestor("DracoTail") then
+                local rComp = selectedSkins.Race and getCompiledSkin(selectedSkins.Race, "Race") or nil
+                if rComp then
+                    if inst:IsA("Model") or inst:IsA("BasePart") or inst:IsA("Folder") then
+                        colorSubtreeWith(inst, rComp, 8)
+                    else
+                        colorSingleWith(inst, rComp, 8)
+                    end
                 end
                 return
             end
             local inferred = inferCategoryFromInstance(inst)
             local comp = resolveActiveCompiledForSpawn(inst)
-            if not comp or (os.clock() > activeUntil and not inferred) then
+            if not comp or (os.clock() > activeUntil and not inferred and not fxOwner.hasRecentBindableForInst(inst)) then
                 return
             end
             if isMovementSuppressedForSpawn(inst, char:FindFirstChild("HumanoidRootPart"), false, true, inferred ~= nil) then
@@ -3694,17 +4666,45 @@ local function bindCharacter(char)
                 return
             end
             if inst:IsA("Model") or inst:IsA("Folder") or inst:IsA("BasePart") or inst:IsA("Attachment") then
-                colorSingleWith(inst, comp, SWEEP_HOLD_SECONDS)
+                colorSingleWith(inst, comp, 6.5)
                 for _, d in ipairs(inst:GetDescendants()) do
                     if not (d:IsA("BasePart") and BODY_PART_NAMES[d.Name]) and not d:IsA("Accessory") and not d:FindFirstAncestorOfClass("Accessory") then
-                        colorSingleWith(d, comp, SWEEP_HOLD_SECONDS)
+                        colorSingleWith(d, comp, 6.5)
                     end
                 end
             else
-                colorSingleWith(inst, comp, SWEEP_HOLD_SECONDS)
+                colorSingleWith(inst, comp, 6.5)
             end
         end)
     end)
+end
+
+syncCharacterRaceVisuals = function()
+    local char = LocalPlayer.Character
+    if not char then
+        return
+    end
+    local rComp = selectedSkins.Race and getCompiledSkin(selectedSkins.Race, "Race") or nil
+    for _, d in ipairs(char:GetDescendants()) do
+        if d.Name == "WingV2" or d.Name == "DracoTail" or d.Name == "RaceAura" or d.Name == "RaceAuraEffect" then
+            if rComp then
+                if not (d:IsA("BasePart") and BODY_PART_NAMES[d.Name]) then
+                    colorSubtreeWith(d, rComp, 8)
+                end
+            else
+                coloredObjects[d] = nil
+                if fxOwner.detachColorLock then
+                    fxOwner.detachColorLock(d)
+                end
+                for _, sub in ipairs(d:GetDescendants()) do
+                    coloredObjects[sub] = nil
+                    if fxOwner.detachColorLock then
+                        fxOwner.detachColorLock(sub)
+                    end
+                end
+            end
+        end
+    end
 end
 
 if LocalPlayer.Character then
@@ -4079,13 +5079,14 @@ local function createUI()
         end
     end
 
+    local tabFrac = 1 / #WEAPON_ORDER
     for idx, cat in ipairs(WEAPON_ORDER) do
         local btn = Instance.new("TextButton", tabsBar)
-        btn.Size = UDim2.new(0.25, -4, 1, 0)
-        btn.Position = UDim2.new((idx - 1) * 0.25, idx == 1 and 0 or 2, 0, 0)
+        btn.Size = UDim2.new(tabFrac, -4, 1, 0)
+        btn.Position = UDim2.new((idx - 1) * tabFrac, idx == 1 and 0 or 2, 0, 0)
         btn.BorderSizePixel = 0
         btn.Font = Enum.Font.GothamBold
-        btn.TextSize = 14
+        btn.TextSize = 13
         btn.Text = WEAPON_LABELS[cat]
         Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
         tabButtons[cat] = btn
@@ -4994,6 +5995,10 @@ local function createUI()
         selectedSkins.Gun = nil
         selectedSkins.Fruit = nil
         selectedSkins.Melee = nil
+        selectedSkins.Race = nil
+        if fxOwner.cleanup then
+            pcall(fxOwner.cleanup)
+        end
         syncNativeFruitVFXColors()
         pcall(syncAllInventoryIcons)
         if cleanupIconPixelCache then
