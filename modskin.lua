@@ -171,11 +171,11 @@ local state = {
 }
 
 local selectedSkins = {
-    Sword = PALETTES.Sword[1],
-    Gun = PALETTES.Gun[1],
-    Fruit = PALETTES.Fruit[1],
-    Melee = PALETTES.Melee[1],
-    Race = PALETTES.Race[1]
+    Sword = nil,
+    Gun = nil,
+    Fruit = nil,
+    Melee = nil,
+    Race = nil
 }
 
 local weaponAdjust = {
@@ -185,6 +185,281 @@ local weaponAdjust = {
     Melee = { brightness = 0, contrast = 1 },
     Race = { brightness = 0, contrast = 1 }
 }
+
+-- Dữ liệu mod màu RIÊNG THEO TỪNG VŨ KHÍ trong mỗi nhóm (v16)
+local weaponCfg = {
+    catalog = {
+        Melee = {
+            "Dragon Talon", "Godhuman", "Sanguine Art", "Electric Claw",
+            "Sharkman Karate", "Death Step", "Superhuman", "Dragon Breath",
+            "Water Kung Fu", "Electro", "Dark Step", "Combat", "Divine Art"
+        },
+        Sword = {
+            "Shark Anchor", "Cursed Dual Katana", "True Triple Katana", "Dragonheart",
+            "Dark Blade", "Hallow Scythe", "Fox Lamp", "Gravity Blade",
+            "Spikey Trident", "Tushita", "Yama", "Buddy Sword",
+            "Canvander", "Dark Dagger", "Midnight Blade", "Rengoku",
+            "Saber", "Pole (2nd Form)", "Pole (1st Form)", "Dragon Trident",
+            "Koko", "Twin Hooks", "Flail", "Bisento",
+            "Soul Cane", "Jitte", "Saddi", "Shisui", "Wando",
+            "Pipe", "Dual-Headed Blade", "Longsword", "Gravity Cane",
+            "Warden's Sword", "Shark Saw", "Trident", "Cutlass",
+            "Katana", "Dual Katana", "Triple Katana", "Iron Mace",
+            "Sword of the Brat"
+        },
+        Gun = {
+            "Skull Guitar", "Soul Guitar", "Dragonstorm", "Kabucha",
+            "Venom Bow", "Serpent Bow", "Acidum Rifle", "Bizarre Rifle",
+            "Bazooka", "Dual Flintlock", "Cannon", "Flintlock",
+            "Magma Blaster", "Musket", "Refined Slingshot", "Slingshot"
+        },
+        Fruit = {
+            "Dragon", "Kitsune", "Yeti", "Gas", "T-Rex", "Dough",
+            "Leopard", "Tiger", "Control", "Portal", "Spirit", "Venom",
+            "Shadow", "Mammoth", "Buddha", "Rumble", "Lightning", "Blizzard",
+            "Phoenix", "Pain", "Gravity", "Sound", "Magma", "Flame",
+            "Light", "Ice", "Dark", "Sand", "Quake", "Love",
+            "Spider", "Ghost", "Diamond", "Creation", "Eagle", "Rubber",
+            "Barrier", "Bomb", "Smoke", "Spike", "Spin", "Rocket"
+        },
+        Race = {
+            "Draco", "Angel", "Shark", "Cyborg", "Ghoul", "Mink", "Human"
+        }
+    },
+    aliases = {
+        anchor = "sharkanchor", anchoreffects = "sharkanchor", anchorstartpoint = "sharkanchor",
+        anchorgroundimpact = "sharkanchor", sharkmodel = "sharkanchor", sharkgroundwater = "sharkanchor",
+        groundexplosionsplashstart = "sharkanchor", downslamgroundhit = "sharkanchor", shieldbreakimpact = "sharkanchor",
+        talon = "dragontalon", dragonheadtween = "dragontalon", dragonclaw = "dragonbreath",
+        cdk = "curseddualkatana", ttk = "truetriplekatana", yoru = "darkblade",
+        polev2 = "pole2ndform", dragongatling = "dragonstorm",
+        guitarm = "soulguitar", guitarz = "soulguitar", guitarx = "soulguitar", soulorb = "soulguitar",
+        skullx = "skullguitar", kabuchaxdragon = "kabucha",
+        superhumanv2 = "godhuman", electrov2 = "electricclaw", electricstab = "electricclaw",
+        sharkman2 = "sharkmankarate", sharkman = "sharkmankarate",
+        wkffistfx = "waterkungfu", fishmankarate = "waterkungfu", karatez = "waterkungfu",
+        blackleg = "darkstep", deathstep2 = "deathstep", combat2 = "combat", combat2v2 = "combat",
+        dragon2 = "dragon", dragonfruit = "dragon", dragoneastern = "dragon", dragonwestern = "dragon",
+        dragonflight = "dragon", dragonmover = "dragon", dragonhitbox = "dragon",
+        dragonxeffect = "dragon", dragonxdash = "dragon", dragontrailingcylinder = "dragon",
+        opeope = "control", opefruit = "control", controlrework = "control",
+        mochimochi = "dough", fiendyeti = "yeti", dino = "trex", lightning2 = "lightning",
+        lightningfruit = "lightning", diamondrework = "diamond", bomb2 = "bomb",
+        love2 = "love", spin2 = "spin", ice1 = "ice", sand1 = "sand", revive = "ghost",
+        skypiean = "angel", fishman = "shark", dracorace = "draco", dracotail = "draco", dracowing = "draco",
+        cyborgdrone = "cyborg", cyborgjump = "cyborg", leechvfx = "ghoul"
+    },
+    selected = { Sword = {}, Gun = {}, Fruit = {}, Melee = {}, Race = {} },
+    adjust = { Sword = {}, Gun = {}, Fruit = {}, Melee = {}, Race = {} },
+    recent = {},
+    hsv = {},
+    activeKey = { Sword = "sharkanchor", Gun = "soulguitar", Fruit = "dragon", Melee = "dragontalon", Race = "draco" },
+    displayNames = {},
+    lastCastKey = {}
+}
+
+local function normalizeWeaponKey(rawName)
+    if type(rawName) ~= "string" or rawName == "" then
+        return ""
+    end
+    local low = rawName:lower():gsub("^plastic%s+", "")
+    -- Xử lý dạng tên trái lặp như "Dough-Dough", "Dragon-Dragon"
+    local a, b = low:match("^([%w%-%s]+)%-([%w%-%s]+)$")
+    if a and a == b then
+        low = a
+    end
+    -- Bỏ hậu tố VFXColor / FruitVFXColor
+    low = low:gsub("fruitvfxcolors?$", ""):gsub("vfxcolors?$", "")
+    -- Giữ riêng Pole (1st Form) và Pole (2nd Form), bỏ ngoặc (East)/(West) của Dragon
+    local formNum = low:match("%((%d+)[a-z]*%s*form%)")
+    low = low:gsub("%b()", "")
+    if formNum then
+        low = low .. formNum .. "form"
+    end
+    local key = low:gsub("[^%w]+", "")
+    key = key:gsub("^pole1form$", "pole1stform"):gsub("^pole2form$", "pole2ndform")
+    if weaponCfg.aliases[key] then
+        return weaponCfg.aliases[key]
+    end
+    return key
+end
+
+for _, cat in ipairs(WEAPON_ORDER) do
+    local list = weaponCfg.catalog[cat]
+    if list then
+        for _, disp in ipairs(list) do
+            local k = normalizeWeaponKey(disp)
+            if k ~= "" then
+                weaponCfg.displayNames[cat .. "::" .. k] = disp
+            end
+        end
+    end
+end
+
+local function getLocalPlayerRaceKey()
+    local ok, val = pcall(function()
+        local data = LocalPlayer:FindFirstChild("Data")
+        local r = data and data:FindFirstChild("Race")
+        return r and tostring(r.Value) or nil
+    end)
+    if ok and type(val) == "string" and val ~= "" then
+        local k = normalizeWeaponKey(val)
+        if k ~= "" then
+            return k, val
+        end
+    end
+    return nil, nil
+end
+
+local function registerWeaponDisplay(cat, rawName)
+    if not (cat and type(rawName) == "string" and rawName ~= "") then
+        return ""
+    end
+    local k = normalizeWeaponKey(rawName)
+    if k ~= "" and not weaponCfg.displayNames[cat .. "::" .. k] then
+        weaponCfg.displayNames[cat .. "::" .. k] = rawName
+    end
+    return k
+end
+
+local function getWeaponDisplayName(cat, wKey)
+    if not (cat and wKey and wKey ~= "") then
+        return WEAPON_LABELS[cat] or tostring(cat or "")
+    end
+    return weaponCfg.displayNames[cat .. "::" .. wKey] or wKey
+end
+
+local function getActiveWeaponKey(cat)
+    if not cat then
+        return nil
+    end
+    local k = weaponCfg.activeKey[cat]
+    if type(k) == "string" and k ~= "" then
+        return k
+    end
+    if cat == "Race" then
+        local rk = getLocalPlayerRaceKey()
+        if rk then
+            weaponCfg.activeKey.Race = rk
+            return rk
+        end
+    end
+    local list = weaponCfg.catalog[cat]
+    if list and list[1] then
+        local fk = normalizeWeaponKey(list[1])
+        weaponCfg.activeKey[cat] = fk
+        return fk
+    end
+    return nil
+end
+
+local function resolveTargetWeaponKey(cat, rawKey)
+    if not cat then
+        return nil
+    end
+    if type(rawKey) == "string" and rawKey ~= "" then
+        return normalizeWeaponKey(rawKey)
+    end
+    if cat == "Race" then
+        local rk = getLocalPlayerRaceKey()
+        if rk then
+            return rk
+        end
+    end
+    local char = LocalPlayer.Character
+    local eqTool = char and char:FindFirstChildOfClass("Tool") or nil
+    if eqTool and eqTool.ToolTip ~= "Wear" then
+        local wType = eqTool:GetAttribute("WeaponType")
+        local eqCat = (wType == "Sword" or eqTool.ToolTip == "Sword") and "Sword"
+            or ((wType == "Gun" or eqTool.ToolTip == "Gun") and "Gun")
+            or ((wType == "Demon Fruit" or eqTool.ToolTip == "Blox Fruit") and "Fruit")
+            or ((wType == "Melee" or eqTool.ToolTip == "Melee") and "Melee")
+            or nil
+        if eqCat == cat then
+            return registerWeaponDisplay(cat, eqTool.Name)
+        end
+    end
+    if weaponCfg.lastCastKey[cat] then
+        return weaponCfg.lastCastKey[cat]
+    end
+    return getActiveWeaponKey(cat)
+end
+
+local function getSelectedSkinFor(cat, rawKey)
+    if not cat then
+        return nil
+    end
+    local tbl = weaponCfg.selected[cat]
+    if not tbl then
+        return nil
+    end
+    local wk = resolveTargetWeaponKey(cat, rawKey)
+    if wk and wk ~= "" then
+        local v = tbl[wk]
+        if v == false then
+            return nil
+        end
+        return v
+    end
+    return nil
+end
+
+local function setSelectedSkinFor(cat, rawKey, themeOrNil)
+    if not cat then
+        return
+    end
+    local tbl = weaponCfg.selected[cat]
+    if not tbl then
+        tbl = {}
+        weaponCfg.selected[cat] = tbl
+    end
+    local wk = (type(rawKey) == "string" and rawKey ~= "") and normalizeWeaponKey(rawKey) or getActiveWeaponKey(cat)
+    if wk and wk ~= "" then
+        tbl[wk] = themeOrNil or false
+    end
+end
+
+local function getWeaponAdjustFor(cat, rawKey)
+    if not cat then
+        return { brightness = 0, contrast = 1 }
+    end
+    local tbl = weaponCfg.adjust[cat]
+    if not tbl then
+        tbl = {}
+        weaponCfg.adjust[cat] = tbl
+    end
+    local wk = resolveTargetWeaponKey(cat, rawKey)
+    if wk and wk ~= "" then
+        local adj = tbl[wk]
+        if not adj then
+            adj = { brightness = 0, contrast = 1 }
+            tbl[wk] = adj
+        end
+        return adj
+    end
+    return weaponAdjust[cat] or { brightness = 0, contrast = 1 }
+end
+
+local function getRecentKey(cat, rawKey)
+    local wk = (type(rawKey) == "string" and rawKey ~= "") and normalizeWeaponKey(rawKey) or getActiveWeaponKey(cat)
+    return tostring(cat or "") .. "::" .. tostring(wk or "")
+end
+
+local function getCustomHSVFor(cat, rawKey)
+    local rk = getRecentKey(cat, rawKey)
+    local h = weaponCfg.hsv[rk]
+    if not h then
+        local def = DEFAULT_FRUIT_TRIADS[1]
+        local triad = { def.primary, def.secondary, def.accent }
+        h = {}
+        for i = 1, 3 do
+            local hh, ss, vv = triad[i]:ToHSV()
+            h[i] = { h = hh, s = ss, v = vv }
+        end
+        weaponCfg.hsv[rk] = h
+    end
+    return h
+end
 
 local customHSV = {}
 do
@@ -203,7 +478,7 @@ local lastCategoryTriggerClock = {}
 local effectPrefixToCategory = {}
 local compiledCache = {}
 local MAX_SAVED_PALETTES = 8
-local recentCustomPalette = nil
+local recentCustomPalettes = {}
 local savedCustomPalettes = {}
 local savedVFXDefaults = {}
 
@@ -215,6 +490,56 @@ local instColorRole = setmetatable({}, { __mode = "k" })
 local origFxBrightness = setmetatable({}, { __mode = "k" })
 local origFxLightEmission = setmetatable({}, { __mode = "k" })
 local origCCBrightness = setmetatable({}, { __mode = "k" })
+local savedOrigToolVfx = setmetatable({}, { __mode = "k" })
+
+local function snapshotOrigVfxProps(inst)
+    if not inst or savedOrigToolVfx[inst] ~= nil then
+        return
+    end
+    local snap = {}
+    if inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") then
+        snap.Color = inst.Color
+        snap.LightEmission = inst.LightEmission
+        snap.Brightness = inst.Brightness
+    elseif inst:IsA("Fire") then
+        snap.Color = inst.Color
+        snap.SecondaryColor = inst.SecondaryColor
+    elseif inst:IsA("Light") then
+        snap.Color = inst.Color
+        snap.Brightness = inst.Brightness
+    elseif inst:IsA("BasePart") then
+        snap.Color = inst.Color
+        snap.Material = inst.Material
+    else
+        return
+    end
+    savedOrigToolVfx[inst] = snap
+end
+
+local function restoreOrigVfxProps(inst)
+    local snap = savedOrigToolVfx[inst]
+    if not (inst and inst.Parent and snap) then
+        return
+    end
+    pcall(function()
+        if snap.Color ~= nil then
+            inst.Color = snap.Color
+        end
+        if snap.SecondaryColor ~= nil then
+            inst.SecondaryColor = snap.SecondaryColor
+        end
+        if snap.LightEmission ~= nil then
+            inst.LightEmission = snap.LightEmission
+        end
+        if snap.Brightness ~= nil then
+            inst.Brightness = snap.Brightness
+        end
+        if snap.Material ~= nil then
+            inst.Material = snap.Material
+        end
+    end)
+    coloredObjects[inst] = nil
+end
 
 local connections = {}
 local connRefs = {
@@ -248,12 +573,63 @@ end)
 -- HÀM XỬ LÝ MÀU & LƯU TRỮ PALETTE
 -- ============================================================================
 local function getSlotColor(cat, slotIdx)
-    local hsv = customHSV[cat][slotIdx]
+    local hsv = getCustomHSVFor(cat, getActiveWeaponKey(cat))[slotIdx]
     return Color3.fromHSV(hsv.h, hsv.s, hsv.v)
 end
 
 local function colorTo255String(c)
     return string.format("%d, %d, %d", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+end
+
+local function colorToHexString(c)
+    return string.format("#%02X%02X%02X", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+end
+
+local function parseSingleHashHex(tok)
+    if type(tok) ~= "string" then
+        return nil
+    end
+    local hex6 = tok:match("^#([%x][%x][%x][%x][%x][%x])$")
+    if hex6 then
+        local r = tonumber(hex6:sub(1, 2), 16)
+        local g = tonumber(hex6:sub(3, 4), 16)
+        local b = tonumber(hex6:sub(5, 6), 16)
+        if r and g and b then
+            return Color3.fromRGB(r, g, b)
+        end
+        return nil
+    end
+    local hex3 = tok:match("^#([%x][%x][%x])$")
+    if hex3 then
+        local r = tonumber(hex3:sub(1, 1) .. hex3:sub(1, 1), 16)
+        local g = tonumber(hex3:sub(2, 2) .. hex3:sub(2, 2), 16)
+        local b = tonumber(hex3:sub(3, 3) .. hex3:sub(3, 3), 16)
+        if r and g and b then
+            return Color3.fromRGB(r, g, b)
+        end
+    end
+    return nil
+end
+
+local function parseHashHexInput(rawText)
+    if type(rawText) ~= "string" then
+        return nil
+    end
+    local parsed = {}
+    for tok in rawText:gmatch("[^%s,;]+") do
+        local col = parseSingleHashHex(tok)
+        if not col then
+            return nil
+        end
+        parsed[#parsed + 1] = col
+        if #parsed > 3 then
+            return nil
+        end
+    end
+    if #parsed == 1 or #parsed == 3 then
+        return parsed
+    end
+    return nil
 end
 
 local function computeWhitenessFactor(col)
@@ -353,16 +729,13 @@ do
                 c3 = colorToBytes(p.accent)
             }
         end
-        local selectedOut = {}
-        local adjustOut = {}
-        for _, cat in ipairs(WEAPON_ORDER) do
-            local cur = selectedSkins[cat]
-            if cur == nil then
-                selectedOut[cat] = { kind = "default" }
+        local function encodeThemeEntry(cat, cur)
+            if cur == nil or cur == false then
+                return { kind = "default" }
             elseif cur.isRecentCustom or cur.isCustom then
-                selectedOut[cat] = { kind = "recent" }
+                return { kind = "recent" }
             elseif cur.isSavedCustom then
-                selectedOut[cat] = { kind = "saved", id = cur.id, name = cur.name }
+                return { kind = "saved", id = cur.id, name = cur.name }
             else
                 local presetIdx = nil
                 local pList = PALETTES[cat]
@@ -374,22 +747,52 @@ do
                         end
                     end
                 end
-                selectedOut[cat] = { kind = "preset", id = cur.id, name = cur.name, index = presetIdx }
+                return { kind = "preset", id = cur.id, name = cur.name, index = presetIdx }
             end
-            local adj = weaponAdjust[cat]
-            if adj then
-                adjustOut[cat] = { b = adj.brightness or 0, c = adj.contrast or 1 }
+        end
+
+        local weaponSelectedOut = {}
+        local weaponAdjustOut = {}
+        local activeWeaponOut = {}
+        for _, cat in ipairs(WEAPON_ORDER) do
+            activeWeaponOut[cat] = weaponCfg.activeKey[cat]
+            local selCat = {}
+            local srcSel = weaponCfg.selected[cat]
+            if srcSel then
+                for wKey, cur in pairs(srcSel) do
+                    selCat[wKey] = encodeThemeEntry(cat, cur)
+                end
+            end
+            weaponSelectedOut[cat] = selCat
+
+            local adjCat = {}
+            local srcAdj = weaponCfg.adjust[cat]
+            if srcAdj then
+                for wKey, adj in pairs(srcAdj) do
+                    if adj and ((adj.brightness or 0) ~= 0 or (adj.contrast or 1) ~= 1) then
+                        adjCat[wKey] = { b = adj.brightness or 0, c = adj.contrast or 1 }
+                    end
+                end
+            end
+            weaponAdjustOut[cat] = adjCat
+        end
+        local recentByWeaponOut = {}
+        for rk, rp in pairs(weaponCfg.recent) do
+            if rp then
+                recentByWeaponOut[rk] = {
+                    c1 = colorToBytes(rp.primary),
+                    c2 = colorToBytes(rp.secondary),
+                    c3 = colorToBytes(rp.accent)
+                }
             end
         end
         local payload = {
-            recent = recentCustomPalette and {
-                c1 = colorToBytes(recentCustomPalette.primary),
-                c2 = colorToBytes(recentCustomPalette.secondary),
-                c3 = colorToBytes(recentCustomPalette.accent)
-            } or nil,
+            version = 16,
             saved = savedOut,
-            selected = selectedOut,
-            adjust = adjustOut
+            weaponSelected = weaponSelectedOut,
+            weaponAdjust = weaponAdjustOut,
+            recentByWeapon = recentByWeaponOut,
+            activeWeapon = activeWeaponOut
         }
         local ok, encoded = pcall(function()
             return HttpService:JSONEncode(payload)
@@ -445,17 +848,33 @@ do
         if not okDec or type(decoded) ~= "table" then
             return
         end
-        if type(decoded.recent) == "table" then
-            recentCustomPalette = {
-                id = "recent_custom",
-                isRecentCustom = true,
-                name = "Gần nhất (Màu tự chọn)",
-                primary = bytesToColor(decoded.recent.c1, Color3.fromRGB(220, 45, 55)),
-                secondary = bytesToColor(decoded.recent.c2, Color3.fromRGB(255, 255, 255)),
-                accent = bytesToColor(decoded.recent.c3, Color3.fromRGB(255, 110, 60))
-            }
-        else
-            recentCustomPalette = nil
+        table.clear(recentCustomPalettes)
+        if type(decoded.recentByCat) == "table" then
+            for _, cat in ipairs(WEAPON_ORDER) do
+                local rc = decoded.recentByCat[cat]
+                if type(rc) == "table" then
+                    recentCustomPalettes[cat] = {
+                        id = "recent_custom_" .. cat,
+                        isRecentCustom = true,
+                        name = "Gần nhất (" .. WEAPON_LABELS[cat] .. ")",
+                        primary = bytesToColor(rc.c1, Color3.fromRGB(220, 45, 55)),
+                        secondary = bytesToColor(rc.c2, Color3.fromRGB(255, 255, 255)),
+                        accent = bytesToColor(rc.c3, Color3.fromRGB(255, 110, 60))
+                    }
+                end
+            end
+        elseif type(decoded.recent) == "table" then
+            -- Tương thích ngược với file lưu cũ
+            for _, cat in ipairs(WEAPON_ORDER) do
+                recentCustomPalettes[cat] = {
+                    id = "recent_custom_" .. cat,
+                    isRecentCustom = true,
+                    name = "Gần nhất (" .. WEAPON_LABELS[cat] .. ")",
+                    primary = bytesToColor(decoded.recent.c1, Color3.fromRGB(220, 45, 55)),
+                    secondary = bytesToColor(decoded.recent.c2, Color3.fromRGB(255, 255, 255)),
+                    accent = bytesToColor(decoded.recent.c3, Color3.fromRGB(255, 110, 60))
+                }
+            end
         end
         local savedSrc = (type(decoded.saved) == "table") and decoded.saved or decoded
         local seenNames = {}
@@ -487,66 +906,103 @@ do
         while #savedCustomPalettes > MAX_SAVED_PALETTES do
             table.remove(savedCustomPalettes, 1)
         end
-        if type(decoded.adjust) == "table" then
+        table.clear(weaponCfg.recent)
+        if type(decoded.recentByWeapon) == "table" then
+            for rk, rc in pairs(decoded.recentByWeapon) do
+                if type(rk) == "string" and type(rc) == "table" then
+                    local cPart, wPart = rk:match("^([^:]+)::(.+)$")
+                    local disp = (cPart and wPart) and getWeaponDisplayName(cPart, wPart) or rk
+                    weaponCfg.recent[rk] = {
+                        id = "recent_custom_" .. rk,
+                        isRecentCustom = true,
+                        name = "Gần nhất (" .. disp .. ")",
+                        primary = bytesToColor(rc.c1, Color3.fromRGB(220, 45, 55)),
+                        secondary = bytesToColor(rc.c2, Color3.fromRGB(255, 255, 255)),
+                        accent = bytesToColor(rc.c3, Color3.fromRGB(255, 110, 60))
+                    }
+                end
+            end
+        end
+        if type(decoded.activeWeapon) == "table" then
             for _, cat in ipairs(WEAPON_ORDER) do
-                local a = decoded.adjust[cat]
-                if type(a) == "table" and weaponAdjust[cat] then
-                    if type(a.b) == "number" then
-                        weaponAdjust[cat].brightness = math.clamp(a.b, -0.75, 0.75)
-                    end
-                    if type(a.c) == "number" then
-                        weaponAdjust[cat].contrast = math.clamp(a.c, 0.40, 2.20)
+                if type(decoded.activeWeapon[cat]) == "string" and decoded.activeWeapon[cat] ~= "" then
+                    weaponCfg.activeKey[cat] = normalizeWeaponKey(decoded.activeWeapon[cat])
+                end
+            end
+        end
+        if type(decoded.weaponAdjust) == "table" then
+            for _, cat in ipairs(WEAPON_ORDER) do
+                local adjCat = decoded.weaponAdjust[cat]
+                if type(adjCat) == "table" then
+                    weaponCfg.adjust[cat] = weaponCfg.adjust[cat] or {}
+                    for wKey, a in pairs(adjCat) do
+                        if type(wKey) == "string" and type(a) == "table" then
+                            local nk = normalizeWeaponKey(wKey)
+                            weaponCfg.adjust[cat][nk] = {
+                                brightness = type(a.b) == "number" and math.clamp(a.b, -0.75, 0.75) or 0,
+                                contrast = type(a.c) == "number" and math.clamp(a.c, 0.40, 2.20) or 1
+                            }
+                        end
                     end
                 end
             end
         end
-        if type(decoded.selected) == "table" then
-            for _, cat in ipairs(WEAPON_ORDER) do
-                local sel = decoded.selected[cat]
-                if type(sel) == "table" then
-                    if sel.kind == "default" then
-                        selectedSkins[cat] = nil
-                    elseif sel.kind == "recent" and recentCustomPalette then
-                        selectedSkins[cat] = recentCustomPalette
-                        local slots = { recentCustomPalette.primary, recentCustomPalette.secondary, recentCustomPalette.accent }
+
+        local function decodeThemeEntry(cat, wKey, sel)
+            if type(sel) ~= "table" or sel.kind == "default" then
+                return false
+            elseif sel.kind == "recent" then
+                local rk = cat .. "::" .. wKey
+                local rp = weaponCfg.recent[rk] or recentCustomPalettes[cat]
+                if rp then
+                    local hsv = getCustomHSVFor(cat, wKey)
+                    local slots = { rp.primary, rp.secondary, rp.accent }
+                    for idx = 1, 3 do
+                        local h, s, v = slots[idx]:ToHSV()
+                        hsv[idx] = { h = h, s = s, v = v }
+                    end
+                    return rp
+                end
+                return false
+            elseif sel.kind == "saved" then
+                for _, sp in ipairs(savedCustomPalettes) do
+                    if (sel.id and sp.id == sel.id) or (sel.name and sp.name == sel.name) then
+                        local hsv = getCustomHSVFor(cat, wKey)
+                        local slots = { sp.primary, sp.secondary, sp.accent }
                         for idx = 1, 3 do
                             local h, s, v = slots[idx]:ToHSV()
-                            customHSV[cat][idx] = { h = h, s = s, v = v }
+                            hsv[idx] = { h = h, s = s, v = v }
                         end
-                    elseif sel.kind == "saved" then
-                        local found = nil
-                        for _, sp in ipairs(savedCustomPalettes) do
-                            if (sel.id and sp.id == sel.id) or (sel.name and sp.name == sel.name) then
-                                found = sp
-                                break
-                            end
+                        return sp
+                    end
+                end
+                return false
+            elseif sel.kind == "preset" then
+                local pList = PALETTES[cat]
+                if pList then
+                    for _, item in ipairs(pList) do
+                        if (sel.id and item.id == sel.id) or (sel.name and item.name == sel.name) then
+                            return item
                         end
-                        if found then
-                            selectedSkins[cat] = found
-                            local slots = { found.primary, found.secondary, found.accent }
-                            for idx = 1, 3 do
-                                local h, s, v = slots[idx]:ToHSV()
-                                customHSV[cat][idx] = { h = h, s = s, v = v }
-                            end
-                        else
-                            selectedSkins[cat] = nil
-                        end
-                    elseif sel.kind == "preset" then
-                        local pList = PALETTES[cat]
-                        local found = nil
-                        if pList then
-                            for _, item in ipairs(pList) do
-                                if (sel.id and item.id == sel.id) or (sel.name and item.name == sel.name) then
-                                    found = item
-                                    break
-                                end
-                            end
-                            if not found and type(sel.index) == "number" and pList[sel.index] then
-                                found = pList[sel.index]
-                            end
-                        end
-                        if found then
-                            selectedSkins[cat] = found
+                    end
+                    if type(sel.index) == "number" and pList[sel.index] then
+                        return pList[sel.index]
+                    end
+                end
+                return false
+            end
+            return false
+        end
+
+        if type(decoded.weaponSelected) == "table" then
+            for _, cat in ipairs(WEAPON_ORDER) do
+                local selCat = decoded.weaponSelected[cat]
+                if type(selCat) == "table" then
+                    weaponCfg.selected[cat] = weaponCfg.selected[cat] or {}
+                    for wKey, sel in pairs(selCat) do
+                        if type(wKey) == "string" and wKey ~= "" then
+                            local nk = normalizeWeaponKey(wKey)
+                            weaponCfg.selected[cat][nk] = decodeThemeEntry(cat, nk, sel)
                         end
                     end
                 end
@@ -607,6 +1063,13 @@ do
                         selectedSkins[cat] = nil
                     end
                 end
+                for _, tbl in pairs(weaponCfg.selected) do
+                    for wk, cur in pairs(tbl) do
+                        if cur and cur.id == evicted.id then
+                            tbl[wk] = false
+                        end
+                    end
+                end
             end
         end
         savedCustomPalettes[#savedCustomPalettes + 1] = entry
@@ -614,26 +1077,34 @@ do
         return entry, false
     end
 
-    function paletteStore.setRecent(c1, c2, c3, skipPersist)
-        if not recentCustomPalette then
-            recentCustomPalette = {
-                id = "recent_custom",
+    function paletteStore.setRecent(cat, c1, c2, c3, skipPersist, wKey)
+        local key = cat or state.activeTab or "Sword"
+        local wk = (type(wKey) == "string" and wKey ~= "") and normalizeWeaponKey(wKey) or getActiveWeaponKey(key)
+        local rk = key .. "::" .. tostring(wk or "")
+        local rid = "recent_custom_" .. rk
+        local disp = getWeaponDisplayName(key, wk)
+        local rp = weaponCfg.recent[rk]
+        if not rp then
+            rp = {
+                id = rid,
                 isRecentCustom = true,
-                name = "Gần nhất (Màu tự chọn)",
+                name = "Gần nhất (" .. disp .. ")",
                 primary = c1,
                 secondary = c2,
                 accent = c3
             }
+            weaponCfg.recent[rk] = rp
         else
-            recentCustomPalette.primary = c1
-            recentCustomPalette.secondary = c2
-            recentCustomPalette.accent = c3
+            rp.primary = c1
+            rp.secondary = c2
+            rp.accent = c3
         end
-        invalidateCompiledForId("recent_custom")
+        recentCustomPalettes[key] = rp
+        invalidateCompiledForId(rid)
         if not skipPersist then
             persistPalettes()
         end
-        return recentCustomPalette
+        return rp
     end
 
     function paletteStore.remove(themeId)
@@ -653,6 +1124,13 @@ do
                 selectedSkins[cat] = nil
             end
         end
+        for _, tbl in pairs(weaponCfg.selected) do
+            for wk, cur in pairs(tbl) do
+                if cur and cur.id == themeId then
+                    tbl[wk] = false
+                end
+            end
+        end
         persistPalettes()
         return true
     end
@@ -660,14 +1138,15 @@ do
     paletteStore.load()
 end
 
-local function getCompiledSkin(theme, cat)
-    if not theme then
+local function getCompiledSkin(theme, cat, wKey)
+    if not theme or theme == false then
         return nil
     end
-    local adj = cat and weaponAdjust[cat] or nil
+    local resolvedKey = cat and resolveTargetWeaponKey(cat, wKey) or nil
+    local adj = cat and getWeaponAdjustFor(cat, resolvedKey) or nil
     local b = adj and adj.brightness or 0
     local c = adj and adj.contrast or 1
-    local cacheKey = (cat or "Any") .. "::" .. theme.id
+    local cacheKey = (cat or "Any") .. "::" .. (resolvedKey or "Any") .. "::" .. theme.id
     local entry = compiledCache[cacheKey]
     if not entry
         or entry.brightness ~= b
@@ -746,6 +1225,18 @@ end
 -- NHẬN DIỆN LOẠI VŨ KHÍ & MEMOIZATION O(1) + ĐỒNG BỘ *FruitVFXColor
 -- ============================================================================
 local fxOwner = {}
+local function getCompiledFor(cat, wKey)
+    if not cat then
+        return nil
+    end
+    local rk = resolveTargetWeaponKey(cat, wKey)
+    local theme = getSelectedSkinFor(cat, rk)
+    if not theme then
+        return nil
+    end
+    return getCompiledSkin(theme, cat, rk)
+end
+
 local classifier = {}
 local syncCharacterRaceVisuals = nil
 local syncNativeFruitVFXColors
@@ -783,7 +1274,9 @@ do
 
     local SWORD_FOLDER_KEYS = {
         "curseddualkatana", "dragonheart", "dragontrident", "darkblade", "midnightblade",
-        "gravityblade", "gravitycane", "foxlamp", "hallowscythe", "scythe", "sharkanchor", "spikeytrident",
+        "gravityblade", "gravitycane", "foxlamp", "hallowscythe", "scythe", "sharkanchor",
+        "anchoreffects", "anchorstartpoint", "anchorgroundimpact", "sharkmodel", "sharkgroundwater",
+        "groundexplosionsplashstart", "downslamgroundhit", "shieldbreakimpact", "spikeytrident",
         "doughhurricane", "doughtrident", "buddysword", "canvander", "darkdagger", "twinhooks", "hookedblades",
         "tushita", "yama", "truetriplekatana", "triplekatana", "triplex", "saddi", "shisui", "wando", "saber", "purplesaber",
         "rengoku", "koko", "flail", "jitte", "bisento", "pole1stform", "pole2ndform", "polev2", "soulcane", "yoru",
@@ -805,9 +1298,13 @@ do
         "combat2", "combats"
     }
     local RACE_FOLDER_KEYS = {
-        "raceaura", "racev3aura", "racetransformation", "raceawakening", "raceeffects",
-        "dracorace", "dracowing", "dracotail", "dracorb", "lifestealtrail",
-        "cyborgdrone", "cyborgjump", "leechvfx", "lightningring", "splashring", "skypiean"
+        "raceaura", "racev3aura", "racev3", "racev4", "racetransform", "raceawakening",
+        "raceeffects", "raceenergy", "wingv2", "dracorace", "dracowing", "dracotail",
+        "dracoaura", "dracorb", "dracofield", "dracotrial", "lifestealtrail",
+        "cyborgdrone", "cyborgjump", "leechvfx", "lightningring", "splashring",
+        "skypiean", "raskypiean", "glowingeyes", "tail7", "angelwing", "sharktail",
+        "waterbody", "energycore", "heavenlyblood", "heightenedsenses", "primordialreign",
+        "lastresort", "awakeningaura"
     }
     local FRUIT_ANCHOR_PREFIXES = {
         "control", "opeope", "opefruit", "domain", "cdagger", "cfist", "xfist", "varenadimension",
@@ -1056,9 +1553,81 @@ do
         return res
     end
 
+    function classifier.isRaceVfxInstance(inst)
+        if not inst then
+            return false
+        end
+        local ownerChar = LocalPlayer.Character
+        local cur = inst
+        local steps = 0
+        while cur and cur ~= workspace and cur ~= worldOrigin and cur ~= Lighting and cur ~= workspace.Terrain and cur ~= ownerChar and steps < 8 do
+            if cur:IsA("Tool") then
+                if classifier.getToolCategory(cur) == "Race" then
+                    return true
+                end
+                return false
+            end
+            local nk = classifier.normalizeEffectKey(cur.Name)
+            if nk ~= "" then
+                for i = 1, #RACE_FOLDER_KEYS do
+                    if nk:find(RACE_FOLDER_KEYS[i], 1, true) then
+                        return true
+                    end
+                end
+            end
+            cur = cur.Parent
+            steps = steps + 1
+        end
+        return false
+    end
+
+    function classifier.inferWeaponKeyFromInstance(inst, catHint)
+        if not inst then
+            return nil
+        end
+        local ownerChar = LocalPlayer.Character
+        local cur = inst
+        local steps = 0
+        while cur and cur ~= workspace and cur ~= worldOrigin and cur ~= Lighting and cur ~= workspace.Terrain and cur ~= ownerChar and steps < 8 do
+            if cur:IsA("Tool") then
+                return registerWeaponDisplay(catHint or classifier.getToolCategory(cur), cur.Name)
+            end
+            if cur.Name == "EquippedWeapon" then
+                local wName = cur:GetAttribute("WeaponName")
+                if type(wName) == "string" and wName ~= "" then
+                    return normalizeWeaponKey(wName)
+                end
+            end
+            local nk = normalizeWeaponKey(cur.Name)
+            if nk ~= "" then
+                if weaponCfg.aliases[nk] then
+                    return weaponCfg.aliases[nk]
+                end
+                if catHint and weaponCfg.displayNames[catHint .. "::" .. nk] then
+                    return nk
+                end
+                -- Kiểm tra khớp prefix cho tên folder hiệu ứng (vd: AnchorEffects, DragonTalonX, SharkAnchorZ)
+                if catHint and weaponCfg.catalog[catHint] then
+                    for _, disp in ipairs(weaponCfg.catalog[catHint]) do
+                        local ck = normalizeWeaponKey(disp)
+                        if #ck >= 4 and nk:find(ck, 1, true) then
+                            return ck
+                        end
+                    end
+                end
+            end
+            cur = cur.Parent
+            steps = steps + 1
+        end
+        return nil
+    end
+
     function classifier.inferCategoryFromInstance(inst)
         if not inst then
             return nil
+        end
+        if classifier.isRaceVfxInstance(inst) then
+            return "Race"
         end
         local ownerChar = LocalPlayer.Character
         local chain = table.create(8)
@@ -1157,7 +1726,8 @@ do
         for _, child in ipairs(LocalPlayer:GetChildren()) do
             if child:IsA("Folder") and (child.Name:match("VFXColor$") or child.Name:match("VFXColors$")) then
                 local cat = classifier.getVfxFolderCategory(child.Name)
-                applyNativeVFXPaletteFolder(child, getCompiledSkin(selectedSkins[cat], cat))
+                local wKey = normalizeWeaponKey(child.Name)
+                applyNativeVFXPaletteFolder(child, getCompiledFor(cat, wKey))
             end
         end
         local backpack = LocalPlayer:FindFirstChild("Backpack")
@@ -1165,9 +1735,10 @@ do
             for _, tool in ipairs(backpack:GetChildren()) do
                 local cat = classifier.getToolCategory(tool)
                 if cat then
+                    local wKey = registerWeaponDisplay(cat, tool.Name)
                     local vf = tool:FindFirstChild("VFXColor")
                     if vf then
-                        applyNativeVFXPaletteFolder(vf, getCompiledSkin(selectedSkins[cat], cat))
+                        applyNativeVFXPaletteFolder(vf, getCompiledFor(cat, wKey))
                     end
                 end
             end
@@ -1177,9 +1748,10 @@ do
             for _, tool in ipairs(char:GetChildren()) do
                 local cat = classifier.getToolCategory(tool)
                 if cat then
+                    local wKey = registerWeaponDisplay(cat, tool.Name)
                     local vf = tool:FindFirstChild("VFXColor")
                     if vf then
-                        applyNativeVFXPaletteFolder(vf, getCompiledSkin(selectedSkins[cat], cat))
+                        applyNativeVFXPaletteFolder(vf, getCompiledFor(cat, wKey))
                     end
                 end
             end
@@ -1195,7 +1767,7 @@ do
     trackConn(LocalPlayer.ChildAdded:Connect(function(child)
         if state.running and child:IsA("Folder") and (child.Name:match("VFXColor$") or child.Name:match("VFXColors$")) then
             local cat = classifier.getVfxFolderCategory(child.Name)
-            applyNativeVFXPaletteFolder(child, getCompiledSkin(selectedSkins[cat], cat))
+            applyNativeVFXPaletteFolder(child, getCompiledFor(cat, normalizeWeaponKey(child.Name)))
         end
     end))
     task.spawn(function()
@@ -2054,8 +2626,9 @@ do
                 return nil
             end
             local cat = explicitCat or (name and (ownedMap[name] or dispMap[name])) or nil
-            if cat and selectedSkins[cat] then
-                return getCompiledSkin(selectedSkins[cat], cat)
+            if cat then
+                local wKey = name and normalizeWeaponKey(name) or nil
+                return getCompiledFor(cat, wKey)
             end
             return nil
         end
@@ -2237,10 +2810,38 @@ end))
 -- ============================================================================
 local scanPooledPartsNearPlayer = nil
 
+local BROKEN_TREE_NAMES = {
+    Tree = true, Trunk = true, leaves = true, Leaves = true,
+    Bush = true, PalmTree = true, Cactus = true, Stump = true,
+    groundstuff = true, wood = true
+}
+
+local function isBrokenTreeOrMapDebris(inst)
+    if not inst then
+        return false
+    end
+    if BROKEN_TREE_NAMES[inst.Name] then
+        return true
+    end
+    if inst:GetAttribute("AlreadyDestroyedClient") ~= nil or inst:GetAttribute("TreeType") ~= nil or inst:GetAttribute("IsWindow") ~= nil then
+        return true
+    end
+    if inst:IsA("BasePart") and inst.CanCollide and not inst.Anchored then
+        local m = inst.Material
+        if m == Enum.Material.Wood or m == Enum.Material.WoodPlanks or m == Enum.Material.Grass or m == Enum.Material.LeafyGrass then
+            return true
+        end
+    end
+    return false
+end
+
 local function isIgnoredOriginDescendant(inst)
     local cur = inst
     while cur and cur ~= worldOrigin do
         if cur.Parent == worldOrigin and IGNORED_ORIGIN_FOLDERS[cur.Name] then
+            return true
+        end
+        if isBrokenTreeOrMapDebris(cur) then
             return true
         end
         cur = cur.Parent
@@ -2408,7 +3009,7 @@ local function isSolidFocalMesh(inst)
     if cached ~= nil then
         return cached
     end
-    if not inst:IsA("MeshPart") or inst.Transparency > 0.35 then
+    if not inst:IsA("MeshPart") or inst.Transparency > 0.20 or inst.TextureID ~= "" then
         solidFocalMeshCache[inst] = false
         return false
     end
@@ -2416,28 +3017,38 @@ local function isSolidFocalMesh(inst)
         solidFocalMeshCache[inst] = false
         return false
     end
-    if inst:GetAttribute("IsControlPart") or inst:GetAttribute("VFXScaled") or inst:GetAttribute("ContainsRetextureForRecolor") or inst:FindFirstChild("PartIcleProperties") then
-        solidFocalMeshCache[inst] = false
-        return false
-    end
-    local hasSpecialMesh = (inst:FindFirstChildOfClass("SurfaceAppearance") ~= nil)
-        or (inst:FindFirstChildOfClass("Bone") ~= nil)
-        or (inst:FindFirstChildOfClass("Motor6D") ~= nil)
-    if not hasSpecialMesh then
-        local p = inst.Parent
-        if p and p:IsA("Model") and p:FindFirstChildOfClass("AnimationController") ~= nil then
-            hasSpecialMesh = true
+    -- Chỉ áp Highlight cho mesh đầu/thân sinh vật có AnimationController (skinned VertexColor) để tránh tạo hàng chục Highlight gây tụt FPS
+    local p = inst.Parent
+    local isAnimatedBeastMesh = (p and p:IsA("Model") and p:FindFirstChildOfClass("AnimationController") ~= nil)
+        and (inst:FindFirstChildOfClass("Motor6D") ~= nil or inst:FindFirstChildOfClass("Bone") ~= nil)
+    solidFocalMeshCache[inst] = isAnimatedBeastMesh
+    return isAnimatedBeastMesh
+end
+
+local activeFocalHighlights = {}
+local MAX_ACTIVE_FOCAL_HIGHLIGHTS = 4
+
+local function registerFocalHighlight(hl)
+    local writeIdx = 1
+    for i = 1, #activeFocalHighlights do
+        local h = activeFocalHighlights[i]
+        if h and h.Parent and h ~= hl then
+            activeFocalHighlights[writeIdx] = h
+            writeIdx = writeIdx + 1
         end
     end
-    if not hasSpecialMesh and inst.Transparency <= 0.15 and inst.MeshId ~= "" and inst.TextureID == "" then
-        local _, s, v = inst.Color:ToHSV()
-        -- Mesh VFX rắn không dùng texture nhưng mang màu gốc bão hòa (dấu hiệu baked VertexColor)
-        if s >= 0.22 and v >= 0.20 then
-            hasSpecialMesh = true
+    for k = writeIdx, #activeFocalHighlights do
+        activeFocalHighlights[k] = nil
+    end
+    while #activeFocalHighlights >= MAX_ACTIVE_FOCAL_HIGHLIGHTS do
+        local old = table.remove(activeFocalHighlights, 1)
+        if old and old.Parent then
+            pcall(function()
+                old:Destroy()
+            end)
         end
     end
-    solidFocalMeshCache[inst] = hasSpecialMesh
-    return hasSpecialMesh
+    activeFocalHighlights[#activeFocalHighlights + 1] = hl
 end
 
 local function safeClearRibbonTex(o)
@@ -2507,6 +3118,7 @@ local function applyFocalHeadVisual(inst, comp)
             hl.Name = "ModSkinFxHeadHL"
             hl.DepthMode = Enum.HighlightDepthMode.Occluded
             hl.Parent = host
+            registerFocalHighlight(hl)
         end
         local fillCol = targetColor
         local fillTrans = 0
@@ -3430,7 +4042,7 @@ do
             return nil
         end
         for _, k in ipairs({
-            "ExplosionCFrame", "impactPos", "HitPos", "HitPosition", "EndCF", "EndCFrame",
+            "ExplosionCFrame", "TeleportStart", "FirePosition", "impactPos", "HitPos", "HitPosition", "EndCF", "EndCFrame",
             "EndPosition", "endPoint", "TargetCFrame", "TargetPosition", "targetPosition",
             "TargetPos", "targetPos", "goalPos", "SlashCFrame", "MousePos",
             "Origin", "origin", "originPos", "Position", "StartCFrame", "CFrameGoal",
@@ -3438,9 +4050,19 @@ do
         }) do
             local v = params[k]
             if typeof(v) == "Vector3" then
-                return v
+                if v.Magnitude > 0.01 then
+                    return v
+                end
             elseif typeof(v) == "CFrame" then
-                return v.Position
+                if v.Position.Magnitude > 0.01 then
+                    return v.Position
+                end
+            elseif typeof(v) == "Instance" then
+                if v:IsA("CFrameValue") and v.Value.Position.Magnitude > 0.01 then
+                    return v.Value.Position
+                elseif v:IsA("Vector3Value") and v.Value.Magnitude > 0.01 then
+                    return v.Value
+                end
             end
         end
         for _, k in ipairs({ "HitRoot", "EnemyRoot", "VictimRoot", "victimRoot", "VictimChar", "Root", "root", "HRP", "hrp", "RootPart", "OriginPart", "Character", "Char", "char" }) do
@@ -3459,13 +4081,19 @@ do
         if type(params) ~= "table" then
             return nil
         end
-        for _, k in ipairs({ "Origin", "origin", "originPos", "StartCFrame", "CFrame", "UserCF", "CFrameGoal", "Position", "EndCFrame", "EndCF", "EndPosition", "endPoint", "MousePos", "targetPos", "TargetPosition" }) do
+        for _, k in ipairs({ "FirePosition", "TeleportStart", "MousePos", "EndCFrame", "EndCF", "EndPosition", "endPoint", "targetPos", "TargetPosition", "Origin", "origin", "originPos", "StartCFrame", "CFrame", "UserCF", "CFrameGoal", "Position" }) do
             local v = params[k]
             local p = nil
             if typeof(v) == "Vector3" then
-                p = v
+                p = v.Magnitude > 0.01 and v or nil
             elseif typeof(v) == "CFrame" then
-                p = v.Position
+                p = v.Position.Magnitude > 0.01 and v.Position or nil
+            elseif typeof(v) == "Instance" then
+                if v:IsA("CFrameValue") and v.Value.Position.Magnitude > 0.01 then
+                    p = v.Value.Position
+                elseif v:IsA("Vector3Value") and v.Value.Magnitude > 0.01 then
+                    p = v.Value
+                end
             end
             if p and (not primaryPos or (p - primaryPos).Magnitude > 18) then
                 return p
@@ -3579,6 +4207,9 @@ do
         if seg1 == "soulguitar" then
             return "Gun"
         end
+        if seg1 == "anchor" or seg1 == "sharkanchor" then
+            return "Sword"
+        end
         if seg1 == "angel" or seg1 == "angel2" or seg1 == "ghoul"
             or seg1 == "dragontalon" or seg1 == "talon" or seg1 == "dragonclaw" or seg1 == "dragonbreath"
             or seg1 == "combat2" or seg1 == "combat2v2" or seg1 == "waterkungfu" or seg1 == "karatez"
@@ -3598,6 +4229,19 @@ do
             return exact
         end
         return fallbackCat or eqCat
+    end
+
+    local function hasForeignWindowNear(pos)
+        local now = os.clock()
+        for i = #foreignWindows, 1, -1 do
+            local fw = foreignWindows[i]
+            if now <= fw.expire then
+                if fw.pos and pos and (pos - fw.pos).Magnitude <= 85 then
+                    return true
+                end
+            end
+        end
+        return false
     end
 
     local function pushWindow(list, cap, entry)
@@ -3829,7 +4473,7 @@ do
                     state.lastSkillTriggerClock = now
                     lastCategoryTriggerClock[cat] = now
                     fxOwner.noteLocalAction(cat, true, tool)
-                    local comp = getCompiledSkin(selectedSkins[cat], cat)
+                    local comp = getCompiledFor(cat, nil)
                     if comp then
                         state.lastCastClock = now
                         state.lastCastCategory = cat
@@ -3909,6 +4553,16 @@ do
                 local effName = getRelativeEffectName(modOrImpl, meta)
                 local lowEff = effName:lower()
                 if lowEff == "shakecam" or lowEff == "tweencharacter" or lowEff == "blindcam" then
+                    return
+                end
+                if lowEff == "treebreak" or (type(params) == "table" and params.Tree ~= nil) then
+                    local tPos = nil
+                    if type(params) == "table" and typeof(params.Tree) == "Instance" then
+                        tPos = getInstanceWorldPosition(params.Tree)
+                    end
+                    if tPos then
+                        pushWindow(foreignWindows, 32, { pos = tPos, eff = "treebreak", expire = os.clock() + 2.5 })
+                    end
                     return
                 end
 
@@ -4013,14 +4667,14 @@ do
                         else
                             isForeign = true
                         end
-                    elseif justDamaged and dLocal and dLocal <= 16 and (nowChk - state.lastSkillTriggerClock) > 0.30 then
+                    elseif justDamaged or hasForeignWindowNear(pos) then
                         isForeign = true
-                    elseif dOtherMin and (not dLocal or dOtherMin + 8 < dLocal) then
+                    elseif dOtherMin and (not dLocal or dOtherMin <= 32 or dOtherMin + 8 < dLocal) then
                         isForeign = true
-                    elseif dLocal and dLocal <= 28 and ((nowChk - lastOwnActionAt) <= 2.2 or (nowChk - state.lastSkillTriggerClock) <= 2.2) then
+                    elseif dLocal and dLocal <= 18 and (nowChk - state.lastSkillTriggerClock) <= 0.45 then
                         isMine = true
-                    elseif (nowChk - lastOwnActionAt) <= 0.45 and (not dOtherMin or (dLocal and dLocal <= dOtherMin)) then
-                        isMine = true
+                    else
+                        isForeign = true
                     end
                 end
 
@@ -4052,11 +4706,50 @@ do
                 lastOwnActionCat = cat
                 lastCategoryTriggerClock[cat] = now
 
-                local comp = selectedSkins[cat] and getCompiledSkin(selectedSkins[cat], cat) or nil
-                pushWindow(localWindows, 28, { cat = cat, off = (comp == nil), pos = pos, eff = lowEff, createdAt = now, expire = now + 3.2 })
+                local paramToolName = (type(params) == "table" and typeof(params.Tool) == "Instance") and params.Tool.Name or nil
+                local effDot = lowEff:find(".", 1, true)
+                local effSeg1 = effDot and lowEff:sub(1, effDot - 1) or lowEff
+                local effWeaponKey = (paramToolName and registerWeaponDisplay(cat, paramToolName))
+                    or (effSeg1 ~= "" and normalizeWeaponKey(effSeg1))
+                    or nil
+                if effWeaponKey and effWeaponKey ~= "" and (weaponCfg.displayNames[cat .. "::" .. effWeaponKey] or weaponCfg.aliases[effWeaponKey]) then
+                    weaponCfg.lastCastKey[cat] = effWeaponKey
+                else
+                    effWeaponKey = resolveTargetWeaponKey(cat, nil)
+                end
+                local comp = getCompiledFor(cat, effWeaponKey)
+                local isAnchorEff = (effSeg1 == "anchor" or effWeaponKey == "sharkanchor")
+                local winDur = isAnchorEff and 8.5 or 3.8
+                local winRad = isAnchorEff and 185 or nil
+                pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = pos, eff = lowEff, createdAt = now, expire = now + winDur, radius = winRad })
                 local secPos = extractParamSecondaryPos(params, pos)
                 if secPos then
-                    pushWindow(localWindows, 28, { cat = cat, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + 3.2 })
+                    pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + (isAnchorEff and 8.5 or 6.5), radius = isAnchorEff and 185 or 140 })
+                end
+                -- Theo dõi FirePosition trễ (vd Dragonheart.X gán CFrame nổ xa sau khi thả chiêu 1-3 giây)
+                if type(params) == "table" and params.FirePosition ~= nil then
+                    local fp = params.FirePosition
+                    task.spawn(function()
+                        local tEnd = os.clock() + 4.0
+                        local cfVal = (typeof(fp) == "Instance" and fp:IsA("CFrameValue")) and fp or nil
+                        while state.running and os.clock() < tEnd do
+                            if not cfVal and type(fp) == "number" then
+                                local lChar = LocalPlayer.Character
+                                if lChar then
+                                    local found = lChar:FindFirstChild("DraconicFirePos" .. tostring(fp))
+                                    if found and found:IsA("CFrameValue") then
+                                        cfVal = found
+                                    end
+                                end
+                            end
+                            if cfVal and cfVal.Value.Position.Magnitude > 0.01 then
+                                local tNow = os.clock()
+                                pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = cfVal.Value.Position, eff = lowEff, createdAt = tNow, expire = tNow + 7.5, radius = 150 })
+                                break
+                            end
+                            task.wait(0.05)
+                        end
+                    end)
                 end
                 if comp then
                     state.lastCastCategory = cat
@@ -4165,12 +4858,14 @@ do
     local function findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin)
         local now = os.clock()
         local fallback = nil
+        local strictPref = preferredCat ~= nil and (now - (lastCategoryTriggerClock[preferredCat] or 0)) <= 1.5
         for i = #localWindows, 1, -1 do
             local w = localWindows[i]
             if now <= w.expire then
                 local matched = false
+                local rad = w.radius or 95
                 if w.pos and pos then
-                    matched = (pos - w.pos).Magnitude <= 95
+                    matched = (pos - w.pos).Magnitude <= rad
                 elseif pos and dLocal and dLocal <= 75 and (not dOtherMin or dLocal <= dOtherMin + 4) and (now - (w.createdAt or 0)) <= 1.2 then
                     matched = true
                 end
@@ -4178,26 +4873,13 @@ do
                     if preferredCat and w.cat == preferredCat then
                         return w
                     end
-                    if not fallback then
+                    if not strictPref and not fallback then
                         fallback = w
                     end
                 end
             end
         end
         return fallback
-    end
-
-    local function hasForeignWindowNear(pos)
-        local now = os.clock()
-        for i = #foreignWindows, 1, -1 do
-            local fw = foreignWindows[i]
-            if now <= fw.expire then
-                if fw.pos and pos and (pos - fw.pos).Magnitude <= 85 then
-                    return true
-                end
-            end
-        end
-        return false
     end
 
     function fxOwner.hasRecentBindableForInst(inst, knownPos)
@@ -4282,7 +4964,7 @@ do
             return false, nil, nil
         end
         if not isTerrain and inst:FindFirstAncestor("GhostProxyStorage_" .. LocalPlayer.Name) then
-            local comp = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+            local comp = getCompiledFor("Fruit", nil)
             return (comp ~= nil), comp, "Fruit"
         end
 
@@ -4322,15 +5004,18 @@ do
         local now = os.clock()
         local justDamaged = (now - state.lastDamagedAt) <= 0.28
         local ownRecentCast = (now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)) <= 0.35
-        -- Nếu vừa bị quái/người chơi đánh trúng mà không phải mình vừa ra chiêu thì không coi Weld lên nhân vật mình là chiêu của mình
-        local isExplicitLocal = (po and po.Value == LocalPlayer) or (weldOwner == "local" and (not justDamaged or ownRecentCast))
         local pos = knownPos or getInstanceWorldPosition(inst)
+        local dLocalPre, dOtherPre = getDistancesForPos(pos)
+        local foreignNearPre = hasForeignWindowNear(pos)
+        -- Nếu vừa bị đánh trúng hoặc có địch đứng sát bên đánh vào người thì KHÔNG coi Weld lên nhân vật mình là chiêu của mình
+        local isExplicitLocal = (po and po.Value == LocalPlayer)
+            or (weldOwner == "local" and not justDamaged and not foreignNearPre and not (dOtherPre and dOtherPre <= 24))
         -- Không tự duyệt node chưa có vị trí (hoặc mới clone ở gốc 0,0,0) nếu chưa có bằng chứng sở hữu trực tiếp
         if not isExplicitLocal and (not pos or pos.Magnitude < 2.5) then
             return nil, nil, nil
         end
 
-        local dLocal, dOtherMin = getDistancesForPos(pos)
+        local dLocal, dOtherMin = dLocalPre, dOtherPre
         local _, eqCat = classifier.getEquippedWeaponAndCategory()
         local inferredCat = inferredCatOverride or classifier.inferCategoryFromInstance(inst)
         local ownedMatchCat = classifier.matchesOwnedToolName(inst)
@@ -4343,7 +5028,7 @@ do
         local nearOtherPlayer = (dOtherMin ~= nil) and (dOtherMin + 6 < (dLocal or 1e9))
         local isOwnPostHitMatch = (ownedMatchCat ~= nil)
             and (ownedMatchCat == eqCat or ownedMatchCat == state.lastCastCategory)
-            and sinceOwnCast <= 4.2
+            and sinceOwnCast <= 6.2
             and (dLocal == nil or dLocal <= 340)
             and not foreignW
             and not nearOtherPlayer
@@ -4382,8 +5067,8 @@ do
             end
         end
 
-        -- BƯỚC 2: PHÂN LOẠI MÀU ĐÚNG LOẠI VŨ KHÍ (ưu tiên: tên VFX gốc -> cửa sổ Bindable -> vũ khí đang cầm -> fallback)
-        local resolvedCat = inferredCat
+        -- BƯỚC 2: PHÂN LOẠI MÀU ĐÚNG LOẠI VŨ KHÍ + TÊN VŨ KHÍ (khóa cứng Race nếu là VFX tộc)
+        local resolvedCat = classifier.isRaceVfxInstance(inst) and "Race" or inferredCat
         if not resolvedCat then
             if localW then
                 if localW.off then
@@ -4402,7 +5087,10 @@ do
             end
         end
 
-        local comp = resolvedCat and selectedSkins[resolvedCat] and getCompiledSkin(selectedSkins[resolvedCat], resolvedCat) or nil
+        local resolvedWKey = classifier.inferWeaponKeyFromInstance(inst, resolvedCat)
+            or (localW and localW.cat == resolvedCat and localW.weaponKey)
+            or nil
+        local comp = resolvedCat and getCompiledFor(resolvedCat, resolvedWKey) or nil
         if not comp then
             if cacheTop and (resolvedCat ~= nil or localW ~= nil) then
                 ownedFolderComp[cacheTop] = "OFF"
@@ -4411,6 +5099,36 @@ do
         end
         if cacheTop then
             ownedFolderComp[cacheTop] = comp
+        end
+        -- Theo dõi SharkModel / SharkGroundWater (Shark Anchor Z) để bơm localWindow ngay tại điểm nổ WaterExplosion trễ
+        if resolvedCat == "Sword" and (inst.Name == "SharkModel" or inst.Name == "SharkGroundWater" or inst.Name == "AnchorStartPoint") then
+            local trackInst = inst
+            local trackKey = resolvedWKey or "sharkanchor"
+            task.spawn(function()
+                local lastP = getInstanceWorldPosition(trackInst)
+                local tEnd = os.clock() + 6.5
+                while state.running and trackInst.Parent and os.clock() < tEnd do
+                    local curP = getInstanceWorldPosition(trackInst)
+                    if curP and curP.Magnitude > 2.5 then
+                        lastP = curP
+                    end
+                    task.wait(0.08)
+                end
+                if state.running and lastP and lastP.Magnitude > 2.5 then
+                    local tNow = os.clock()
+                    local liveComp = getCompiledFor("Sword", trackKey)
+                    pushWindow(localWindows, 28, {
+                        cat = "Sword",
+                        weaponKey = trackKey,
+                        off = (liveComp == nil),
+                        pos = lastP,
+                        eff = "anchor.z.waterexplosion",
+                        createdAt = tNow,
+                        expire = tNow + 5.8,
+                        radius = 160
+                    })
+                end
+            end)
         end
         return true, comp, resolvedCat
     end
@@ -4534,30 +5252,55 @@ do
         end
     end
 
-    -- Xử lý ĐƠN NODE ở frame 0 (không gọi GetDescendants vì DescendantAdded tự bắn cho mọi con)
+    -- Xử lý ĐƠN NODE ở frame 0 với O(1) fast-exit theo cache folder (giảm mạnh CPU + ăn màu tức thì các vụ nổ xa trong cùng Folder)
+    -- Trả về: "SKIP" (bỏ qua hoàn toàn, không defer), "DONE" (đã tô màu xong, không cần defer), nil (cần handleSpawnedVfx kiểm tra tiếp)
     function fxOwner.preColorSync(inst, isTerrain)
         if not (state.running and inst and inst.Parent) or inst.Name:sub(1, 9) == "ModSkinFx" then
-            return
+            return "SKIP"
         end
         if not isTerrain and (isIgnoredOriginDescendant(inst) or isOtherPlayersGhostStorage(inst)) then
-            return
+            if isBrokenTreeOrMapDebris(inst) then
+                local ct = findEphemeralCacheTop(inst, worldOrigin)
+                if ct then
+                    foreignFolders[ct] = true
+                end
+            end
+            return "SKIP"
         end
         if isMovementDashOrGeppo(inst) then
-            return
+            return "SKIP"
+        end
+        local rootCont = isTerrain and workspace.Terrain or worldOrigin
+        local cacheTop = findEphemeralCacheTop(inst, rootCont)
+        if cacheTop then
+            if foreignFolders[cacheTop] then
+                return "SKIP"
+            end
+            local cachedComp = ownedFolderComp[cacheTop]
+            if cachedComp == "OFF" then
+                return "SKIP"
+            elseif cachedComp ~= nil then
+                pcall(syncQuickVisualNode, inst, cachedComp)
+                return "DONE"
+            end
+        elseif #localWindows == 0 and (os.clock() - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)) > 5.0 then
+            -- Nhàn rỗi (không ra chiêu > 5s và không có cửa sổ chiêu): bỏ qua ngay, ~0% CPU khi người khác PvP
+            return "SKIP"
         end
         local pos = getInstanceWorldPosition(inst)
         local okOwn, comp, resolvedCat = fxOwner.checkSpawn(inst, isTerrain, nil, pos, true)
         if okOwn == nil then
             watchStudioOriginMove(inst, isTerrain)
-            return
+            return nil
         end
         if not (okOwn and comp) then
-            return
+            return "SKIP"
         end
         if isMovementSuppressedForSpawn(inst, select(2, getCharRoot()), false, false, resolvedCat ~= nil, pos) then
-            return
+            return "SKIP"
         end
         pcall(syncQuickVisualNode, inst, comp)
+        return "DONE"
     end
 
     function fxOwner.preColorCharSync(char, inst)
@@ -4577,30 +5320,50 @@ do
         local eqAnc = inst:FindFirstAncestor("EquippedWeapon")
         if eqAnc then
             local wName = eqAnc:GetAttribute("WeaponName")
-            local eqCat = (type(wName) == "string" and classifier.matchExplicitWeaponKey(classifier.normalizeEffectKey(wName))) or select(2, classifier.getEquippedWeaponAndCategory())
-            comp = eqCat and selectedSkins[eqCat] and getCompiledSkin(selectedSkins[eqCat], eqCat) or nil
-        elseif inst.Name == "WingV2" or inst:FindFirstAncestor("WingV2") or inst.Name == "DracoTail" or inst:FindFirstAncestor("DracoTail") then
-            comp = selectedSkins.Race and getCompiledSkin(selectedSkins.Race, "Race") or nil
+            local eqTool, eqCatFallback = classifier.getEquippedWeaponAndCategory()
+            local eqCat = (type(wName) == "string" and classifier.matchExplicitWeaponKey(classifier.normalizeEffectKey(wName))) or eqCatFallback
+            local eqKey = (type(wName) == "string" and wName ~= "" and normalizeWeaponKey(wName)) or (eqTool and normalizeWeaponKey(eqTool.Name)) or nil
+            comp = eqCat and getCompiledFor(eqCat, eqKey) or nil
+        elseif classifier.isRaceVfxInstance(inst) then
+            -- Khóa cứng hiệu ứng Tộc: nếu tắt màu Tộc thì dừng ngay, tuyệt đối không mượn màu vũ khí đang cầm
+            local rKey = classifier.inferWeaponKeyFromInstance(inst, "Race")
+            comp = getCompiledFor("Race", rKey)
+            if not comp then
+                return
+            end
         else
             local now = os.clock()
             local ownRecent = (now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)) <= 1.25
-            local justDamaged = (now - state.lastDamagedAt) <= 0.30
+            local justDamaged = (now - state.lastDamagedAt) <= 0.45
             local ownedMatch = classifier.matchesOwnedToolName(inst)
-            -- Chặn hiệu ứng bị quái hoặc người chơi khác đánh trúng sinh trên nhân vật LocalPlayer
-            if not ownedMatch and (justDamaged or not ownRecent) then
+            local charPos = getInstanceWorldPosition(inst)
+            local _, dOtherChar = getDistancesForPos(charPos)
+            -- Chặn tuyệt đối hiệu ứng bị người chơi khác / quái đánh trúng sinh trên nhân vật LocalPlayer
+            if not ownedMatch and (justDamaged or not ownRecent or hasForeignWindowNear(charPos) or (dOtherChar and dOtherChar <= 28)) then
                 return
             end
             local infCat = classifier.inferCategoryFromInstance(inst)
-            local _, eqCat = classifier.getEquippedWeaponAndCategory()
-            local wCat = fxOwner.getLocalWindowCat(getInstanceWorldPosition(inst), infCat or ownedMatch or eqCat)
-            local cat = ownedMatch or infCat or (wCat and wCat ~= "OFF" and wCat) or (ownRecent and eqCat or nil)
-            if (ownedMatch ~= nil or infCat ~= nil or wCat ~= "OFF") and cat then
-                comp = selectedSkins[cat] and getCompiledSkin(selectedSkins[cat], cat) or nil
+            if infCat == "Race" then
+                comp = getCompiledFor("Race", classifier.inferWeaponKeyFromInstance(inst, "Race"))
+                if not comp then
+                    return
+                end
+            else
+                local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
+                local wCat = fxOwner.getLocalWindowCat(getInstanceWorldPosition(inst), infCat or ownedMatch or eqCat)
+                local cat = ownedMatch or infCat or (wCat and wCat ~= "OFF" and wCat) or (ownRecent and eqCat or nil)
+                if (ownedMatch ~= nil or infCat ~= nil or wCat ~= "OFF") and cat then
+                    local wKey = classifier.inferWeaponKeyFromInstance(inst, cat)
+                        or (eqTool and eqCat == cat and normalizeWeaponKey(eqTool.Name))
+                        or nil
+                    comp = getCompiledFor(cat, wKey)
+                end
             end
         end
         if not comp then
             return
         end
+        snapshotOrigVfxProps(inst)
         pcall(syncQuickVisualNode, inst, comp)
     end
 
@@ -4623,12 +5386,48 @@ do
                 return
             end
             local cat = (localW and localW.cat) or ((os.clock() - lastOwnActionAt <= 2.5) and lastOwnActionCat or nil)
-            local comp = cat and selectedSkins[cat] and getCompiledSkin(selectedSkins[cat], cat) or nil
+            local comp = cat and getCompiledFor(cat, nil) or nil
             if comp then
                 colorSubtreeWith(ch, comp, 6.0)
             end
         end)
     end))
+
+    function fxOwner.clearCategoryState(cat)
+        if not cat then
+            return
+        end
+        for i = #lockedInstList, 1, -1 do
+            local inst = lockedInstList[i]
+            local lc = inst and lockedComps[inst]
+            if lc and lc.category == cat then
+                fxOwner.detachColorLock(inst)
+                restoreOrigVfxProps(inst)
+                preSyncedInst[inst] = nil
+            end
+        end
+        for folder, c in pairs(ownedFolderComp) do
+            if type(c) == "table" and c.category == cat then
+                ownedFolderComp[folder] = "OFF"
+            end
+        end
+        for i = #localWindows, 1, -1 do
+            if localWindows[i].cat == cat then
+                table.remove(localWindows, i)
+            end
+        end
+        for part, pCat in pairs(pooledPartOwnerCat) do
+            if pCat == cat then
+                pooledPartOwnerCat[part] = nil
+                restoreOrigVfxProps(part)
+                if part and part.Parent then
+                    for _, d in ipairs(part:GetDescendants()) do
+                        restoreOrigVfxProps(d)
+                    end
+                end
+            end
+        end
+    end
 
     function fxOwner.cleanup()
         fxOwner.clearAllLocks()
@@ -4661,6 +5460,7 @@ local function recolorToolVfx(tool, comp)
         for i = 1, #desc do
             local d = desc[i]
             if d:IsA("Trail") or d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Light") or d:IsA("Fire") then
+                snapshotOrigVfxProps(d)
                 pcall(applyCompiledColor, d, comp)
                 if fxOwner.attachColorLock then
                     fxOwner.attachColorLock(d, comp)
@@ -4673,6 +5473,59 @@ local function recolorToolVfx(tool, comp)
     local eqModel = char and char:FindFirstChild("EquippedWeapon")
     if eqModel then
         sweepObjVfx(eqModel)
+    end
+end
+
+local function restoreCategoryToDefault(cat, weaponKey)
+    if not cat then
+        return
+    end
+    local targetKey = (type(weaponKey) == "string" and weaponKey ~= "") and normalizeWeaponKey(weaponKey) or nil
+    if fxOwner.clearCategoryState then
+        fxOwner.clearCategoryState(cat)
+    end
+    local function restoreSubtree(rootObj)
+        if not rootObj then
+            return
+        end
+        if fxOwner.detachColorLock then
+            fxOwner.detachColorLock(rootObj)
+        end
+        restoreOrigVfxProps(rootObj)
+        for _, d in ipairs(rootObj:GetDescendants()) do
+            if fxOwner.detachColorLock then
+                fxOwner.detachColorLock(d)
+            end
+            restoreOrigVfxProps(d)
+        end
+    end
+    if cat == "Race" then
+        local char = LocalPlayer.Character
+        if char then
+            for _, d in ipairs(char:GetDescendants()) do
+                if classifier.isRaceVfxInstance(d) then
+                    restoreSubtree(d)
+                end
+            end
+        end
+        return
+    end
+    local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
+    if eqTool and eqCat == cat and (not targetKey or normalizeWeaponKey(eqTool.Name) == targetKey) then
+        restoreSubtree(eqTool)
+        local char = LocalPlayer.Character
+        local eqModel = char and char:FindFirstChild("EquippedWeapon")
+        if eqModel then
+            restoreSubtree(eqModel)
+        end
+    end
+    local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+    if bp then
+        for _, t in ipairs(bp:GetChildren()) do
+            if t:IsA("Tool") and classifier.getToolCategory(t) == cat and (not targetKey or normalizeWeaponKey(t.Name) == targetKey) then
+                restoreSubtree(t)
+            end
+        end
     end
 end
 
@@ -4747,10 +5600,11 @@ scanPooledPartsNearPlayer = function(cat, comp)
                     clearColorSubtreeCache(part)
                     pooledPartOwnerCat[part] = nil
                 end
-            elseif (pos - rootPos).Magnitude <= 145 or (fxOwner.hasRecentBindableForInst and fxOwner.hasRecentBindableForInst(part, pos)) then
+            elseif (pos - rootPos).Magnitude <= 65 or (fxOwner.hasRecentBindableForInst and fxOwner.hasRecentBindableForInst(part, pos)) then
                 if not isMovementDashOrGeppo(part) and not (fxOwner.isForeignNearPos and fxOwner.isForeignNearPos(pos)) then
-                    local partCat = classifier.inferCategoryFromInstance(part) or cat
-                    local partComp = selectedSkins[partCat] and getCompiledSkin(selectedSkins[partCat], partCat) or nil
+                    local partCat = classifier.isRaceVfxInstance(part) and "Race" or (classifier.inferCategoryFromInstance(part) or cat)
+                    local partKey = classifier.inferWeaponKeyFromInstance(part, partCat)
+                    local partComp = getCompiledFor(partCat, partKey)
                     local ownerCat = pooledPartOwnerCat[part]
                     if partComp and (ownerCat == nil or ownerCat == partCat) then
                         if coloredObjects[part] ~= partComp then
@@ -4778,7 +5632,11 @@ local function activateCastForCategory(cat, tool, isRealTrigger)
         state.lastSkillTriggerClock = now
         lastCategoryTriggerClock[cat] = now
     end
-    local comp = getCompiledSkin(selectedSkins[cat], cat)
+    local castKey = (tool and registerWeaponDisplay(cat, tool.Name)) or resolveTargetWeaponKey(cat, nil)
+    if castKey and castKey ~= "" then
+        weaponCfg.lastCastKey[cat] = castKey
+    end
+    local comp = getCompiledFor(cat, castKey)
 
     if (now - state.lastCastClock) >= CFG.CAST_COOLDOWN_SECONDS or state.lastCastCategory ~= cat or isRealTrigger then
         state.lastCastClock = now
@@ -4817,29 +5675,32 @@ end
 
 local function resolveActiveCompiledForSpawn(inst, knownPos)
     local now = os.clock()
+    if inst and classifier.isRaceVfxInstance(inst) then
+        return getCompiledFor("Race", classifier.inferWeaponKeyFromInstance(inst, "Race"))
+    end
     if inst and not isOtherPlayersGhostStorage(inst) and inst:FindFirstAncestor("GhostProxyStorage_" .. LocalPlayer.Name) then
-        return selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+        return getCompiledFor("Fruit", "ghost")
     end
     if isPortalGlobalFx(inst) then
         if not fxOwner.canColorPortalArena() then
             return nil
         end
-        return selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+        return getCompiledFor("Fruit", "portal")
     end
     local inferredCat = classifier.inferCategoryFromInstance(inst)
     if inferredCat then
-        return selectedSkins[inferredCat] and getCompiledSkin(selectedSkins[inferredCat], inferredCat) or nil
+        return getCompiledFor(inferredCat, classifier.inferWeaponKeyFromInstance(inst, inferredCat))
     end
-    local _, currentCat = classifier.getEquippedWeaponAndCategory()
+    local eqTool, currentCat = classifier.getEquippedWeaponAndCategory()
     local pos = knownPos or getInstanceWorldPosition(inst)
     local winCat = fxOwner.getLocalWindowCat and fxOwner.getLocalWindowCat(pos, currentCat) or nil
     if winCat == "OFF" then
         return nil
     elseif winCat then
-        return selectedSkins[winCat] and getCompiledSkin(selectedSkins[winCat], winCat) or nil
+        return getCompiledFor(winCat, nil)
     end
     if currentCat then
-        return selectedSkins[currentCat] and getCompiledSkin(selectedSkins[currentCat], currentCat) or nil
+        return getCompiledFor(currentCat, eqTool and normalizeWeaponKey(eqTool.Name) or nil)
     end
     if now <= state.activeUntil and state.lastCastCompiled then
         return state.lastCastCompiled
@@ -4864,9 +5725,13 @@ local function bindToolActivated(tool)
         return
     end
     -- Đồng bộ ngay category khi đổi vũ khí (Kiếm -> Trái, v.v.) để không dính màu vũ khí cũ
-    if state.lastCastCategory ~= cat then
+    local wKey = registerWeaponDisplay(cat, tool.Name)
+    if wKey ~= "" then
+        weaponCfg.lastCastKey[cat] = wKey
+    end
+    if state.lastCastCategory ~= cat or state.lastCastCompiled ~= getCompiledFor(cat, wKey) then
         state.lastCastCategory = cat
-        state.lastCastCompiled = selectedSkins[cat] and getCompiledSkin(selectedSkins[cat], cat) or nil
+        state.lastCastCompiled = getCompiledFor(cat, wKey)
         if fxOwner.onWeaponSwitched then
             fxOwner.onWeaponSwitched(cat)
         end
@@ -5050,7 +5915,7 @@ local function syncPortalArenaIfPresent(compOverride)
     if not state.running then
         return
     end
-    local comp = compOverride or getCompiledSkin(selectedSkins.Fruit, "Fruit")
+    local comp = compOverride or getCompiledFor("Fruit", "portal")
     if not comp then
         return
     end
@@ -5121,13 +5986,13 @@ local function handleSpawnedVfx(inst, isTerrain)
         if not fxOwner.canColorPortalArena() then
             return
         end
-        local fruitComp = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+        local fruitComp = getCompiledFor("Fruit", "portal")
         if fruitComp then
             applySpawnedInstance(inst, false, 14, fruitComp, isTerrain, nil, "Fruit")
             if inst.Name == "VArenaDimension" or inst.Name == "XWorldParticles" then
                 task.delay(0.8, function()
-                    if state.running and inst.Parent and selectedSkins.Fruit and fxOwner.canColorPortalArena() then
-                        local c = getCompiledSkin(selectedSkins.Fruit, "Fruit")
+                    if state.running and inst.Parent and fxOwner.canColorPortalArena() then
+                        local c = getCompiledFor("Fruit", "portal")
                         if c then
                             colorSubtreeWith(inst, c, 14)
                         end
@@ -5209,7 +6074,10 @@ trackConn(worldOrigin.DescendantAdded:Connect(function(inst)
     if not state.running or inst.Name:sub(1, 9) == "ModSkinFx" or not shouldProcessVfxNode(inst) then
         return
     end
-    pcall(fxOwner.preColorSync, inst, false)
+    local okFast, status = pcall(fxOwner.preColorSync, inst, false)
+    if okFast and (status == "SKIP" or status == "DONE") then
+        return
+    end
     task.defer(function()
         if state.running and inst.Parent then
             handleSpawnedVfx(inst, false)
@@ -5221,7 +6089,10 @@ trackConn(workspace.Terrain.DescendantAdded:Connect(function(inst)
     if not state.running or inst.Name:sub(1, 9) == "ModSkinFx" or not shouldProcessVfxNode(inst) then
         return
     end
-    pcall(fxOwner.preColorSync, inst, true)
+    local okFast, status = pcall(fxOwner.preColorSync, inst, true)
+    if okFast and (status == "SKIP" or status == "DONE") then
+        return
+    end
     task.defer(function()
         if state.running and inst.Parent then
             handleSpawnedVfx(inst, true)
@@ -5267,7 +6138,7 @@ trackConn(Lighting.ChildAdded:Connect(function(child)
         end
         local comp
         if PORTAL_GLOBAL_NAMES[child.Name] or child.Name == "PainScreen" then
-            comp = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+            comp = getCompiledFor("Fruit", nil)
         else
             comp = resolveActiveCompiledForSpawn(child)
         end
@@ -5282,7 +6153,7 @@ do
     if lightingLayers then
         trackConn(lightingLayers.ChildAdded:Connect(function(child)
             if state.running and child.Name == "SpaceAtmosphere" and child:IsA("Atmosphere") and fxOwner.canColorPortalArena() then
-                local comp = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+                local comp = getCompiledFor("Fruit", nil)
                 if comp then
                     colorSingleWith(child, comp, 14)
                     syncPortalArenaIfPresent(comp)
@@ -5295,7 +6166,7 @@ do
     if wsMapFolder then
         trackConn(wsMapFolder.ChildAdded:Connect(function(child)
             if state.running and child.Name == "StagePart" and fxOwner.canColorPortalArena() then
-                local comp = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+                local comp = getCompiledFor("Fruit", nil)
                 if comp then
                     colorSubtreeWith(child, comp, 14)
                 end
@@ -5431,7 +6302,7 @@ local function bindCharacter(char)
                 return
             end
             if PORTAL_GLOBAL_NAMES[inst.Name] then
-                local fc = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+                local fc = getCompiledFor("Fruit", "portal")
                 if fc then
                     colorSingleWith(inst, fc, 8)
                 end
@@ -5440,8 +6311,10 @@ local function bindCharacter(char)
             local eqAnc = inst:FindFirstAncestor("EquippedWeapon")
             if eqAnc then
                 local wName = eqAnc:GetAttribute("WeaponName")
-                local eqCat = (type(wName) == "string" and classifier.matchExplicitWeaponKey(classifier.normalizeEffectKey(wName))) or select(2, classifier.getEquippedWeaponAndCategory())
-                local eqComp = eqCat and selectedSkins[eqCat] and getCompiledSkin(selectedSkins[eqCat], eqCat) or nil
+                local eqTool, eqCatFallback = classifier.getEquippedWeaponAndCategory()
+                local eqCat = (type(wName) == "string" and classifier.matchExplicitWeaponKey(classifier.normalizeEffectKey(wName))) or eqCatFallback
+                local eqKey = (type(wName) == "string" and wName ~= "" and normalizeWeaponKey(wName)) or (eqTool and normalizeWeaponKey(eqTool.Name)) or nil
+                local eqComp = eqCat and getCompiledFor(eqCat, eqKey) or nil
                 if eqComp and (inst:IsA("Trail") or inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Light") or inst:IsA("Fire")) then
                     colorSingleWith(inst, eqComp, 6.5)
                 end
@@ -5450,14 +6323,14 @@ local function bindCharacter(char)
             local toolAnc = inst:FindFirstAncestorOfClass("Tool")
             if toolAnc then
                 local tCat = classifier.getToolCategory(toolAnc)
-                local tComp = tCat and selectedSkins[tCat] and getCompiledSkin(selectedSkins[tCat], tCat) or nil
+                local tComp = tCat and getCompiledFor(tCat, normalizeWeaponKey(toolAnc.Name)) or nil
                 if tComp and (not inst:IsA("BasePart") or inst.Name:match("Slash") or inst.Name:match("VFX") or inst.Name:match("Aura")) and isVisualObject(inst) then
                     colorSingleWith(inst, tComp, 6.5)
                 end
                 return
             end
-            if inst.Name == "WingV2" or inst:FindFirstAncestor("WingV2") or inst.Name == "DracoTail" or inst:FindFirstAncestor("DracoTail") then
-                local rComp = selectedSkins.Race and getCompiledSkin(selectedSkins.Race, "Race") or nil
+            if classifier.isRaceVfxInstance(inst) then
+                local rComp = getCompiledFor("Race", classifier.inferWeaponKeyFromInstance(inst, "Race"))
                 if rComp then
                     colorSingleWith(inst, rComp, 8)
                 end
@@ -5496,9 +6369,9 @@ syncCharacterRaceVisuals = function()
     if not char then
         return
     end
-    local rComp = selectedSkins.Race and getCompiledSkin(selectedSkins.Race, "Race") or nil
+    local rComp = getCompiledFor("Race", nil)
     for _, d in ipairs(char:GetDescendants()) do
-        if d.Name == "WingV2" or d.Name == "DracoTail" or d.Name == "RaceAura" or d.Name == "RaceAuraEffect" then
+        if classifier.isRaceVfxInstance(d) then
             if rComp then
                 if not (d:IsA("BasePart") and BODY_PART_NAMES[d.Name]) then
                     colorSubtreeWith(d, rComp, 8)
@@ -5508,11 +6381,13 @@ syncCharacterRaceVisuals = function()
                 if fxOwner.detachColorLock then
                     fxOwner.detachColorLock(d)
                 end
+                restoreOrigVfxProps(d)
                 for _, sub in ipairs(d:GetDescendants()) do
                     coloredObjects[sub] = nil
                     if fxOwner.detachColorLock then
                         fxOwner.detachColorLock(sub)
                     end
+                    restoreOrigVfxProps(sub)
                 end
             end
         end
@@ -5774,8 +6649,8 @@ local function createUI()
     end
 
     local mainFrame = Instance.new("Frame")
-    mainFrame.Size = UDim2.fromOffset(430, 724)
-    mainFrame.Position = UDim2.new(1, -446, 0.5, -362)
+    mainFrame.Size = UDim2.fromOffset(430, 796)
+    mainFrame.Position = UDim2.new(1, -446, 0.5, -398)
     mainFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
     mainFrame.BorderSizePixel = 0
     mainFrame.Active = true
@@ -5792,7 +6667,7 @@ local function createUI()
             return
         end
         local vp = cam.ViewportSize
-        local sy = (vp.Y > 0) and ((vp.Y - 20) / 724) or 1
+        local sy = (vp.Y > 0) and ((vp.Y - 20) / 796) or 1
         local sx = (vp.X > 0) and ((vp.X - 20) / 430) or 1
         uiScale.Scale = math.clamp(math.min(sx, sy, 1), 0.50, 1)
     end
@@ -5876,9 +6751,110 @@ local function createUI()
     tabsBar.BackgroundTransparency = 1
 
     local tabButtons = {}
+
+    -- Hàng chọn tên vũ khí trong nhóm đang chọn (v16)
+    local weaponBar = Instance.new("Frame", body)
+    weaponBar.Size = UDim2.new(1, 0, 0, 32)
+    weaponBar.Position = UDim2.fromOffset(0, 42)
+    weaponBar.BackgroundTransparency = 1
+
+    local weaponSelectBtn = Instance.new("TextButton", weaponBar)
+    weaponSelectBtn.Size = UDim2.new(1, -86, 1, 0)
+    weaponSelectBtn.Position = UDim2.fromOffset(0, 0)
+    weaponSelectBtn.BackgroundColor3 = Color3.fromRGB(30, 34, 46)
+    weaponSelectBtn.BorderSizePixel = 0
+    weaponSelectBtn.Font = Enum.Font.GothamBold
+    weaponSelectBtn.TextSize = 13
+    weaponSelectBtn.TextXAlignment = Enum.TextXAlignment.Left
+    weaponSelectBtn.TextColor3 = Color3.fromRGB(235, 240, 250)
+    weaponSelectBtn.Text = ""
+    Instance.new("UICorner", weaponSelectBtn).CornerRadius = UDim.new(0, 7)
+    local weaponBtnStroke = Instance.new("UIStroke", weaponSelectBtn)
+    weaponBtnStroke.Color = Color3.fromRGB(72, 92, 136)
+    weaponBtnStroke.Thickness = 1
+
+    local weaponStatusDot = Instance.new("Frame", weaponSelectBtn)
+    weaponStatusDot.Size = UDim2.fromOffset(10, 10)
+    weaponStatusDot.Position = UDim2.new(0, 10, 0.5, -5)
+    weaponStatusDot.BackgroundColor3 = Color3.fromRGB(95, 102, 120)
+    weaponStatusDot.BorderSizePixel = 0
+    Instance.new("UICorner", weaponStatusDot).CornerRadius = UDim.new(1, 0)
+
+    local weaponSelectLbl = Instance.new("TextLabel", weaponSelectBtn)
+    weaponSelectLbl.Size = UDim2.new(1, -46, 1, 0)
+    weaponSelectLbl.Position = UDim2.fromOffset(26, 0)
+    weaponSelectLbl.BackgroundTransparency = 1
+    weaponSelectLbl.Font = Enum.Font.GothamBold
+    weaponSelectLbl.TextSize = 13
+    weaponSelectLbl.TextXAlignment = Enum.TextXAlignment.Left
+    weaponSelectLbl.TextTruncate = Enum.TextTruncate.AtEnd
+    weaponSelectLbl.TextColor3 = Color3.fromRGB(235, 240, 250)
+    weaponSelectLbl.Text = "Vũ khí"
+
+    local weaponArrowLbl = Instance.new("TextLabel", weaponSelectBtn)
+    weaponArrowLbl.Size = UDim2.fromOffset(20, 32)
+    weaponArrowLbl.Position = UDim2.new(1, -22, 0, 0)
+    weaponArrowLbl.BackgroundTransparency = 1
+    weaponArrowLbl.Font = Enum.Font.GothamBold
+    weaponArrowLbl.TextSize = 13
+    weaponArrowLbl.TextColor3 = Color3.fromRGB(165, 182, 215)
+    weaponArrowLbl.Text = "▾"
+
+    local equipPickBtn = Instance.new("TextButton", weaponBar)
+    equipPickBtn.Size = UDim2.fromOffset(80, 32)
+    equipPickBtn.Position = UDim2.new(1, -80, 0, 0)
+    equipPickBtn.BackgroundColor3 = Color3.fromRGB(46, 68, 112)
+    equipPickBtn.BorderSizePixel = 0
+    equipPickBtn.Font = Enum.Font.GothamBold
+    equipPickBtn.TextSize = 12
+    equipPickBtn.TextColor3 = Color3.new(1, 1, 1)
+    equipPickBtn.Text = "Đang cầm"
+    Instance.new("UICorner", equipPickBtn).CornerRadius = UDim.new(0, 7)
+
+    -- Danh sách thả xuống chọn vũ khí (có ô tìm kiếm, ghim vũ khí đang có lên đầu)
+    local weaponDropdown = Instance.new("Frame", body)
+    weaponDropdown.Size = UDim2.new(1, 0, 0, 252)
+    weaponDropdown.Position = UDim2.fromOffset(0, 78)
+    weaponDropdown.BackgroundColor3 = Color3.fromRGB(18, 21, 29)
+    weaponDropdown.BorderSizePixel = 0
+    weaponDropdown.Visible = false
+    weaponDropdown.ZIndex = 25
+    Instance.new("UICorner", weaponDropdown).CornerRadius = UDim.new(0, 8)
+    local wdStroke = Instance.new("UIStroke", weaponDropdown)
+    wdStroke.Color = Color3.fromRGB(78, 108, 170)
+    wdStroke.Thickness = 1.2
+
+    local weaponSearchBox = Instance.new("TextBox", weaponDropdown)
+    weaponSearchBox.Size = UDim2.new(1, -12, 0, 28)
+    weaponSearchBox.Position = UDim2.fromOffset(6, 6)
+    weaponSearchBox.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+    weaponSearchBox.BorderSizePixel = 0
+    weaponSearchBox.Font = Enum.Font.GothamMedium
+    weaponSearchBox.TextSize = 12
+    weaponSearchBox.TextColor3 = Color3.fromRGB(235, 240, 250)
+    weaponSearchBox.PlaceholderColor3 = Color3.fromRGB(130, 140, 165)
+    weaponSearchBox.PlaceholderText = "Tìm tên vũ khí trong nhóm..."
+    weaponSearchBox.ClearTextOnFocus = false
+    weaponSearchBox.Text = ""
+    weaponSearchBox.ZIndex = 26
+    Instance.new("UICorner", weaponSearchBox).CornerRadius = UDim.new(0, 6)
+
+    local weaponDropScroll = Instance.new("ScrollingFrame", weaponDropdown)
+    weaponDropScroll.Size = UDim2.new(1, -12, 1, -44)
+    weaponDropScroll.Position = UDim2.fromOffset(6, 38)
+    weaponDropScroll.BackgroundTransparency = 1
+    weaponDropScroll.BorderSizePixel = 0
+    weaponDropScroll.ScrollBarThickness = 5
+    weaponDropScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    weaponDropScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    weaponDropScroll.ZIndex = 26
+    local wdLayout = Instance.new("UIListLayout", weaponDropScroll)
+    wdLayout.Padding = UDim.new(0, 4)
+    wdLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
     local listFrame = Instance.new("ScrollingFrame", body)
     listFrame.Size = UDim2.new(1, 0, 0, 158)
-    listFrame.Position = UDim2.fromOffset(0, 42)
+    listFrame.Position = UDim2.fromOffset(0, 80)
     listFrame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
     listFrame.BorderSizePixel = 0
     listFrame.ScrollBarThickness = 5
@@ -5921,6 +6897,8 @@ local function createUI()
 
         trackConn(btn.MouseButton1Click:Connect(function()
             state.activeTab = cat
+            weaponDropdown.Visible = false
+            weaponArrowLbl.Text = "▾"
             updateTabStyles()
             renderList()
             if syncCustomPanelToTab then
@@ -5928,6 +6906,191 @@ local function createUI()
             end
         end))
     end
+
+    local function buildWeaponOptionsForTab(cat)
+        local opts = {}
+        local seen = {}
+        local equippedKey = nil
+        local ownedSet = {}
+
+        if cat == "Race" then
+            local rk, rRaw = getLocalPlayerRaceKey()
+            if rk then
+                equippedKey = rk
+                ownedSet[rk] = true
+                registerWeaponDisplay("Race", rRaw or rk)
+                seen[rk] = true
+                opts[#opts + 1] = { key = rk, display = getWeaponDisplayName("Race", rk), badge = "Tộc hiện tại" }
+            end
+        else
+            local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
+            if eqTool and eqCat == cat then
+                local ek = registerWeaponDisplay(cat, eqTool.Name)
+                if ek ~= "" and not seen[ek] then
+                    equippedKey = ek
+                    ownedSet[ek] = true
+                    seen[ek] = true
+                    opts[#opts + 1] = { key = ek, display = getWeaponDisplayName(cat, ek), badge = "Đang cầm" }
+                end
+            end
+            local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+            if bp then
+                for _, t in ipairs(bp:GetChildren()) do
+                    if t:IsA("Tool") and classifier.getToolCategory(t) == cat then
+                        local bk = registerWeaponDisplay(cat, t.Name)
+                        if bk ~= "" and not seen[bk] then
+                            ownedSet[bk] = true
+                            seen[bk] = true
+                            opts[#opts + 1] = { key = bk, display = getWeaponDisplayName(cat, bk), badge = "Đang có" }
+                        end
+                    end
+                end
+            end
+        end
+
+        local catList = weaponCfg.catalog[cat] or {}
+        for _, disp in ipairs(catList) do
+            local k = normalizeWeaponKey(disp)
+            if k ~= "" and not seen[k] then
+                seen[k] = true
+                opts[#opts + 1] = { key = k, display = disp, badge = nil }
+            end
+        end
+        return opts, equippedKey
+    end
+
+    local function updateWeaponBarUI()
+        local cat = state.activeTab
+        local wKey = getActiveWeaponKey(cat)
+        local disp = getWeaponDisplayName(cat, wKey)
+        local curTheme = getSelectedSkinFor(cat, wKey)
+        weaponSelectLbl.Text = (cat == "Race" and "Tộc: " or "Vũ khí: ") .. disp
+        weaponStatusDot.BackgroundColor3 = curTheme and curTheme.primary or Color3.fromRGB(95, 102, 120)
+        equipPickBtn.Text = (cat == "Race") and "Tộc mình" or "Đang cầm"
+    end
+
+    local function renderWeaponDropdown()
+        for _, ch in ipairs(weaponDropScroll:GetChildren()) do
+            if ch:IsA("TextButton") then
+                ch:Destroy()
+            end
+        end
+        local cat = state.activeTab
+        local curKey = getActiveWeaponKey(cat)
+        local q = (weaponSearchBox.Text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+        local opts = buildWeaponOptionsForTab(cat)
+        local order = 1
+        for _, item in ipairs(opts) do
+            if q == "" or item.display:lower():find(q, 1, true) or item.key:find(q, 1, true) then
+                local isSel = (item.key == curKey)
+                local wTheme = getSelectedSkinFor(cat, item.key)
+                local b = Instance.new("TextButton", weaponDropScroll)
+                b.Size = UDim2.new(1, -4, 0, 30)
+                b.LayoutOrder = order
+                b.BackgroundColor3 = isSel and Color3.fromRGB(48, 72, 114) or Color3.fromRGB(27, 31, 42)
+                b.BorderSizePixel = 0
+                b.Text = ""
+                b.ZIndex = 27
+                Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+
+                local lbl = Instance.new("TextLabel", b)
+                lbl.Size = UDim2.new(1, -98, 1, 0)
+                lbl.Position = UDim2.fromOffset(10, 0)
+                lbl.BackgroundTransparency = 1
+                lbl.Font = isSel and Enum.Font.GothamBold or Enum.Font.GothamMedium
+                lbl.TextSize = 12
+                lbl.TextXAlignment = Enum.TextXAlignment.Left
+                lbl.TextTruncate = Enum.TextTruncate.AtEnd
+                lbl.TextColor3 = isSel and Color3.new(1, 1, 1) or Color3.fromRGB(215, 222, 238)
+                lbl.Text = item.display .. (item.badge and ("  [" .. item.badge .. "]") or "")
+                lbl.ZIndex = 28
+
+                if wTheme then
+                    local cols = { wTheme.primary, wTheme.secondary, wTheme.accent }
+                    for ci = 1, 3 do
+                        local dot = Instance.new("Frame", b)
+                        dot.Size = UDim2.fromOffset(10, 10)
+                        dot.Position = UDim2.new(1, -48 + (ci - 1) * 14, 0.5, -5)
+                        dot.BackgroundColor3 = cols[ci]
+                        dot.BorderSizePixel = 0
+                        dot.ZIndex = 28
+                        Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+                    end
+                else
+                    local offLbl = Instance.new("TextLabel", b)
+                    offLbl.Size = UDim2.fromOffset(56, 18)
+                    offLbl.Position = UDim2.new(1, -62, 0.5, -9)
+                    offLbl.BackgroundTransparency = 1
+                    offLbl.Font = Enum.Font.GothamMedium
+                    offLbl.TextSize = 10
+                    offLbl.TextXAlignment = Enum.TextXAlignment.Right
+                    offLbl.TextColor3 = Color3.fromRGB(125, 134, 155)
+                    offLbl.Text = "Mặc định"
+                    offLbl.ZIndex = 28
+                end
+
+                b.MouseButton1Click:Connect(function()
+                    weaponCfg.activeKey[cat] = item.key
+                    paletteStore.saveState()
+                    weaponDropdown.Visible = false
+                    weaponArrowLbl.Text = "▾"
+                    weaponSearchBox.Text = ""
+                    updateWeaponBarUI()
+                    renderList()
+                    if syncCustomPanelToTab then
+                        syncCustomPanelToTab()
+                    end
+                end)
+                order = order + 1
+            end
+        end
+    end
+
+    trackConn(weaponSelectBtn.MouseButton1Click:Connect(function()
+        local open = not weaponDropdown.Visible
+        weaponDropdown.Visible = open
+        weaponArrowLbl.Text = open and "▴" or "▾"
+        if open then
+            weaponSearchBox.Text = ""
+            renderWeaponDropdown()
+        end
+    end))
+
+    trackConn(weaponSearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        if weaponDropdown.Visible then
+            renderWeaponDropdown()
+        end
+    end))
+
+    trackConn(equipPickBtn.MouseButton1Click:Connect(function()
+        local cat = state.activeTab
+        local picked = nil
+        if cat == "Race" then
+            picked = getLocalPlayerRaceKey()
+        else
+            local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
+            if eqTool and eqCat == cat then
+                picked = registerWeaponDisplay(cat, eqTool.Name)
+            elseif eqTool and eqCat then
+                -- Nếu đang cầm vũ khí nhóm khác, chuyển thẳng sang tab + vũ khí đó
+                state.activeTab = eqCat
+                picked = registerWeaponDisplay(eqCat, eqTool.Name)
+                cat = eqCat
+                updateTabStyles()
+            end
+        end
+        if picked and picked ~= "" then
+            weaponCfg.activeKey[cat] = picked
+            paletteStore.saveState()
+        end
+        weaponDropdown.Visible = false
+        weaponArrowLbl.Text = "▾"
+        updateWeaponBarUI()
+        renderList()
+        if syncCustomPanelToTab then
+            syncCustomPanelToTab()
+        end
+    end))
 
     local function makeListRow(order, labelText, themeOrNil, isSelected)
         local isSavedRow = themeOrNil and themeOrNil.isSavedCustom == true
@@ -5948,7 +7111,7 @@ local function createUI()
 
         local textLeft = 12
         if themeOrNil then
-            local adj = weaponAdjust[state.activeTab]
+            local adj = getWeaponAdjustFor(state.activeTab, getActiveWeaponKey(state.activeTab))
             local colors = {
                 adjustColorTone(themeOrNil.primary, adj.brightness, adj.contrast),
                 adjustColorTone(themeOrNil.secondary, adj.brightness, adj.contrast),
@@ -6004,6 +7167,9 @@ local function createUI()
                     state.lastCastCompiled = nil
                     state.activeUntil = 0
                 end
+                if getSelectedSkinFor(state.activeTab, getActiveWeaponKey(state.activeTab)) == nil then
+                    restoreCategoryToDefault(state.activeTab)
+                end
                 syncNativeFruitVFXColors(true)
                 iconSystem.queueSync()
                 renderList()
@@ -6011,13 +7177,16 @@ local function createUI()
         end
 
         row.MouseButton1Click:Connect(function()
-            selectedSkins[state.activeTab] = themeOrNil
+            local cat = state.activeTab
+            local wKey = getActiveWeaponKey(cat)
+            setSelectedSkinFor(cat, wKey, themeOrNil)
             paletteStore.saveState()
             if isSavedRow or isRecentRow then
+                local hsv = getCustomHSVFor(cat, wKey)
                 local slots = { themeOrNil.primary, themeOrNil.secondary, themeOrNil.accent }
                 for idx = 1, 3 do
                     local h, s, v = slots[idx]:ToHSV()
-                    customHSV[state.activeTab][idx] = { h = h, s = s, v = v }
+                    hsv[idx] = { h = h, s = s, v = v }
                 end
                 if syncCustomPanelToTab then
                     syncCustomPanelToTab()
@@ -6025,20 +7194,24 @@ local function createUI()
             end
             syncNativeFruitVFXColors(true)
             iconSystem.queueSync()
-            local comp = getCompiledSkin(themeOrNil, state.activeTab)
-            if state.activeTab == "Fruit" and comp then
+            local comp = getCompiledSkin(themeOrNil, cat, wKey)
+            if cat == "Fruit" and wKey == "portal" and comp then
                 syncPortalArenaIfPresent(comp)
             end
-            if state.lastCastCategory == state.activeTab then
+            local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
+            local eqKey = eqTool and normalizeWeaponKey(eqTool.Name) or nil
+            if state.lastCastCategory == cat and (not wKey or weaponCfg.lastCastKey[cat] == wKey or eqKey == wKey) then
                 state.lastCastCompiled = comp
                 if not comp then
                     state.activeUntil = 0
                 end
             end
-            local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
-            if eqCat == state.activeTab and eqTool and comp then
+            if not comp then
+                restoreCategoryToDefault(cat, wKey)
+            elseif eqCat == cat and eqTool and (not wKey or eqKey == wKey) then
                 recolorToolVfx(eqTool, comp)
             end
+            updateWeaponBarUI()
             renderList()
         end)
     end
@@ -6050,13 +7223,19 @@ local function createUI()
             end
         end
 
-        local curTheme = selectedSkins[state.activeTab]
-        makeListRow(1, "Mặc định (Tắt mod màu " .. WEAPON_LABELS[state.activeTab] .. ")", nil, curTheme == nil)
+        local cat = state.activeTab
+        local wKey = getActiveWeaponKey(cat)
+        local wDisp = getWeaponDisplayName(cat, wKey)
+        updateWeaponBarUI()
+
+        local curTheme = getSelectedSkinFor(cat, wKey)
+        makeListRow(1, "Mặc định (Tắt màu " .. wDisp .. ")", nil, curTheme == nil)
 
         local nextOrder = 2
-        if recentCustomPalette then
-            local isRecentSel = (curTheme ~= nil) and (curTheme.id == recentCustomPalette.id or curTheme.isCustom)
-            makeListRow(nextOrder, recentCustomPalette.name, recentCustomPalette, isRecentSel)
+        local tabRecent = weaponCfg.recent[getRecentKey(cat, wKey)]
+        if tabRecent then
+            local isRecentSel = (curTheme ~= nil) and (curTheme.id == tabRecent.id or curTheme.isCustom)
+            makeListRow(nextOrder, tabRecent.name, tabRecent, isRecentSel)
             nextOrder = nextOrder + 1
         elseif curTheme and curTheme.isCustom then
             makeListRow(nextOrder, curTheme.name, curTheme, true)
@@ -6068,7 +7247,7 @@ local function createUI()
             nextOrder = nextOrder + 1
         end
 
-        local list = PALETTES[state.activeTab]
+        local list = PALETTES[cat]
         for idx, theme in ipairs(list) do
             makeListRow(nextOrder + idx - 1, theme.name, theme, curTheme == theme)
         end
@@ -6078,8 +7257,8 @@ local function createUI()
     -- BẢNG PICK COLOR 3 MÀU KẾT HỢP + ĐỘ SÁNG TỐI / ĐỘ TƯƠNG PHẢN
     -- ========================================================================
     local customPanel = Instance.new("Frame", body)
-    customPanel.Size = UDim2.new(1, 0, 0, 332)
-    customPanel.Position = UDim2.fromOffset(0, 206)
+    customPanel.Size = UDim2.new(1, 0, 0, 366)
+    customPanel.Position = UDim2.fromOffset(0, 244)
     customPanel.BackgroundColor3 = Color3.fromRGB(25, 28, 37)
     customPanel.BorderSizePixel = 0
     Instance.new("UICorner", customPanel).CornerRadius = UDim.new(0, 7)
@@ -6304,12 +7483,44 @@ local function createUI()
             return lblBtn, bar, knob
         end
 
-        local brightLbl, brightBar, brightKnob = makeToneSlider(173, Color3.fromRGB(16, 18, 24), Color3.fromRGB(128, 134, 148), Color3.fromRGB(255, 255, 255))
-        local contrastLbl, contrastBar, contrastKnob = makeToneSlider(211, Color3.fromRGB(115, 120, 130), Color3.fromRGB(128, 150, 195), Color3.fromRGB(60, 195, 255))
+        local hexBox = Instance.new("TextBox", customPanel)
+        hexBox.Size = UDim2.new(1, -82, 0, 28)
+        hexBox.Position = UDim2.fromOffset(8, 173)
+        hexBox.BackgroundColor3 = Color3.fromRGB(22, 25, 34)
+        hexBox.BorderSizePixel = 0
+        hexBox.Font = Enum.Font.Code
+        hexBox.TextSize = 13
+        hexBox.TextXAlignment = Enum.TextXAlignment.Left
+        hexBox.TextColor3 = Color3.fromRGB(238, 242, 252)
+        hexBox.PlaceholderColor3 = Color3.fromRGB(130, 140, 162)
+        hexBox.PlaceholderText = "#RRGGBB hoặc dán 3 màu (#C1, #C2, #C3)"
+        hexBox.Text = ""
+        hexBox.ClearTextOnFocus = false
+        Instance.new("UICorner", hexBox).CornerRadius = UDim.new(0, 6)
+        local hexStroke = Instance.new("UIStroke", hexBox)
+        hexStroke.Color = Color3.fromRGB(56, 64, 84)
+        hexStroke.Thickness = 1
+        local hexPad = Instance.new("UIPadding", hexBox)
+        hexPad.PaddingLeft = UDim.new(0, 8)
+        hexPad.PaddingRight = UDim.new(0, 8)
+
+        local copyHexBtn = Instance.new("TextButton", customPanel)
+        copyHexBtn.Size = UDim2.fromOffset(60, 28)
+        copyHexBtn.Position = UDim2.new(1, -68, 0, 173)
+        copyHexBtn.BackgroundColor3 = Color3.fromRGB(48, 56, 76)
+        copyHexBtn.BorderSizePixel = 0
+        copyHexBtn.Font = Enum.Font.GothamBold
+        copyHexBtn.TextSize = 12
+        copyHexBtn.TextColor3 = Color3.new(1, 1, 1)
+        copyHexBtn.Text = "Copy 3"
+        Instance.new("UICorner", copyHexBtn).CornerRadius = UDim.new(0, 6)
+
+        local brightLbl, brightBar, brightKnob = makeToneSlider(207, Color3.fromRGB(16, 18, 24), Color3.fromRGB(128, 134, 148), Color3.fromRGB(255, 255, 255))
+        local contrastLbl, contrastBar, contrastKnob = makeToneSlider(245, Color3.fromRGB(115, 120, 130), Color3.fromRGB(128, 150, 195), Color3.fromRGB(60, 195, 255))
 
         local customNameBox = Instance.new("TextBox", customPanel)
         customNameBox.Size = UDim2.new(1, -16, 0, 32)
-        customNameBox.Position = UDim2.fromOffset(8, 250)
+        customNameBox.Position = UDim2.fromOffset(8, 284)
         customNameBox.BackgroundColor3 = Color3.fromRGB(22, 25, 34)
         customNameBox.BorderSizePixel = 0
         customNameBox.Font = Enum.Font.GothamMedium
@@ -6330,7 +7541,7 @@ local function createUI()
 
         local applyCustomBtn = Instance.new("TextButton", customPanel)
         applyCustomBtn.Size = UDim2.new(0.62, -12, 0, 34)
-        applyCustomBtn.Position = UDim2.fromOffset(8, 290)
+        applyCustomBtn.Position = UDim2.fromOffset(8, 324)
         applyCustomBtn.BackgroundColor3 = Color3.fromRGB(54, 118, 186)
         applyCustomBtn.BorderSizePixel = 0
         applyCustomBtn.Font = Enum.Font.GothamBold
@@ -6340,7 +7551,7 @@ local function createUI()
 
         local saveCustomBtn = Instance.new("TextButton", customPanel)
         saveCustomBtn.Size = UDim2.new(0.38, -10, 0, 34)
-        saveCustomBtn.Position = UDim2.new(0.62, 2, 0, 290)
+        saveCustomBtn.Position = UDim2.new(0.62, 2, 0, 324)
         saveCustomBtn.BackgroundColor3 = Color3.fromRGB(48, 148, 96)
         saveCustomBtn.BorderSizePixel = 0
         saveCustomBtn.Font = Enum.Font.GothamBold
@@ -6360,12 +7571,12 @@ local function createUI()
                 slotButtons[i].BackgroundColor3 = (i == activeSlot) and Color3.fromRGB(48, 56, 76) or Color3.fromRGB(34, 38, 50)
             end
 
-            local adj = weaponAdjust[state.activeTab]
+            local adj = getWeaponAdjustFor(state.activeTab, getActiveWeaponKey(state.activeTab))
             local m1 = adjustColorTone(c1, adj.brightness, adj.contrast)
             local m2 = adjustColorTone(c2, math.clamp(adj.brightness - (adj.contrast - 1) * 0.12, -0.85, 0.85), adj.contrast)
             local m3 = adjustColorTone(c3, math.clamp(adj.brightness + (adj.contrast - 1) * 0.12, -0.85, 0.85), adj.contrast)
 
-            local hsv = customHSV[state.activeTab][activeSlot]
+            local hsv = getCustomHSVFor(state.activeTab, getActiveWeaponKey(state.activeTab))[activeSlot]
             svBox.BackgroundColor3 = Color3.fromHSV(hsv.h, 1, 1)
             svCursor.Position = UDim2.fromScale(hsv.s, 1 - hsv.v)
             hueCursor.Position = UDim2.fromScale(0.5, hsv.h)
@@ -6379,38 +7590,47 @@ local function createUI()
             contrastLbl.Text = string.format("Độ tương phản: %d%%  (Chạm để 100%%)", math.floor(adj.contrast * 100 + 0.5))
             contrastKnob.Position = UDim2.fromScale(math.clamp((adj.contrast - 0.40) / 1.80, 0, 1), 0.5)
             rgbReadout.Text = "Màu " .. activeSlot .. ": (" .. colorTo255String(cols[activeSlot]) .. ")"
+            if not hexBox:IsFocused() then
+                hexBox.Text = colorToHexString(cols[activeSlot])
+            end
             applyCustomBtn.Text = "Áp dụng (" .. WEAPON_LABELS[state.activeTab] .. ")"
         end
 
         local function applyToneChangesForTab(skipListRender)
+            local cat = state.activeTab
+            local wKey = getActiveWeaponKey(cat)
             refreshCustomPreview()
             syncNativeFruitVFXColors(true)
             iconSystem.queueSync()
-            local comp = getCompiledSkin(selectedSkins[state.activeTab], state.activeTab)
-            if state.activeTab == "Fruit" and comp then
+            local comp = getCompiledFor(cat, wKey)
+            if cat == "Fruit" and wKey == "portal" and comp then
                 syncPortalArenaIfPresent(comp)
             end
-            if state.lastCastCategory == state.activeTab then
+            local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
+            local eqKey = eqTool and normalizeWeaponKey(eqTool.Name) or nil
+            if state.lastCastCategory == cat and (not wKey or weaponCfg.lastCastKey[cat] == wKey or eqKey == wKey) then
                 state.lastCastCompiled = comp
                 if not comp then
                     state.activeUntil = 0
                 end
             end
-            local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
-            if eqCat == state.activeTab and eqTool and comp then
+            if eqCat == cat and eqTool and comp and (not wKey or eqKey == wKey) then
                 recolorToolVfx(eqTool, comp)
             end
+            updateWeaponBarUI()
             if not skipListRender then
                 renderList()
             end
         end
 
         local function applyCustomForCurrentTab(skipListRender)
-            local c1 = getSlotColor(state.activeTab, 1)
-            local c2 = getSlotColor(state.activeTab, 2)
-            local c3 = getSlotColor(state.activeTab, 3)
-            local recentTheme = paletteStore.setRecent(c1, c2, c3, true)
-            selectedSkins[state.activeTab] = recentTheme
+            local cat = state.activeTab
+            local wKey = getActiveWeaponKey(cat)
+            local c1 = getSlotColor(cat, 1)
+            local c2 = getSlotColor(cat, 2)
+            local c3 = getSlotColor(cat, 3)
+            local recentTheme = paletteStore.setRecent(cat, c1, c2, c3, true, wKey)
+            setSelectedSkinFor(cat, wKey, recentTheme)
             if not skipListRender then
                 paletteStore.saveState()
             end
@@ -6435,7 +7655,7 @@ local function createUI()
                     if state.running then
                         lastDragSyncClock = os.clock()
                         if isCustomColorDrag then
-                            local cur = selectedSkins[state.activeTab]
+                            local cur = getSelectedSkinFor(state.activeTab, getActiveWeaponKey(state.activeTab))
                             if cur and (cur.isCustom or cur.isRecentCustom) then
                                 applyCustomForCurrentTab(true)
                             end
@@ -6496,7 +7716,7 @@ local function createUI()
                 end
                 if pickedColor then
                     local h, s, v = pickedColor:ToHSV()
-                    customHSV[state.activeTab][activeSlot] = { h = h, s = s, v = v }
+                    getCustomHSVFor(state.activeTab, getActiveWeaponKey(state.activeTab))[activeSlot] = { h = h, s = s, v = v }
                     refreshCustomPreview()
                     applyCustomForCurrentTab(false)
                 end
@@ -6509,21 +7729,21 @@ local function createUI()
             if dragMode == "sv" then
                 local absPos = svBox.AbsolutePosition
                 local absSize = svBox.AbsoluteSize
-                customHSV[state.activeTab][activeSlot].s = math.clamp((pos.X - absPos.X) / math.max(1, absSize.X), 0, 1)
-                customHSV[state.activeTab][activeSlot].v = math.clamp(1 - (pos.Y - absPos.Y) / math.max(1, absSize.Y), 0, 1)
+                getCustomHSVFor(state.activeTab, getActiveWeaponKey(state.activeTab))[activeSlot].s = math.clamp((pos.X - absPos.X) / math.max(1, absSize.X), 0, 1)
+                getCustomHSVFor(state.activeTab, getActiveWeaponKey(state.activeTab))[activeSlot].v = math.clamp(1 - (pos.Y - absPos.Y) / math.max(1, absSize.Y), 0, 1)
             elseif dragMode == "hue" then
                 local absPos = hueBar.AbsolutePosition
                 local absSize = hueBar.AbsoluteSize
-                customHSV[state.activeTab][activeSlot].h = math.clamp((pos.Y - absPos.Y) / math.max(1, absSize.Y), 0, 1)
+                getCustomHSVFor(state.activeTab, getActiveWeaponKey(state.activeTab))[activeSlot].h = math.clamp((pos.Y - absPos.Y) / math.max(1, absSize.Y), 0, 1)
             elseif dragMode == "bright" then
                 local rx = math.clamp((pos.X - brightBar.AbsolutePosition.X) / math.max(1, brightBar.AbsoluteSize.X), 0, 1)
-                weaponAdjust[state.activeTab].brightness = -0.75 + rx * 1.50
+                getWeaponAdjustFor(state.activeTab, getActiveWeaponKey(state.activeTab)).brightness = -0.75 + rx * 1.50
                 refreshCustomPreview()
                 scheduleThrottledDragSync(false)
                 return
             elseif dragMode == "contrast" then
                 local rx = math.clamp((pos.X - contrastBar.AbsolutePosition.X) / math.max(1, contrastBar.AbsoluteSize.X), 0, 1)
-                weaponAdjust[state.activeTab].contrast = 0.40 + rx * 1.80
+                getWeaponAdjustFor(state.activeTab, getActiveWeaponKey(state.activeTab)).contrast = 0.40 + rx * 1.80
                 refreshCustomPreview()
                 scheduleThrottledDragSync(false)
                 return
@@ -6531,7 +7751,7 @@ local function createUI()
                 return
             end
             refreshCustomPreview()
-            local cur = selectedSkins[state.activeTab]
+            local cur = getSelectedSkinFor(state.activeTab, getActiveWeaponKey(state.activeTab))
             if cur and (cur.isCustom or cur.isRecentCustom) then
                 scheduleThrottledDragSync(true)
             end
@@ -6562,12 +7782,12 @@ local function createUI()
             end
         end))
         trackConn(brightLbl.MouseButton1Click:Connect(function()
-            weaponAdjust[state.activeTab].brightness = 0
+            getWeaponAdjustFor(state.activeTab, getActiveWeaponKey(state.activeTab)).brightness = 0
             paletteStore.saveState()
             applyToneChangesForTab(false)
         end))
         trackConn(contrastLbl.MouseButton1Click:Connect(function()
-            weaponAdjust[state.activeTab].contrast = 1
+            getWeaponAdjustFor(state.activeTab, getActiveWeaponKey(state.activeTab)).contrast = 1
             paletteStore.saveState()
             applyToneChangesForTab(false)
         end))
@@ -6580,7 +7800,7 @@ local function createUI()
             if dragMode and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
                 local endedMode = dragMode
                 dragMode = nil
-                local cur = selectedSkins[state.activeTab]
+                local cur = getSelectedSkinFor(state.activeTab, getActiveWeaponKey(state.activeTab))
                 if endedMode == "bright" or endedMode == "contrast" then
                     paletteStore.saveState()
                     applyToneChangesForTab(false)
@@ -6601,7 +7821,7 @@ local function createUI()
             local c2 = getSlotColor(state.activeTab, 2)
             local c3 = getSlotColor(state.activeTab, 3)
             local savedTheme, wasUpdated = paletteStore.save(customNameBox.Text, c1, c2, c3)
-            selectedSkins[state.activeTab] = savedTheme
+            setSelectedSkinFor(state.activeTab, getActiveWeaponKey(state.activeTab), savedTheme)
             paletteStore.saveState()
             applyToneChangesForTab(false)
             customNameBox.Text = ""
@@ -6616,6 +7836,69 @@ local function createUI()
                 end
             end)
         end))
+        local hexFlashSeq = 0
+        local function flashHexBorder(col, dur)
+            hexFlashSeq = hexFlashSeq + 1
+            local mySeq = hexFlashSeq
+            hexStroke.Color = col
+            task.delay(dur or 0.6, function()
+                if state.running and hexFlashSeq == mySeq and hexStroke and hexStroke.Parent then
+                    hexStroke.Color = Color3.fromRGB(56, 64, 84)
+                end
+            end)
+        end
+
+        trackConn(hexBox.FocusLost:Connect(function()
+            local parsed = parseHashHexInput(hexBox.Text)
+            if not parsed then
+                hexBox.Text = colorToHexString(getSlotColor(state.activeTab, activeSlot))
+                flashHexBorder(Color3.fromRGB(220, 68, 72), 0.65)
+                return
+            end
+            if #parsed == 3 then
+                for i = 1, 3 do
+                    local h, s, v = parsed[i]:ToHSV()
+                    getCustomHSVFor(state.activeTab, getActiveWeaponKey(state.activeTab))[i] = { h = h, s = s, v = v }
+                end
+            else
+                local h, s, v = parsed[1]:ToHSV()
+                getCustomHSVFor(state.activeTab, getActiveWeaponKey(state.activeTab))[activeSlot] = { h = h, s = s, v = v }
+            end
+            flashHexBorder(Color3.fromRGB(58, 196, 122), 0.45)
+            refreshCustomPreview()
+            local cur = getSelectedSkinFor(state.activeTab, getActiveWeaponKey(state.activeTab))
+            if cur and (cur.isCustom or cur.isRecentCustom) then
+                applyCustomForCurrentTab(false)
+            end
+        end))
+
+        local copyFeedbackSeq = 0
+        trackConn(copyHexBtn.MouseButton1Click:Connect(function()
+            local triple = colorToHexString(getSlotColor(state.activeTab, 1))
+                .. ", " .. colorToHexString(getSlotColor(state.activeTab, 2))
+                .. ", " .. colorToHexString(getSlotColor(state.activeTab, 3))
+            local clipFn = (type(setclipboard) == "function" and setclipboard)
+                or (type(toclipboard) == "function" and toclipboard)
+                or nil
+            local copied = false
+            if clipFn then
+                copied = pcall(clipFn, triple)
+            end
+            if not copied then
+                hexBox.Text = triple
+            end
+            copyFeedbackSeq = copyFeedbackSeq + 1
+            local mySeq = copyFeedbackSeq
+            copyHexBtn.Text = copied and "Đã chép" or "Đã điền"
+            copyHexBtn.BackgroundColor3 = Color3.fromRGB(42, 152, 104)
+            task.delay(1.2, function()
+                if state.running and copyFeedbackSeq == mySeq and copyHexBtn and copyHexBtn.Parent then
+                    copyHexBtn.Text = "Copy 3"
+                    copyHexBtn.BackgroundColor3 = Color3.fromRGB(48, 56, 76)
+                end
+            end)
+        end))
+
         refreshCustomPreview()
     end
 
@@ -6624,7 +7907,7 @@ local function createUI()
     -- ========================================================================
     local lightingPanel = Instance.new("Frame", body)
     lightingPanel.Size = UDim2.new(1, 0, 0, 86)
-    lightingPanel.Position = UDim2.fromOffset(0, 544)
+    lightingPanel.Position = UDim2.fromOffset(0, 616)
     lightingPanel.BackgroundColor3 = Color3.fromRGB(25, 28, 37)
     lightingPanel.BorderSizePixel = 0
     Instance.new("UICorner", lightingPanel).CornerRadius = UDim.new(0, 7)
@@ -6855,7 +8138,7 @@ local function createUI()
     trackConn(minBtn.MouseButton1Click:Connect(function()
         minimized = not minimized
         body.Visible = not minimized
-        mainFrame.Size = minimized and UDim2.fromOffset(430, 38) or UDim2.fromOffset(430, 724)
+        mainFrame.Size = minimized and UDim2.fromOffset(430, 38) or UDim2.fromOffset(430, 758)
         minBtn.Text = minimized and "+" or "-"
     end))
 
@@ -6870,6 +8153,9 @@ local function createUI()
         selectedSkins.Fruit = nil
         selectedSkins.Melee = nil
         selectedSkins.Race = nil
+        for _, tbl in pairs(weaponCfg.selected) do
+            table.clear(tbl)
+        end
         if fxOwner.cleanup then
             pcall(fxOwner.cleanup)
         end
@@ -6906,7 +8192,24 @@ local function createUI()
     trackConn(closeBtn.MouseButton1Click:Connect(destroyAll))
     _G.__ModSkinCleanup = destroyAll
 
+    do
+        local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
+        if eqTool and eqCat then
+            local ek = registerWeaponDisplay(eqCat, eqTool.Name)
+            if ek ~= "" then
+                weaponCfg.activeKey[eqCat] = ek
+            end
+        end
+        local rk, rRaw = getLocalPlayerRaceKey()
+        if rk then
+            registerWeaponDisplay("Race", rRaw or rk)
+            if not weaponCfg.activeKey.Race then
+                weaponCfg.activeKey.Race = rk
+            end
+        end
+    end
     updateTabStyles()
+    updateWeaponBarUI()
     renderList()
 end
 
