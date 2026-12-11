@@ -2125,11 +2125,16 @@ local function getInstanceWorldPosition(inst)
             local childAtt = inst:FindFirstChildOfClass("Attachment")
             return childAtt and childAtt.WorldPosition or nil
         end
+        local ancPart = inst.Parent and inst.Parent:FindFirstAncestorWhichIsA("BasePart")
+        if ancPart and not ancPart:IsA("Terrain") and ancPart.Position.Magnitude >= 2.5
+            and (inst.Name == "Cube_363" or inst.Name == "Cube_361.001" or inst.Name == "Body_low")
+        then
+            return ancPart.Position
+        end
         local p = inst.Position
         if p.Magnitude >= 2.5 then
             return p
         end
-        local ancPart = inst.Parent and inst.Parent:FindFirstAncestorWhichIsA("BasePart")
         if ancPart and not ancPart:IsA("Terrain") and ancPart.Position.Magnitude >= 2.5 then
             return ancPart.Position
         end
@@ -2226,14 +2231,108 @@ local function getInstanceRole(inst)
     return r
 end
 
+local SOLID_FOCAL_MESH_NAMES = {
+    Body_low = true,
+    Cube_363 = true,
+    ["Cube_361.001"] = true
+}
+
+local function safeClearRibbonTex(o)
+    o.Texture = ""
+end
+
+local function isDragonTalonColoredRibbon(inst)
+    if not (inst and inst.Parent) then
+        return false
+    end
+    if inst:IsA("Trail") then
+        if inst.Parent.Name == "Aura5" then
+            return true
+        end
+        local proj = inst:FindFirstAncestor("Projectile")
+        if proj and proj:FindFirstChild("Dragon") ~= nil then
+            return true
+        end
+    elseif inst:IsA("Beam") then
+        local gp = inst.Parent.Parent
+        if gp and gp.Name == "Flame3" then
+            return true
+        end
+    end
+    return false
+end
+
+-- Màu VertexColor cam-vàng nướng sẵn ước lượng trên mesh đầu rồng Dragon Talon
+local FOCAL_BAKED_VTX_R, FOCAL_BAKED_VTX_G, FOCAL_BAKED_VTX_B = 1.0, 0.62, 0.12
+
+-- Bù trừ nghịch đảo C = T / V cho phép nhân màu (V * C = T) trong giới hạn [0, 1] của BasePart.Color
+local function computeCompensatedFocalColor(targetColor)
+    local r = targetColor.R / FOCAL_BAKED_VTX_R
+    local g = targetColor.G / FOCAL_BAKED_VTX_G
+    local b = targetColor.B / FOCAL_BAKED_VTX_B
+    local overflow = math.max(r, g, b)
+    local compensated = Color3.new(
+        math.clamp(r, 0, 1),
+        math.clamp(g, 0, 1),
+        math.clamp(b, 0, 1)
+    )
+    return compensated, overflow
+end
+
+local ZERO_BLACK_COLOR = Color3.new(0, 0, 0)
+
+local function applyFocalHeadVisual(inst, comp)
+    if not (inst and inst.Parent and comp and comp.slots) then
+        return ZERO_BLACK_COLOR
+    end
+    local targetColor = comp.slots[1]
+    local compCol, overflow = computeCompensatedFocalColor(targetColor)
+    local luma = 0.299 * targetColor.R + 0.587 * targetColor.G + 0.114 * targetColor.B
+    local b = comp.brightness or 0
+    local host = (inst.Parent:IsA("Model") and inst.Parent.Name == "Dragon") and inst.Parent or inst
+    local hl = host:FindFirstChild("ModSkinFxHeadHL")
+
+    -- Với màu sáng (Trắng, màu ấm sáng) hoặc màu tràn trần [0, 1]:
+    -- Tắt hẳn Neon (chặn Bloom cam HDR) + đưa Color về Đen (Cam * 0 = Đen) rồi phủ Highlight chuẩn màu & chỉnh độ sáng trên nền đen
+    if overflow > 1.05 or luma > 0.45 then
+        if inst.Material ~= Enum.Material.SmoothPlastic then
+            inst.Material = Enum.Material.SmoothPlastic
+        end
+        if not (hl and hl:IsA("Highlight")) then
+            hl = Instance.new("Highlight")
+            hl.Name = "ModSkinFxHeadHL"
+            hl.DepthMode = Enum.HighlightDepthMode.Occluded
+            hl.Parent = host
+        end
+        local fillCol = targetColor
+        local fillTrans = 0
+        if b > 0.01 then
+            fillCol = targetColor:Lerp(Color3.new(1, 1, 1), math.clamp(b * 0.65, 0, 0.70))
+        elseif b < -0.01 then
+            -- Giảm độ sáng bằng cách hòa với nền đen SmoothPlastic bên dưới (không bao giờ ám cam)
+            fillTrans = math.clamp(-b * 0.85, 0, 0.65)
+        end
+        hl.Adornee = host
+        hl.FillColor = fillCol
+        hl.FillTransparency = fillTrans
+        hl.OutlineColor = comp.slots[2]
+        hl.OutlineTransparency = math.clamp(0.25 + fillTrans * 0.4, 0.20, 0.75)
+        hl.Enabled = true
+        return ZERO_BLACK_COLOR
+    end
+
+    -- Màu tối / không tràn trần [0, 1]: dùng thuần màu bù trừ C = T / V; hạ Neon nếu người dùng kéo thanh sáng xuống thấp
+    if b < -0.25 and inst.Material == Enum.Material.Neon then
+        inst.Material = Enum.Material.SmoothPlastic
+    end
+    if hl and hl:IsA("Highlight") then
+        hl.Enabled = false
+    end
+    return compCol
+end
+
 local function isSafeToStripMesh(inst)
     if not inst or not inst.Parent then
-        return false
-    end
-    if inst:FindFirstChildOfClass("SurfaceAppearance") or inst:FindFirstChild("PartIcleProperties") then
-        return false
-    end
-    if inst:GetAttribute("IsControlPart") or inst:GetAttribute("VFXScaled") or inst:GetAttribute("ContainsRetextureForRecolor") then
         return false
     end
     if inst:IsA("Tool") or inst:FindFirstAncestorOfClass("Tool") or inst:FindFirstAncestorOfClass("Accessory") then
@@ -2243,8 +2342,17 @@ local function isSafeToStripMesh(inst)
     if char and inst:IsDescendantOf(char) and BODY_PART_NAMES[inst.Name] then
         return false
     end
-    local isSolidDragonHead = (inst.Name == "Body_low" or inst.Name == "Cube_363" or inst.Name == "Cube_361.001")
-    if not state.stripPartTextures and not isSolidDragonHead and inst:IsA("MeshPart") and inst.Transparency > 0.02 and inst.Material ~= Enum.Material.Neon then
+    local isSolidDragonHead = SOLID_FOCAL_MESH_NAMES[inst.Name] == true
+    if isSolidDragonHead then
+        return inst:FindFirstChildOfClass("SurfaceAppearance") == nil
+    end
+    if inst:FindFirstChildOfClass("SurfaceAppearance") or inst:FindFirstChild("PartIcleProperties") then
+        return false
+    end
+    if inst:GetAttribute("IsControlPart") or inst:GetAttribute("VFXScaled") or inst:GetAttribute("ContainsRetextureForRecolor") then
+        return false
+    end
+    if not state.stripPartTextures and inst:IsA("MeshPart") and inst.Transparency > 0.02 and inst.Material ~= Enum.Material.Neon then
         return false
     end
     local p = inst.Parent
@@ -2267,7 +2375,17 @@ local function applyCompiledColor(inst, comp)
         if inst:IsA("MeshPart") and inst.TextureID ~= "" and isSafeToStripMesh(inst) then
             pcall(safeClearMeshPartTex, inst)
         end
-        local tgtCol = comp.slots[(inst.Material == Enum.Material.Neon) and nextRole or role]
+        local tgtCol
+        if SOLID_FOCAL_MESH_NAMES[inst.Name] then
+            local sa = inst:FindFirstChildOfClass("SurfaceAppearance")
+            if sa then
+                pcall(safeSetSAColor, sa, comp.slots[1])
+                pcall(safeSetSAEmissive, sa, comp.slots[2])
+            end
+            tgtCol = applyFocalHeadVisual(inst, comp)
+        else
+            tgtCol = comp.slots[(inst.Material == Enum.Material.Neon) and nextRole or role]
+        end
         if inst.Color ~= tgtCol then
             inst.Color = tgtCol
         end
@@ -2312,6 +2430,20 @@ local function applyCompiledColor(inst, comp)
         elseif origFxLightEmission[inst] ~= nil then
             if math.abs(inst.LightEmission - origFxLightEmission[inst]) > 0.01 then
                 inst.LightEmission = origFxLightEmission[inst]
+            end
+        end
+        if isDragonTalonColoredRibbon(inst) then
+            if inst.Texture ~= "" then
+                pcall(safeClearRibbonTex, inst)
+            end
+            local c1 = comp.slots[1]
+            if c1 and (0.299 * c1.R + 0.587 * c1.G + 0.114 * c1.B) < 0.18 then
+                if origFxLightEmission[inst] == nil then
+                    origFxLightEmission[inst] = inst.LightEmission
+                end
+                if inst.LightEmission > 0.01 then
+                    inst.LightEmission = 0
+                end
             end
         end
     elseif inst:IsA("UIGradient") then
@@ -2948,6 +3080,7 @@ do
     local lastForeignPortalAt = 0
 
     local colorLockConns = setmetatable({}, { __mode = "k" })
+    local texLockConns = setmetatable({}, { __mode = "k" })
     local lockedComps = setmetatable({}, { __mode = "k" })
     local lockApplying = setmetatable({}, { __mode = "k" })
     local lockedInstList = {}
@@ -3275,6 +3408,13 @@ do
             end)
             colorLockConns[inst] = nil
         end
+        local tconn = texLockConns[inst]
+        if tconn then
+            pcall(function()
+                tconn:Disconnect()
+            end)
+            texLockConns[inst] = nil
+        end
         lockedComps[inst] = nil
         lockApplying[inst] = nil
         local idx = lockedInstIndex[inst]
@@ -3348,6 +3488,33 @@ do
             pcall(applyCompiledColor, inst, lc)
             lockApplying[inst] = nil
         end)
+        -- Khóa thêm TextureID cho MeshPart (chống xisd/ApplyMesh hoặc streaming ghi đè lại texture gốc sau frame 0, vd đầu rồng Dragon Talon X)
+        if inst:IsA("MeshPart") and isSafeToStripMesh(inst) and not texLockConns[inst] then
+            texLockConns[inst] = inst:GetPropertyChangedSignal("TextureID"):Connect(function()
+                if not state.running or lockApplying[inst] then
+                    return
+                end
+                local lc = lockedComps[inst]
+                if not (lc and inst.Parent) then
+                    fxOwner.detachColorLock(inst)
+                    return
+                end
+                if inst.TextureID ~= "" and isSafeToStripMesh(inst) then
+                    lockApplying[inst] = true
+                    pcall(safeClearMeshPartTex, inst)
+                    pcall(applyCompiledColor, inst, lc)
+                    lockApplying[inst] = nil
+                end
+            end)
+            if SOLID_FOCAL_MESH_NAMES[inst.Name] then
+                local headCol = applyFocalHeadVisual(inst, comp)
+                if inst.Color ~= headCol then
+                    lockApplying[inst] = true
+                    inst.Color = headCol
+                    lockApplying[inst] = nil
+                end
+            end
+        end
         sweepMgr.ensureSweepLoop()
         return true
     end
@@ -4077,6 +4244,20 @@ do
                     obj.LightEmission = minLe
                 end
             end
+            if isDragonTalonColoredRibbon(obj) then
+                if obj.Texture ~= "" then
+                    pcall(safeClearRibbonTex, obj)
+                end
+                local c1 = comp.slots[1]
+                if c1 and (0.299 * c1.R + 0.587 * c1.G + 0.114 * c1.B) < 0.18 then
+                    if origFxLightEmission[obj] == nil then
+                        origFxLightEmission[obj] = obj.LightEmission
+                    end
+                    if obj.LightEmission > 0.01 then
+                        obj.LightEmission = 0
+                    end
+                end
+            end
             fxOwner.attachColorLock(obj, comp)
         elseif obj:IsA("BasePart") then
             preSyncedInst[obj] = comp
@@ -4086,8 +4267,18 @@ do
             if obj:IsA("MeshPart") and obj.TextureID ~= "" and isSafeToStripMesh(obj) then
                 pcall(safeClearMeshPartTex, obj)
             end
-            local role = getInstanceRole(obj)
-            local c = comp.slots[(obj.Material == Enum.Material.Neon) and ((role % 3) + 1) or role]
+            local c
+            if SOLID_FOCAL_MESH_NAMES[obj.Name] then
+                local sa = obj:FindFirstChildOfClass("SurfaceAppearance")
+                if sa then
+                    pcall(safeSetSAColor, sa, comp.slots[1])
+                    pcall(safeSetSAEmissive, sa, comp.slots[2])
+                end
+                c = applyFocalHeadVisual(obj, comp)
+            else
+                local role = getInstanceRole(obj)
+                c = comp.slots[(obj.Material == Enum.Material.Neon) and ((role % 3) + 1) or role]
+            end
             if obj.Color ~= c then
                 obj.Color = c
             end
