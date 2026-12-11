@@ -1772,7 +1772,7 @@ do
         end
     end))
     task.spawn(function()
-        local bp = LocalPlayer:WaitForChild("Backpack", 10)
+        local bp = LocalPlayer:FindFirstChild("Backpack")
         if bp and state.running then
             trackConn(bp.ChildAdded:Connect(function(ch)
                 if state.running and ch:IsA("Tool") then
@@ -2994,7 +2994,10 @@ end
 local SOLID_FOCAL_MESH_NAMES = {
     Body_low = true,
     Cube_363 = true,
-    ["Cube_361.001"] = true
+    ["Cube_361.001"] = true,
+    UpperJaw = true,
+    LowerJaw = true,
+    DragonHead = true
 }
 
 local solidFocalMeshCache = setmetatable({}, { __mode = "k" })
@@ -4324,8 +4327,8 @@ do
                 pos = p,
                 eff = "__warm_trigger__",
                 createdAt = now,
-                expire = now + 2.2,
-                radius = 110
+                expire = now + 1.25,
+                radius = 52
             })
         end
     end
@@ -4370,6 +4373,34 @@ do
                 fxOwner.detachColorLock(inst)
             else
                 i = i + 1
+            end
+        end
+    end
+
+    function fxOwner.pruneStaleCaches()
+        local now = os.clock()
+        local function pruneWinList(list)
+            local w = 1
+            for r = 1, #list do
+                if now <= list[r].expire then
+                    list[w] = list[r]
+                    w = w + 1
+                end
+            end
+            for k = w, #list do
+                list[k] = nil
+            end
+        end
+        pruneWinList(localWindows)
+        pruneWinList(foreignWindows)
+        for k, t in pairs(recentOwnEffClock) do
+            if now - t > 12 then
+                recentOwnEffClock[k] = nil
+            end
+        end
+        for k, t in pairs(recentForeignEffClock) do
+            if now - t > 12 then
+                recentForeignEffClock[k] = nil
             end
         end
     end
@@ -4747,13 +4778,17 @@ do
                         -- Pha nổ nối tiếp từ server không gửi kèm Player/Character (vd: DragonTalon.X Stage 2, Dragonstorm.X Stage 3)
                         isMine = true
                     else
-                        -- Kiểm tra hiệu ứng phụ vô danh / mượn tên nhóm khác (vd: SpikeyTrident -> Dough.Explosions.DripScatter -> Dough.Misc.Drip.Generic) nằm trong cửa sổ chiêu LocalPlayer vừa tung
-                        if not justDamaged and pos then
+                        -- CHỈ cho phép thừa kế cửa sổ LocalPlayer với các hiệu ứng phụ dùng chung (SHARED_CROSS_EFFECTS / Dough drip-scatter / Portal.CreatePortal), KHÔNG bao giờ thừa kế cho chiêu vũ khí của người chơi khác
+                        local canInheritSub = SHARED_CROSS_EFFECTS[lowEff]
+                            or lowEff:sub(1, 16) == "dough.explosions"
+                            or lowEff:sub(1, 10) == "dough.misc"
+                            or lowEff:sub(1, 16) == "dough.shockwaves"
+                        if canInheritSub and not justDamaged and pos then
                             local bestW = nil
                             for i = #localWindows, 1, -1 do
                                 local w = localWindows[i]
-                                if nowChk <= w.expire and (nowChk - (w.createdAt or 0)) <= 6.0 and w.pos then
-                                    local maxR = math.max(w.radius or 125, 155)
+                                if nowChk <= w.expire and (nowChk - (w.createdAt or 0)) <= 5.0 and w.pos then
+                                    local maxR = math.min(math.max(w.radius or 95, 115), 140)
                                     if (pos - w.pos).Magnitude <= maxR then
                                         bestW = w
                                         break
@@ -4879,11 +4914,11 @@ do
                     or effSeg1 == "soulguitar"
                     or effSeg1 == "skullguitar"
                 local isLongRangeEff = (effSeg1 == "dragonstorm" or effWeaponKey == "dragonstorm" or effSeg1 == "soulguitar" or effSeg1 == "skullguitar")
-                local winDur = (isAnchorEff or isLongRangeEff) and 8.8 or (isMultiPhaseEff and 8.0 or 4.8)
-                local winRad = isLongRangeEff and 260 or (isAnchorEff and 200 or (isMultiPhaseEff and 195 or nil))
+                local winDur = (isAnchorEff or isLongRangeEff) and 7.5 or (isMultiPhaseEff and 6.8 or 4.2)
+                local winRad = isLongRangeEff and 135 or (isAnchorEff and 145 or (isMultiPhaseEff and 130 or nil))
                 pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = pos, eff = lowEff, createdAt = now, expire = now + winDur, radius = winRad })
                 if secPos then
-                    pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + ((isAnchorEff or isLongRangeEff) and 8.8 or 7.8), radius = isLongRangeEff and 260 or (isAnchorEff and 200 or 185) })
+                    pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + ((isAnchorEff or isLongRangeEff) and 7.5 or 6.5), radius = isLongRangeEff and 155 or (isAnchorEff and 150 or 135) })
                 end
                 -- Theo dõi VFX gắn trực tiếp lên mục tiêu trúng đòn của LocalPlayer (vd: DarkDagger.X hitEffect trên kẻ địch)
                 if comp and type(params) == "table" then
@@ -4898,7 +4933,7 @@ do
                 if type(params) == "table" and params.FirePosition ~= nil then
                     local fp = params.FirePosition
                     task.spawn(function()
-                        local tEnd = os.clock() + 4.0
+                        local tEnd = os.clock() + 8.5
                         local cfVal = (typeof(fp) == "Instance" and fp:IsA("CFrameValue")) and fp or nil
                         while state.running and os.clock() < tEnd do
                             if not cfVal and type(fp) == "number" then
@@ -4912,7 +4947,7 @@ do
                             end
                             if cfVal and cfVal.Value.Position.Magnitude > 0.01 then
                                 local tNow = os.clock()
-                                pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = cfVal.Value.Position, eff = lowEff, createdAt = tNow, expire = tNow + 7.5, radius = 150 })
+                                pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = cfVal.Value.Position, eff = lowEff, createdAt = tNow, expire = tNow + 9.0, radius = 230 })
                                 break
                             end
                             task.wait(0.05)
@@ -5213,6 +5248,12 @@ do
                 localW = nil
             end
         end
+        -- Nếu hiệu ứng sinh sát ngay người chơi/quái khác (< 24 studs, gần họ hơn mình >= 12 studs) mà không nằm đúng tâm ngắm (<= 48 studs) của localW -> không cho mượn localW
+        if localW and not isExplicitLocal and dOtherMin and dOtherMin <= 24 and dLocal and (dOtherMin + 12 < dLocal) then
+            if not localW.pos or (pos - localW.pos).Magnitude > 48 then
+                localW = nil
+            end
+        end
 
         -- Nhận diện hiệu ứng hậu trúng đích của chính vũ khí/chiêu mình vừa tung
         local sinceOwnCast = now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)
@@ -5426,11 +5467,10 @@ do
             ownedFolderComp[inst] = nil
         end
         if not isTerrain and (isIgnoredOriginDescendant(inst) or isOtherPlayersGhostStorage(inst)) then
-            if isBrokenTreeOrMapDebris(inst) then
-                local ct = findEphemeralCacheTop(inst, worldOrigin)
-                if ct then
-                    foreignFolders[ct] = true
-                end
+            -- CHỈ đánh dấu foreignFolders nếu chính container gốc (ct) thực sự là cây gãy/vật thể map, TUYỆT ĐỐI KHÔNG đầu độc Folder chiêu thức chỉ vì 1 viên đá bay có Material=Grass rơi vào trong Folder (Dragonheart X, Dragonstorm Z/X, DragonTalon C)
+            local ct = findEphemeralCacheTop(inst, worldOrigin)
+            if ct and (BROKEN_TREE_NAMES[ct.Name] or ct:GetAttribute("TreeType") ~= nil or ct:GetAttribute("AlreadyDestroyedClient") ~= nil) then
+                foreignFolders[ct] = true
             end
             return "SKIP"
         end
@@ -5518,14 +5558,24 @@ do
         end
     end
 
-    -- Cài hook __namecall siêu nhẹ chỉ bắt đúng method "Emit" trên ParticleEmitter (O(1) pass-through cho mọi lệnh khác, không cộng dồn khi chạy lại script)
+    -- Cài hook __namecall siêu nhẹ chỉ bắt đúng method "Emit" trên ParticleEmitter (lấy từ getgenv() ưu tiên trước getfenv() để hoạt động trên mọi executor, không cộng dồn khi chạy lại)
     do
         local env = getfenv()
-        local _hookmm = rawget(env, "hookmetamethod")
-        local _getncm = rawget(env, "getnamecallmethod")
-        local _newcc = rawget(env, "newcclosure")
+        local _getgenv = rawget(env, "getgenv")
+        local genv = (type(_getgenv) == "function") and _getgenv() or nil
+        local function pickExecFn(name)
+            local f = genv and rawget(genv, name) or nil
+            if type(f) == "function" then
+                return f
+            end
+            f = rawget(env, name)
+            return type(f) == "function" and f or nil
+        end
+        local _hookmm = pickExecFn("hookmetamethod")
+        local _getncm = pickExecFn("getnamecallmethod")
+        local _newcc = pickExecFn("newcclosure")
         _G.__ModSkinSyncBeforeEmit = fxOwner.syncBeforeEmit
-        if type(_hookmm) == "function" and type(_getncm) == "function" and not _G.__ModSkinEmitHookInstalled then
+        if _hookmm and _getncm and not _G.__ModSkinEmitHookInstalled then
             _G.__ModSkinEmitHookInstalled = true
             local oldNc
             local wrapFn = function(self, ...)
@@ -5538,7 +5588,7 @@ do
                 return oldNc(self, ...)
             end
             pcall(function()
-                oldNc = _hookmm(game, "__namecall", type(_newcc) == "function" and _newcc(wrapFn) or wrapFn)
+                oldNc = _hookmm(game, "__namecall", _newcc and _newcc(wrapFn) or wrapFn)
             end)
         end
     end
@@ -8445,6 +8495,34 @@ local function createUI()
         _G.__ModSkinSyncBeforeEmit = nil
         destroyAll()
     end
+
+    -- Dọn dẹp cache & kết nối định kỳ mỗi 8 giây để đánh lâu không bị đầy cache / kẹt kết nối / suy giảm nhận diện
+    task.spawn(function()
+        while state.running do
+            task.wait(8)
+            if not state.running then
+                break
+            end
+            if fxOwner.pruneDeadLocks then
+                pcall(fxOwner.pruneDeadLocks)
+            end
+            if fxOwner.pruneStaleCaches then
+                pcall(fxOwner.pruneStaleCaches)
+            end
+            for hi = #activeFocalHighlights, 1, -1 do
+                local hl = activeFocalHighlights[hi]
+                if not (hl and hl.Parent and hl.Parent.Parent) then
+                    if hl then
+                        pcall(hl.Destroy, hl)
+                    end
+                    table.remove(activeFocalHighlights, hi)
+                end
+            end
+            if state.pendingDeferChecks > 400 then
+                state.pendingDeferChecks = 0
+            end
+        end
+    end)
 
     do
         local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
