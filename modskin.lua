@@ -3063,28 +3063,10 @@ local function isDragonTalonColoredRibbon(inst)
     if not (inst and inst.Parent) then
         return false
     end
-    -- Mọi Trail thuộc chiêu của LocalPlayer đều là dải mượt theo WidthScale/Transparency: xóa texture nướng màu giúp 100% Trail đổi màu thuần không lẫn màu gốc (Shark Anchor Z, Dragonheart Z, Dark Dagger X, Dragon Talon...)
-    if inst:IsA("Trail") then
-        return true
-    elseif inst:IsA("Beam") then
-        if state.stripPartTextures then
-            return true
-        end
-        local nLow = inst.Name:lower()
-        local pLow = inst.Parent.Name:lower()
-        local gp = inst.Parent.Parent
-        local gpLow = gp and gp.Name:lower() or ""
-        if gpLow == "flame3"
-            or pLow:find("spinslash", 1, true) or gpLow:find("spinslash", 1, true)
-            or pLow:find("teleporttrail", 1, true) or gpLow:find("teleporttrail", 1, true)
-            or pLow:find("trail", 1, true) or nLow:find("trail", 1, true)
-            or nLow:find("slash", 1, true) or pLow:find("slash", 1, true)
-            or nLow:find("line", 1, true) or nLow:find("laser", 1, true)
-            or pLow:find("water", 1, true) or pLow:find("anchor", 1, true)
-            or pLow:find("flame", 1, true) or pLow:find("aura", 1, true)
-        then
-            return true
-        end
+    -- KHÔNG BAO GIỜ xóa Texture của Trail/Beam ở chế độ mặc định: Texture chứa kênh Alpha tạo vân/chi tiết mảnh bên trong dải;
+    -- xóa Texture sẽ biến cả dải Trail thành băng nhựa đặc kín 1 màu. Chỉ xóa khi người dùng chủ động bật "Xóa Tex: BẬT".
+    if state.stripPartTextures then
+        return inst:IsA("Trail") or inst:IsA("Beam")
     end
     return false
 end
@@ -3233,6 +3215,7 @@ local function applyCompiledColor(inst, comp)
         if inst.Color ~= comp.seqSet[role] then
             inst.Color = comp.seqSet[role]
         end
+        local isTrailOrBeam = inst:IsA("Trail") or inst:IsA("Beam")
         local needBrightBoost = math.abs((comp.whiteScale or 1) - 1) > 0.04
             or math.abs(comp.brightness or 0) > 0.04
             or math.abs((comp.contrast or 1) - 1) > 0.04
@@ -3242,17 +3225,27 @@ local function applyCompiledColor(inst, comp)
             end
             local origBr = origFxBrightness[inst] or 1
             if origBr > 0.01 then
-                local effBr = math.clamp(origBr * (comp.whiteScale or 1) * (0.85 + 0.15 * (comp.lightMult or 1)), 0.25, 6)
+                local maxBr = isTrailOrBeam and math.max(origBr, 2.2) or 6
+                local effBr = math.clamp(origBr * (comp.whiteScale or 1) * (0.85 + 0.15 * (comp.lightMult or 1)), 0.25, maxBr)
                 if math.abs(inst.Brightness - effBr) > 0.01 then
                     inst.Brightness = effBr
                 end
             end
         end
-        if comp.whiteness and comp.whiteness > 0.05 then
+        local c1 = comp.slots[1]
+        local isDarkRibbon = isTrailOrBeam and c1 and (0.299 * c1.R + 0.587 * c1.G + 0.114 * c1.B) < 0.18
+        if isDarkRibbon then
             if origFxLightEmission[inst] == nil then
                 origFxLightEmission[inst] = inst.LightEmission
             end
-            local tgtLe = math.max(origFxLightEmission[inst] or 0, math.clamp(0.45 + comp.whiteness * 0.55, 0, 1))
+            if inst.LightEmission > 0.01 then
+                inst.LightEmission = 0
+            end
+        elseif comp.whiteness and comp.whiteness > (isTrailOrBeam and 0.35 or 0.05) then
+            if origFxLightEmission[inst] == nil then
+                origFxLightEmission[inst] = inst.LightEmission
+            end
+            local tgtLe = math.max(origFxLightEmission[inst] or 0, math.clamp((isTrailOrBeam and 0.25 or 0.45) + comp.whiteness * 0.55, 0, 1))
             if math.abs(inst.LightEmission - tgtLe) > 0.01 then
                 inst.LightEmission = tgtLe
             end
@@ -3264,15 +3257,6 @@ local function applyCompiledColor(inst, comp)
         if isDragonTalonColoredRibbon(inst) then
             if inst.Texture ~= "" then
                 pcall(safeClearRibbonTex, inst)
-            end
-            local c1 = comp.slots[1]
-            if c1 and (0.299 * c1.R + 0.587 * c1.G + 0.114 * c1.B) < 0.18 then
-                if origFxLightEmission[inst] == nil then
-                    origFxLightEmission[inst] = inst.LightEmission
-                end
-                if inst.LightEmission > 0.01 then
-                    inst.LightEmission = 0
-                end
             end
         end
     elseif inst:IsA("UIGradient") then
@@ -3939,6 +3923,7 @@ do
     local activeHoldBools = setmetatable({}, { __mode = "k" })
     local lastHoldingTrueAt = 0
     local cachedOtherHrps = {}
+    local cachedOtherPlayerHrps = {}
     local cachedOtherHrpsAt = 0
     local emberConn = nil
 
@@ -4170,11 +4155,12 @@ do
     end
 
     local function refreshOtherHrps(now)
-        if (now - cachedOtherHrpsAt) <= 0.15 then
-            return cachedOtherHrps
+        if (now - cachedOtherHrpsAt) <= 0.12 then
+            return cachedOtherHrps, cachedOtherPlayerHrps
         end
         cachedOtherHrpsAt = now
         table.clear(cachedOtherHrps)
+        table.clear(cachedOtherPlayerHrps)
         local _, lRoot = getCharRoot()
         local lPos = lRoot and lRoot.Position or nil
         for _, pl in ipairs(Players:GetPlayers()) do
@@ -4183,6 +4169,7 @@ do
                 local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
                 if hrp then
                     cachedOtherHrps[#cachedOtherHrps + 1] = hrp
+                    cachedOtherPlayerHrps[#cachedOtherPlayerHrps + 1] = hrp
                 end
             end
         end
@@ -4195,17 +4182,17 @@ do
                 end
             end
         end
-        return cachedOtherHrps
+        return cachedOtherHrps, cachedOtherPlayerHrps
     end
 
     local function getDistancesForPos(pos)
-        local dLocal, dOtherMin = nil, nil
+        local dLocal, dOtherMin, dOtherPlayerMin = nil, nil, nil
         local _, lRoot = getCharRoot()
         if pos and lRoot then
             dLocal = (pos - lRoot.Position).Magnitude
         end
         if pos then
-            local hrps = refreshOtherHrps(os.clock())
+            local hrps, pHrps = refreshOtherHrps(os.clock())
             for i = 1, #hrps do
                 local hrp = hrps[i]
                 if hrp.Parent then
@@ -4215,8 +4202,17 @@ do
                     end
                 end
             end
+            for i = 1, #pHrps do
+                local hrp = pHrps[i]
+                if hrp.Parent then
+                    local d = (pos - hrp.Position).Magnitude
+                    if not dOtherPlayerMin or d < dOtherPlayerMin then
+                        dOtherPlayerMin = d
+                    end
+                end
+            end
         end
-        return dLocal, dOtherMin
+        return dLocal, dOtherMin, dOtherPlayerMin
     end
 
     local function classifyEffectPath(effName, params, fallbackCat)
@@ -4276,21 +4272,37 @@ do
         return fallbackCat or eqCat
     end
 
-    local function findBestForeignWindow(pos)
+    local function findBestForeignWindow(pos, preferredCat)
+        if not pos then
+            return nil, nil
+        end
         local now = os.clock()
+        local bestCatW, bestCatD = nil, 1e9
+        local bestAnyW, bestAnyD = nil, 1e9
         for i = #foreignWindows, 1, -1 do
             local fw = foreignWindows[i]
-            if now <= fw.expire then
-                if fw.pos and pos and (pos - fw.pos).Magnitude <= 95 then
-                    return fw
+            if now <= fw.expire and fw.pos then
+                local rad = fw.radius or 95
+                local d = (pos - fw.pos).Magnitude
+                if d <= rad then
+                    if preferredCat and fw.cat == preferredCat and d < bestCatD then
+                        bestCatW, bestCatD = fw, d
+                    end
+                    if d < bestAnyD then
+                        bestAnyW, bestAnyD = fw, d
+                    end
                 end
             end
         end
-        return nil
+        if bestCatW then
+            return bestCatW, bestCatD
+        end
+        return bestAnyW, (bestAnyW and bestAnyD or nil)
     end
 
-    local function hasForeignWindowNear(pos)
-        return findBestForeignWindow(pos) ~= nil
+    local function hasForeignWindowNear(pos, preferredCat)
+        local fw = findBestForeignWindow(pos, preferredCat)
+        return fw ~= nil
     end
 
     local function pushWindow(list, cap, entry)
@@ -4320,6 +4332,8 @@ do
         local _, lRoot = getCharRoot()
         local p = lRoot and lRoot.Position or nil
         if p and not hasForeignWindowNear(p) then
+            local _, _, dOtherPl = getDistancesForPos(p)
+            local pvpTight = (dOtherPl ~= nil and dOtherPl <= 45)
             pushWindow(localWindows, 28, {
                 cat = cat,
                 weaponKey = weaponKey,
@@ -4327,8 +4341,8 @@ do
                 pos = p,
                 eff = "__warm_trigger__",
                 createdAt = now,
-                expire = now + 1.25,
-                radius = 52
+                expire = now + (pvpTight and 0.80 or 1.20),
+                radius = pvpTight and 28 or 48
             })
         end
     end
@@ -4607,31 +4621,46 @@ do
             return
         end
         local mdl = targetObj:IsA("Model") and targetObj or targetObj:FindFirstAncestorOfClass("Model")
-        if not mdl or mdl == LocalPlayer.Character or grabWatchConns[mdl] then
+        if not mdl or mdl == LocalPlayer.Character then
             return
         end
-        local exp = os.clock() + 4.5
+        local isOtherPlayer = (Players:GetPlayerFromCharacter(mdl) ~= nil)
+        -- Với người chơi khác trong PvP: CHỈ theo dõi HumanoidRootPart trong 1.2s và CHỈ tô ParticleEmitter hit-effect (tuyệt đối KHÔNG bám cả Model hay tô Trail/Beam/Tool để tránh cướp màu chiêu phản công của đối thủ!)
+        local watchRoot = isOtherPlayer and mdl:FindFirstChild("HumanoidRootPart") or mdl
+        if not watchRoot or grabWatchConns[watchRoot] then
+            return
+        end
+        local dur = isOtherPlayer and 1.2 or 2.8
+        local exp = os.clock() + dur
         local conn
-        conn = mdl.DescendantAdded:Connect(function(d)
-            if not state.running or os.clock() > exp or not mdl.Parent then
-                if grabWatchConns[mdl] then
-                    grabWatchConns[mdl]:Disconnect()
-                    grabWatchConns[mdl] = nil
+        conn = watchRoot.DescendantAdded:Connect(function(d)
+            if not state.running or os.clock() > exp or not watchRoot.Parent then
+                if grabWatchConns[watchRoot] then
+                    grabWatchConns[watchRoot]:Disconnect()
+                    grabWatchConns[watchRoot] = nil
                 end
                 return
             end
-            if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") then
+            if d:FindFirstAncestorOfClass("Tool") or d:FindFirstAncestorOfClass("Accessory") then
+                return
+            end
+            if isOtherPlayer then
+                if d:IsA("ParticleEmitter") and (d.Parent == watchRoot or (d.Parent and d.Parent.Parent == watchRoot and d.Parent:IsA("Attachment"))) then
+                    pcall(applyCompiledColor, d, comp)
+                    colorSingleWith(d, comp, 1.5)
+                end
+            elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") then
                 pcall(applyCompiledColor, d, comp)
-                colorSingleWith(d, comp, 4.0)
+                colorSingleWith(d, comp, 2.5)
             end
         end)
-        grabWatchConns[mdl] = conn
-        task.delay(4.6, function()
-            if grabWatchConns[mdl] == conn then
+        grabWatchConns[watchRoot] = conn
+        task.delay(dur + 0.1, function()
+            if grabWatchConns[watchRoot] == conn then
                 pcall(function()
                     conn:Disconnect()
                 end)
-                grabWatchConns[mdl] = nil
+                grabWatchConns[watchRoot] = nil
             end
         end)
     end
@@ -4759,7 +4788,7 @@ do
                 end
 
                 local pos = extractParamPos(params)
-                local dLocal, dOtherMin = getDistancesForPos(pos)
+                local dLocal, dOtherMin, dOtherPlayerMin = getDistancesForPos(pos)
                 local nowChk = os.clock()
                 local justDamaged = (nowChk - state.lastDamagedAt) <= 0.30
                 local isGenericHitEff = (lowEff == "hit.combat" or lowEff == "hit.basic" or lowEff == "hit.weak" or lowEff == "hit.clash" or lowEff == "misc.damage")
@@ -4774,7 +4803,10 @@ do
                         else
                             isForeign = true
                         end
-                    elseif lowEff ~= "" and (nowChk - (recentOwnEffClock[lowEff] or 0)) <= 6.5 and (nowChk - (recentForeignEffClock[lowEff] or 0)) > 6.5 then
+                    elseif lowEff ~= "" and (nowChk - (recentOwnEffClock[lowEff] or 0)) <= 5.5 and (nowChk - (recentForeignEffClock[lowEff] or 0)) > 6.5
+                        and not (pos and hasForeignWindowNear(pos))
+                        and not (dOtherPlayerMin and dOtherPlayerMin <= 24 and dLocal and dOtherPlayerMin + 8 < dLocal)
+                    then
                         -- Pha nổ nối tiếp từ server không gửi kèm Player/Character (vd: DragonTalon.X Stage 2, Dragonstorm.X Stage 3)
                         isMine = true
                     else
@@ -4831,7 +4863,12 @@ do
                     if lowEff ~= "" then
                         recentForeignEffClock[lowEff] = now
                     end
-                    pushWindow(foreignWindows, 32, { pos = pos, eff = lowEff, createdAt = now, expire = now + 3.2 })
+                    local fCat = classifyEffectPath(effName, params, nil)
+                    pushWindow(foreignWindows, 40, { pos = pos, eff = lowEff, cat = fCat, createdAt = now, expire = now + 6.5, radius = 95 })
+                    local fSecPos = extractParamSecondaryPos(params, pos)
+                    if fSecPos then
+                        pushWindow(foreignWindows, 40, { pos = fSecPos, eff = lowEff, cat = fCat, createdAt = now, expire = now + 6.5, radius = 95 })
+                    end
                     if lowEff == "portal.vloaddimension" or lowEff == "portal.x" or lowEff:sub(1, 7) == "portal." then
                         lastForeignPortalAt = now
                     end
@@ -4914,11 +4951,11 @@ do
                     or effSeg1 == "soulguitar"
                     or effSeg1 == "skullguitar"
                 local isLongRangeEff = (effSeg1 == "dragonstorm" or effWeaponKey == "dragonstorm" or effSeg1 == "soulguitar" or effSeg1 == "skullguitar")
-                local winDur = (isAnchorEff or isLongRangeEff) and 7.5 or (isMultiPhaseEff and 6.8 or 4.2)
-                local winRad = isLongRangeEff and 135 or (isAnchorEff and 145 or (isMultiPhaseEff and 130 or nil))
+                local winDur = (isAnchorEff or isLongRangeEff) and 7.2 or (isMultiPhaseEff and 6.4 or 3.6)
+                local winRad = isLongRangeEff and 105 or (isAnchorEff and 115 or (isMultiPhaseEff and 95 or 72))
                 pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = pos, eff = lowEff, createdAt = now, expire = now + winDur, radius = winRad })
                 if secPos then
-                    pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + ((isAnchorEff or isLongRangeEff) and 7.5 or 6.5), radius = isLongRangeEff and 155 or (isAnchorEff and 150 or 135) })
+                    pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + ((isAnchorEff or isLongRangeEff) and 7.2 or 6.0), radius = isLongRangeEff and 115 or (isAnchorEff and 115 or 100) })
                 end
                 -- Theo dõi VFX gắn trực tiếp lên mục tiêu trúng đòn của LocalPlayer (vd: DarkDagger.X hitEffect trên kẻ địch)
                 if comp and type(params) == "table" then
@@ -4947,7 +4984,7 @@ do
                             end
                             if cfVal and cfVal.Value.Position.Magnitude > 0.01 then
                                 local tNow = os.clock()
-                                pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = cfVal.Value.Position, eff = lowEff, createdAt = tNow, expire = tNow + 9.0, radius = 230 })
+                                pushWindow(localWindows, 28, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = cfVal.Value.Position, eff = lowEff, createdAt = tNow, expire = tNow + 8.5, radius = 150 })
                                 break
                             end
                             task.wait(0.05)
@@ -5058,31 +5095,40 @@ do
         return top
     end
 
-    local function findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin)
+    local function findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, allowCrossCat)
         local now = os.clock()
-        local fallback = nil
-        local strictPref = preferredCat ~= nil and (now - (lastCategoryTriggerClock[preferredCat] or 0)) <= 1.5
+        local bestMatch, bestMatchD = nil, 1e9
+        local bestFallback, bestFallbackD = nil, 1e9
         for i = #localWindows, 1, -1 do
             local w = localWindows[i]
             if now <= w.expire then
-                local matched = false
-                local rad = w.radius or 95
+                local rad = w.radius or 75
+                local d = nil
                 if w.pos and pos then
-                    matched = (pos - w.pos).Magnitude <= rad
-                elseif pos and dLocal and dLocal <= 75 and (not dOtherMin or dLocal <= dOtherMin + 4) and (now - (w.createdAt or 0)) <= 1.2 then
-                    matched = true
-                end
-                if matched then
-                    if preferredCat and w.cat == preferredCat then
-                        return w
+                    local dist = (pos - w.pos).Magnitude
+                    if dist <= rad then
+                        d = dist
                     end
-                    if not strictPref and not fallback then
-                        fallback = w
+                elseif pos and dLocal and dLocal <= 55 and (not dOtherMin or dLocal <= dOtherMin + 2) and (now - (w.createdAt or 0)) <= 0.9 then
+                    d = dLocal
+                end
+                if d ~= nil then
+                    if preferredCat and w.cat == preferredCat then
+                        if d < bestMatchD then
+                            bestMatch, bestMatchD = w, d
+                        end
+                    elseif allowCrossCat or not preferredCat then
+                        if d < bestFallbackD then
+                            bestFallback, bestFallbackD = w, d
+                        end
                     end
                 end
             end
         end
-        return fallback
+        if bestMatch then
+            return bestMatch, bestMatchD
+        end
+        return bestFallback, (bestFallback and bestFallbackD or nil)
     end
 
     function fxOwner.hasRecentBindableForInst(inst, knownPos)
@@ -5220,8 +5266,12 @@ do
         local justDamaged = (now - state.lastDamagedAt) <= 0.28
         local ownRecentCast = (now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)) <= 0.65
         local pos = knownPos or getInstanceWorldPosition(inst)
-        local dLocalPre, dOtherPre = getDistancesForPos(pos)
-        local foreignWObj = findBestForeignWindow(pos)
+        local dLocalPre, dOtherPre, dOtherPlayerPre = getDistancesForPos(pos)
+        local _, eqCat = classifier.getEquippedWeaponAndCategory()
+        local inferredCat = inferredCatOverride or classifier.inferCategoryFromInstance(inst)
+        local ownedMatchCat = classifier.matchesOwnedToolName(inst)
+        local preferredCat = inferredCat or ownedMatchCat or eqCat
+        local foreignWObj, foreignDist = findBestForeignWindow(pos, inferredCat)
         local foreignW = (foreignWObj ~= nil)
         -- Weld gắn trực tiếp lên nhân vật mình: chỉ chặn nếu vừa bị đánh trúng hoặc có chiêu địch ngay sát mà mình không vừa tung chiêu
         local isExplicitLocal = folderUidMine
@@ -5232,36 +5282,45 @@ do
             return nil, nil, nil
         end
 
-        local dLocal, dOtherMin = dLocalPre, dOtherPre
-        local _, eqCat = classifier.getEquippedWeaponAndCategory()
-        local inferredCat = inferredCatOverride or classifier.inferCategoryFromInstance(inst)
-        local ownedMatchCat = classifier.matchesOwnedToolName(inst)
-        local preferredCat = inferredCat or ownedMatchCat or eqCat
-        local localW = findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin)
+        local dLocal, dOtherMin, dOtherPlayerMin = dLocalPre, dOtherPre, dOtherPlayerPre
+        -- Chỉ cho phép mượn cửa sổ khác nhóm khi KHÔNG suy luận được nhóm (hiệu ứng dùng chung) hoặc đúng trường hợp Spikey Trident sinh Dough/Drip/Generic
+        local allowCrossCat = (inferredCat == nil) or (inst.Name == "Dough/Drip/Generic")
+        local localW, localDist = findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, allowCrossCat)
 
-        -- CHỈ hủy localW khi có cửa sổ chiêu ĐỊCH/QUÁI (foreignWObj từ Effect.Bindable) thực sự MỚI HƠN localW!
-        -- KHÔNG hủy localW chỉ vì quái đứng ngay trong tâm nổ chiêu của chính mình (tránh mất màu nửa sau chiêu DragonTalon C / Shark Anchor Z).
-        local fwNewer = false
-        if localW and foreignWObj and not ownedMatchCat then
-            if (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.05 then
-                fwNewer = true
+        -- ĐẤU TAY ĐÔI KHOẢNG CÁCH + THỜI GIAN + NHÓM VŨ KHÍ (chống cướp màu khi combat tần suất cao):
+        -- Khi combat nhanh, localW.createdAt có thể mới hơn foreignWObj, nên phải so cả khoảng cách tới tâm tung chiêu và khớp nhóm vũ khí!
+        local fwWins = false
+        if localW and foreignWObj then
+            local fCatMatches = (inferredCat ~= nil and foreignWObj.cat == inferredCat)
+            local lCatMatches = (inferredCat ~= nil and localW.cat == inferredCat)
+            if fCatMatches and not lCatMatches then
+                fwWins = true
+            elseif foreignDist and localDist and (foreignDist + 10 < localDist) then
+                fwWins = true
+            elseif foreignDist and foreignDist <= 38 and dOtherPlayerMin and dOtherPlayerMin <= 28 and dLocal and (dOtherPlayerMin + 8 < dLocal) then
+                fwWins = true
+            elseif not ownedMatchCat and (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.05 then
+                fwWins = true
+            end
+            if fwWins then
                 localW = nil
             end
         end
-        -- Nếu hiệu ứng sinh sát ngay người chơi/quái khác (< 24 studs, gần họ hơn mình >= 12 studs) mà không nằm đúng tâm ngắm (<= 48 studs) của localW -> không cho mượn localW
-        if localW and not isExplicitLocal and dOtherMin and dOtherMin <= 24 and dLocal and (dOtherMin + 12 < dLocal) then
-            if not localW.pos or (pos - localW.pos).Magnitude > 48 then
+        -- Chặn mượn localW khi hiệu ứng sinh sát ngay người chơi khác (PvP) và cách xa tâm nổ của localW
+        if localW and not isExplicitLocal and dOtherPlayerMin and dOtherPlayerMin <= 26 and dLocal and (dOtherPlayerMin + 8 < dLocal) then
+            if not localDist or localDist > 32 then
                 localW = nil
             end
         end
 
         -- Nhận diện hiệu ứng hậu trúng đích của chính vũ khí/chiêu mình vừa tung
         local sinceOwnCast = now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)
-        local nearOtherPlayer = (dOtherMin ~= nil) and (dOtherMin + 6 < (dLocal or 1e9))
+        local nearOtherPlayer = (dOtherPlayerMin ~= nil and (dOtherPlayerMin + 4 < (dLocal or 1e9)))
+            or (dOtherMin ~= nil and (dOtherMin + 8 < (dLocal or 1e9)))
         local isOwnPostHitMatch = (ownedMatchCat ~= nil)
             and (ownedMatchCat == eqCat or ownedMatchCat == state.lastCastCategory)
-            and sinceOwnCast <= 6.5
-            and (dLocal == nil or dLocal <= 340)
+            and sinceOwnCast <= 5.5
+            and (dLocal == nil or dLocal <= 300)
             and not foreignW
             and not nearOtherPlayer
 
@@ -5271,27 +5330,31 @@ do
             if justDamaged and dLocal and dLocal <= 18 and not ownRecentCast and not localW and not ownedMatchCat then
                 return false, nil, nil
             end
-            if foreignW and (not localW or fwNewer) then
+            if foreignW and (not localW or fwWins) then
                 if cacheTop then
                     foreignFolders[cacheTop] = true
                 end
                 return false, nil, nil
             end
-            -- Nếu không có localW hợp lệ mà hiệu ứng sinh gần quái/người chơi khác hơn LocalPlayer -> chặn ngay
-            if not localW and not isOwnPostHitMatch and dOtherMin and (not dLocal or dOtherMin + 6 < dLocal) then
-                if cacheTop and sinceOwnCast > 4.5 then
+            -- Nếu không có localW hợp lệ mà hiệu ứng sinh gần người chơi/quái khác hơn LocalPlayer -> chặn ngay
+            if not localW and not isOwnPostHitMatch and nearOtherPlayer then
+                if cacheTop and (dOtherPlayerMin ~= nil or sinceOwnCast > 4.5) then
                     foreignFolders[cacheTop] = true
                 end
                 return false, nil, nil
             end
             if not localW and not isOwnPostHitMatch then
-                local recentOwn = dLocal ~= nil and dLocal <= 115
-                    and sinceOwnCast <= 2.8
-                    and (not dOtherMin or dLocal <= dOtherMin + 6)
+                local pvpNear = (dOtherPlayerMin ~= nil and dOtherPlayerMin <= 65)
+                local maxRecentDist = pvpNear and 42 or 95
+                local maxRecentTime = pvpNear and 1.15 or 2.4
+                local recentOwn = dLocal ~= nil and dLocal <= maxRecentDist
+                    and sinceOwnCast <= maxRecentTime
+                    and (not dOtherPlayerMin or dLocal + 3 < dOtherPlayerMin)
+                    and (not dOtherMin or dLocal <= dOtherMin + 4)
                     and not (justDamaged and dLocal <= 20 and not ownRecentCast)
                 if not recentOwn then
                     -- Hỗ trợ script gán .Parent = _WorldOrigin TRƯỚC .CFrame = ... (lúc frame 0 part vẫn nằm ở tọa độ template Studio)
-                    if isFrame0 and sinceOwnCast <= 2.2 and not foreignW and not justDamaged then
+                    if isFrame0 and sinceOwnCast <= 1.8 and not foreignW and not justDamaged and not pvpNear then
                         return nil, nil, nil
                     end
                     return false, nil, nil
@@ -5373,7 +5436,7 @@ do
                         eff = "anchor.z.waterexplosion",
                         createdAt = tNow,
                         expire = tNow + 5.8,
-                        radius = 160
+                        radius = 120
                     })
                 end
             end)
