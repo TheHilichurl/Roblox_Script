@@ -202,6 +202,8 @@ end
 local lastCategoryTriggerClock = {}
 local effectPrefixToCategory = {}
 local compiledCache = {}
+local MAX_SAVED_PALETTES = 8
+local recentCustomPalette = nil
 local savedCustomPalettes = {}
 local savedVFXDefaults = {}
 
@@ -340,10 +342,10 @@ do
     end
 
     local function serializePalettes()
-        local out = table.create(#savedCustomPalettes)
+        local savedOut = table.create(#savedCustomPalettes)
         for i = 1, #savedCustomPalettes do
             local p = savedCustomPalettes[i]
-            out[i] = {
+            savedOut[i] = {
                 id = p.id,
                 name = p.name,
                 c1 = colorToBytes(p.primary),
@@ -351,8 +353,46 @@ do
                 c3 = colorToBytes(p.accent)
             }
         end
+        local selectedOut = {}
+        local adjustOut = {}
+        for _, cat in ipairs(WEAPON_ORDER) do
+            local cur = selectedSkins[cat]
+            if cur == nil then
+                selectedOut[cat] = { kind = "default" }
+            elseif cur.isRecentCustom or cur.isCustom then
+                selectedOut[cat] = { kind = "recent" }
+            elseif cur.isSavedCustom then
+                selectedOut[cat] = { kind = "saved", id = cur.id, name = cur.name }
+            else
+                local presetIdx = nil
+                local pList = PALETTES[cat]
+                if pList then
+                    for idx, item in ipairs(pList) do
+                        if item == cur or (cur.id and item.id == cur.id) or item.name == cur.name then
+                            presetIdx = idx
+                            break
+                        end
+                    end
+                end
+                selectedOut[cat] = { kind = "preset", id = cur.id, name = cur.name, index = presetIdx }
+            end
+            local adj = weaponAdjust[cat]
+            if adj then
+                adjustOut[cat] = { b = adj.brightness or 0, c = adj.contrast or 1 }
+            end
+        end
+        local payload = {
+            recent = recentCustomPalette and {
+                c1 = colorToBytes(recentCustomPalette.primary),
+                c2 = colorToBytes(recentCustomPalette.secondary),
+                c3 = colorToBytes(recentCustomPalette.accent)
+            } or nil,
+            saved = savedOut,
+            selected = selectedOut,
+            adjust = adjustOut
+        }
         local ok, encoded = pcall(function()
-            return HttpService:JSONEncode(out)
+            return HttpService:JSONEncode(payload)
         end)
         if ok and type(encoded) == "string" then
             return encoded
@@ -405,8 +445,21 @@ do
         if not okDec or type(decoded) ~= "table" then
             return
         end
+        if type(decoded.recent) == "table" then
+            recentCustomPalette = {
+                id = "recent_custom",
+                isRecentCustom = true,
+                name = "Gần nhất (Màu tự chọn)",
+                primary = bytesToColor(decoded.recent.c1, Color3.fromRGB(220, 45, 55)),
+                secondary = bytesToColor(decoded.recent.c2, Color3.fromRGB(255, 255, 255)),
+                accent = bytesToColor(decoded.recent.c3, Color3.fromRGB(255, 110, 60))
+            }
+        else
+            recentCustomPalette = nil
+        end
+        local savedSrc = (type(decoded.saved) == "table") and decoded.saved or decoded
         local seenNames = {}
-        for _, item in ipairs(decoded) do
+        for _, item in ipairs(savedSrc) do
             if type(item) == "table" then
                 local name = trimString(item.name)
                 if name ~= "" and not seenNames[name] then
@@ -431,6 +484,78 @@ do
                 end
             end
         end
+        while #savedCustomPalettes > MAX_SAVED_PALETTES do
+            table.remove(savedCustomPalettes, 1)
+        end
+        if type(decoded.adjust) == "table" then
+            for _, cat in ipairs(WEAPON_ORDER) do
+                local a = decoded.adjust[cat]
+                if type(a) == "table" and weaponAdjust[cat] then
+                    if type(a.b) == "number" then
+                        weaponAdjust[cat].brightness = math.clamp(a.b, -0.75, 0.75)
+                    end
+                    if type(a.c) == "number" then
+                        weaponAdjust[cat].contrast = math.clamp(a.c, 0.40, 2.20)
+                    end
+                end
+            end
+        end
+        if type(decoded.selected) == "table" then
+            for _, cat in ipairs(WEAPON_ORDER) do
+                local sel = decoded.selected[cat]
+                if type(sel) == "table" then
+                    if sel.kind == "default" then
+                        selectedSkins[cat] = nil
+                    elseif sel.kind == "recent" and recentCustomPalette then
+                        selectedSkins[cat] = recentCustomPalette
+                        local slots = { recentCustomPalette.primary, recentCustomPalette.secondary, recentCustomPalette.accent }
+                        for idx = 1, 3 do
+                            local h, s, v = slots[idx]:ToHSV()
+                            customHSV[cat][idx] = { h = h, s = s, v = v }
+                        end
+                    elseif sel.kind == "saved" then
+                        local found = nil
+                        for _, sp in ipairs(savedCustomPalettes) do
+                            if (sel.id and sp.id == sel.id) or (sel.name and sp.name == sel.name) then
+                                found = sp
+                                break
+                            end
+                        end
+                        if found then
+                            selectedSkins[cat] = found
+                            local slots = { found.primary, found.secondary, found.accent }
+                            for idx = 1, 3 do
+                                local h, s, v = slots[idx]:ToHSV()
+                                customHSV[cat][idx] = { h = h, s = s, v = v }
+                            end
+                        else
+                            selectedSkins[cat] = nil
+                        end
+                    elseif sel.kind == "preset" then
+                        local pList = PALETTES[cat]
+                        local found = nil
+                        if pList then
+                            for _, item in ipairs(pList) do
+                                if (sel.id and item.id == sel.id) or (sel.name and item.name == sel.name) then
+                                    found = item
+                                    break
+                                end
+                            end
+                            if not found and type(sel.index) == "number" and pList[sel.index] then
+                                found = pList[sel.index]
+                            end
+                        end
+                        if found then
+                            selectedSkins[cat] = found
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    function paletteStore.saveState()
+        return persistPalettes()
     end
 
     function paletteStore.save(rawName, c1, c2, c3)
@@ -473,9 +598,42 @@ do
             secondary = c2,
             accent = c3
         }
+        while #savedCustomPalettes >= MAX_SAVED_PALETTES do
+            local evicted = table.remove(savedCustomPalettes, 1)
+            if evicted then
+                invalidateCompiledForId(evicted.id)
+                for cat, cur in pairs(selectedSkins) do
+                    if cur and cur.id == evicted.id then
+                        selectedSkins[cat] = nil
+                    end
+                end
+            end
+        end
         savedCustomPalettes[#savedCustomPalettes + 1] = entry
         persistPalettes()
         return entry, false
+    end
+
+    function paletteStore.setRecent(c1, c2, c3, skipPersist)
+        if not recentCustomPalette then
+            recentCustomPalette = {
+                id = "recent_custom",
+                isRecentCustom = true,
+                name = "Gần nhất (Màu tự chọn)",
+                primary = c1,
+                secondary = c2,
+                accent = c3
+            }
+        else
+            recentCustomPalette.primary = c1
+            recentCustomPalette.secondary = c2
+            recentCustomPalette.accent = c3
+        end
+        invalidateCompiledForId("recent_custom")
+        if not skipPersist then
+            persistPalettes()
+        end
+        return recentCustomPalette
     end
 
     function paletteStore.remove(themeId)
@@ -514,7 +672,7 @@ local function getCompiledSkin(theme, cat)
     if not entry
         or entry.brightness ~= b
         or entry.contrast ~= c
-        or (theme.isCustom and (entry.rawPrimary ~= theme.primary or entry.rawSecondary ~= theme.secondary or entry.rawAccent ~= theme.accent))
+        or ((theme.isCustom or theme.isRecentCustom) and (entry.rawPrimary ~= theme.primary or entry.rawSecondary ~= theme.secondary or entry.rawAccent ~= theme.accent))
     then
         local cBoost = (c - 1) * 0.12
         local c1 = adjustColorTone(theme.primary, b, c)
@@ -2237,6 +2395,51 @@ local SOLID_FOCAL_MESH_NAMES = {
     ["Cube_361.001"] = true
 }
 
+local solidFocalMeshCache = setmetatable({}, { __mode = "k" })
+
+local function isSolidFocalMesh(inst)
+    if not (inst and inst:IsA("BasePart") and inst.Parent) then
+        return false
+    end
+    if SOLID_FOCAL_MESH_NAMES[inst.Name] then
+        return true
+    end
+    local cached = solidFocalMeshCache[inst]
+    if cached ~= nil then
+        return cached
+    end
+    if not inst:IsA("MeshPart") or inst.Transparency > 0.35 then
+        solidFocalMeshCache[inst] = false
+        return false
+    end
+    if BODY_PART_NAMES[inst.Name] or inst:IsA("Tool") or inst:FindFirstAncestorOfClass("Tool") or inst:FindFirstAncestorOfClass("Accessory") then
+        solidFocalMeshCache[inst] = false
+        return false
+    end
+    if inst:GetAttribute("IsControlPart") or inst:GetAttribute("VFXScaled") or inst:GetAttribute("ContainsRetextureForRecolor") or inst:FindFirstChild("PartIcleProperties") then
+        solidFocalMeshCache[inst] = false
+        return false
+    end
+    local hasSpecialMesh = (inst:FindFirstChildOfClass("SurfaceAppearance") ~= nil)
+        or (inst:FindFirstChildOfClass("Bone") ~= nil)
+        or (inst:FindFirstChildOfClass("Motor6D") ~= nil)
+    if not hasSpecialMesh then
+        local p = inst.Parent
+        if p and p:IsA("Model") and p:FindFirstChildOfClass("AnimationController") ~= nil then
+            hasSpecialMesh = true
+        end
+    end
+    if not hasSpecialMesh and inst.Transparency <= 0.15 and inst.MeshId ~= "" and inst.TextureID == "" then
+        local _, s, v = inst.Color:ToHSV()
+        -- Mesh VFX rắn không dùng texture nhưng mang màu gốc bão hòa (dấu hiệu baked VertexColor)
+        if s >= 0.22 and v >= 0.20 then
+            hasSpecialMesh = true
+        end
+    end
+    solidFocalMeshCache[inst] = hasSpecialMesh
+    return hasSpecialMesh
+end
+
 local function safeClearRibbonTex(o)
     o.Texture = ""
 end
@@ -2289,7 +2492,8 @@ local function applyFocalHeadVisual(inst, comp)
     local compCol, overflow = computeCompensatedFocalColor(targetColor)
     local luma = 0.299 * targetColor.R + 0.587 * targetColor.G + 0.114 * targetColor.B
     local b = comp.brightness or 0
-    local host = (inst.Parent:IsA("Model") and inst.Parent.Name == "Dragon") and inst.Parent or inst
+    local p = inst.Parent
+    local host = (p and p:IsA("Model") and p ~= workspace and p ~= worldOrigin and not Players:GetPlayerFromCharacter(p)) and p or inst
     local hl = host:FindFirstChild("ModSkinFxHeadHL")
 
     -- Với màu sáng (Trắng, màu ấm sáng) hoặc màu tràn trần [0, 1]:
@@ -2342,7 +2546,7 @@ local function isSafeToStripMesh(inst)
     if char and inst:IsDescendantOf(char) and BODY_PART_NAMES[inst.Name] then
         return false
     end
-    local isSolidDragonHead = SOLID_FOCAL_MESH_NAMES[inst.Name] == true
+    local isSolidDragonHead = isSolidFocalMesh(inst)
     if isSolidDragonHead then
         return inst:FindFirstChildOfClass("SurfaceAppearance") == nil
     end
@@ -2376,7 +2580,7 @@ local function applyCompiledColor(inst, comp)
             pcall(safeClearMeshPartTex, inst)
         end
         local tgtCol
-        if SOLID_FOCAL_MESH_NAMES[inst.Name] then
+        if isSolidFocalMesh(inst) then
             local sa = inst:FindFirstChildOfClass("SurfaceAppearance")
             if sa then
                 pcall(safeSetSAColor, sa, comp.slots[1])
@@ -2490,15 +2694,30 @@ local function applyCompiledColor(inst, comp)
     elseif inst:IsA("ColorCorrectionEffect") then
         local c = inst.TintColor
         if inst.Name == "PortalXColor" or (math.max(c.R, c.G, c.B) - math.min(c.R, c.G, c.B)) > 0.05 then
-            inst.TintColor = comp.slots[2]:Lerp(Color3.new(1, 1, 1), 0.18 + (comp.whiteness or 0) * 0.25)
+            local srcCol = comp.slots[2] or comp.slots[1]
+            -- Giảm mạnh ảnh hưởng màu tùy chỉnh lên lớp phủ màn hình (giữ 82-90% trắng + sàn sáng >= 0.68) để không che sáng hoặc làm tối/đỏ cả map
+            local safeTintBase = Color3.new(
+                math.max(srcCol.R, 0.35),
+                math.max(srcCol.G, 0.35),
+                math.max(srcCol.B, 0.35)
+            )
+            local whiteMix = math.clamp(0.80 + (comp.whiteness or 0) * 0.12, 0.80, 0.92)
+            local softTint = safeTintBase:Lerp(Color3.new(1, 1, 1), whiteMix)
+            inst.TintColor = Color3.new(
+                math.max(softTint.R, 0.68),
+                math.max(softTint.G, 0.68),
+                math.max(softTint.B, 0.68)
+            )
             if origCCBrightness[inst] == nil then
                 origCCBrightness[inst] = inst.Brightness
             end
-            inst.Brightness = origCCBrightness[inst] + (comp.whiteness or 0) * 0.22
+            inst.Brightness = math.clamp((origCCBrightness[inst] or 0) + (comp.whiteness or 0) * 0.08, -0.08, 0.12)
         end
     elseif inst:IsA("Atmosphere") then
-        inst.Color = comp.slots[1]
-        inst.Decay = comp.secondary
+        local neutralSky = Color3.fromRGB(214, 220, 232)
+        local neutralDecay = Color3.fromRGB(178, 186, 200)
+        inst.Color = comp.slots[1]:Lerp(neutralSky, 0.72)
+        inst.Decay = comp.secondary:Lerp(neutralDecay, 0.75)
     end
 end
 
@@ -3506,7 +3725,7 @@ do
                     lockApplying[inst] = nil
                 end
             end)
-            if SOLID_FOCAL_MESH_NAMES[inst.Name] then
+            if isSolidFocalMesh(inst) then
                 local headCol = applyFocalHeadVisual(inst, comp)
                 if inst.Color ~= headCol then
                     lockApplying[inst] = true
@@ -4040,7 +4259,18 @@ do
         if (now - lastForeignPortalAt) <= 1.5 and lastForeignPortalAt > lastLocalPortalAt then
             return false
         end
-        return (now - lastOwnActionAt) <= 3.0 or #localWindows > 0
+        if #localWindows > 0 then
+            return true
+        end
+        local recentOwn = (now - math.max(lastOwnActionAt, state.lastSkillTriggerClock)) <= 1.6
+        if not recentOwn then
+            return false
+        end
+        local _, root = getCharRoot()
+        if root and fxOwner.isForeignNearPos(root.Position) then
+            return false
+        end
+        return true
     end
 
     -- Tách bạch 2 bước: (1) Xác thực quyền sở hữu LocalPlayer chặt chẽ, (2) Phân loại vũ khí ưu tiên tên chiêu -> cửa sổ khớp -> vũ khí đang cầm
@@ -4110,11 +4340,13 @@ do
 
         -- Nhận diện hiệu ứng hậu trúng đích của chính vũ khí/chiêu mình vừa tung (vd: Z Flail nổ trên mục tiêu cách xa hoặc ngay cạnh người chơi bị đánh)
         local sinceOwnCast = now - math.max(lastOwnActionAt, state.lastSkillTriggerClock)
+        local nearOtherPlayer = (dOtherMin ~= nil) and (dOtherMin + 6 < (dLocal or 1e9))
         local isOwnPostHitMatch = (ownedMatchCat ~= nil)
             and (ownedMatchCat == eqCat or ownedMatchCat == state.lastCastCategory)
             and sinceOwnCast <= 4.2
             and (dLocal == nil or dLocal <= 340)
             and not foreignW
+            and not nearOtherPlayer
 
         -- BƯỚC 1: CỔNG QUYỀN SỞ HỮU NGHIÊM NGẶT
         if not isExplicitLocal then
@@ -4268,7 +4500,7 @@ do
                 pcall(safeClearMeshPartTex, obj)
             end
             local c
-            if SOLID_FOCAL_MESH_NAMES[obj.Name] then
+            if isSolidFocalMesh(obj) then
                 local sa = obj:FindFirstChildOfClass("SurfaceAppearance")
                 if sa then
                     pcall(safeSetSAColor, sa, comp.slots[1])
@@ -5699,6 +5931,7 @@ local function createUI()
 
     local function makeListRow(order, labelText, themeOrNil, isSelected)
         local isSavedRow = themeOrNil and themeOrNil.isSavedCustom == true
+        local isRecentRow = themeOrNil and themeOrNil.isRecentCustom == true
         local row = Instance.new("TextButton", listFrame)
         row.Size = UDim2.new(1, 0, 0, 38)
         row.BackgroundColor3 = isSelected and Color3.fromRGB(40, 58, 88) or Color3.fromRGB(27, 30, 39)
@@ -5779,7 +6012,8 @@ local function createUI()
 
         row.MouseButton1Click:Connect(function()
             selectedSkins[state.activeTab] = themeOrNil
-            if isSavedRow then
+            paletteStore.saveState()
+            if isSavedRow or isRecentRow then
                 local slots = { themeOrNil.primary, themeOrNil.secondary, themeOrNil.accent }
                 for idx = 1, 3 do
                     local h, s, v = slots[idx]:ToHSV()
@@ -5820,7 +6054,11 @@ local function createUI()
         makeListRow(1, "Mặc định (Tắt mod màu " .. WEAPON_LABELS[state.activeTab] .. ")", nil, curTheme == nil)
 
         local nextOrder = 2
-        if curTheme and curTheme.isCustom then
+        if recentCustomPalette then
+            local isRecentSel = (curTheme ~= nil) and (curTheme.id == recentCustomPalette.id or curTheme.isCustom)
+            makeListRow(nextOrder, recentCustomPalette.name, recentCustomPalette, isRecentSel)
+            nextOrder = nextOrder + 1
+        elseif curTheme and curTheme.isCustom then
             makeListRow(nextOrder, curTheme.name, curTheme, true)
             nextOrder = nextOrder + 1
         end
@@ -6168,7 +6406,14 @@ local function createUI()
         end
 
         local function applyCustomForCurrentTab(skipListRender)
-            selectedSkins[state.activeTab] = buildCustomTheme(state.activeTab)
+            local c1 = getSlotColor(state.activeTab, 1)
+            local c2 = getSlotColor(state.activeTab, 2)
+            local c3 = getSlotColor(state.activeTab, 3)
+            local recentTheme = paletteStore.setRecent(c1, c2, c3, true)
+            selectedSkins[state.activeTab] = recentTheme
+            if not skipListRender then
+                paletteStore.saveState()
+            end
             applyToneChangesForTab(skipListRender)
         end
 
@@ -6191,7 +6436,7 @@ local function createUI()
                         lastDragSyncClock = os.clock()
                         if isCustomColorDrag then
                             local cur = selectedSkins[state.activeTab]
-                            if cur and cur.isCustom then
+                            if cur and (cur.isCustom or cur.isRecentCustom) then
                                 applyCustomForCurrentTab(true)
                             end
                         else
@@ -6287,7 +6532,7 @@ local function createUI()
             end
             refreshCustomPreview()
             local cur = selectedSkins[state.activeTab]
-            if cur and cur.isCustom then
+            if cur and (cur.isCustom or cur.isRecentCustom) then
                 scheduleThrottledDragSync(true)
             end
         end
@@ -6318,10 +6563,12 @@ local function createUI()
         end))
         trackConn(brightLbl.MouseButton1Click:Connect(function()
             weaponAdjust[state.activeTab].brightness = 0
+            paletteStore.saveState()
             applyToneChangesForTab(false)
         end))
         trackConn(contrastLbl.MouseButton1Click:Connect(function()
             weaponAdjust[state.activeTab].contrast = 1
+            paletteStore.saveState()
             applyToneChangesForTab(false)
         end))
         trackConn(UserInputService.InputChanged:Connect(function(input)
@@ -6335,8 +6582,9 @@ local function createUI()
                 dragMode = nil
                 local cur = selectedSkins[state.activeTab]
                 if endedMode == "bright" or endedMode == "contrast" then
+                    paletteStore.saveState()
                     applyToneChangesForTab(false)
-                elseif cur and cur.isCustom then
+                elseif cur and (cur.isCustom or cur.isRecentCustom) then
                     applyCustomForCurrentTab(false)
                 end
             end
@@ -6354,6 +6602,7 @@ local function createUI()
             local c3 = getSlotColor(state.activeTab, 3)
             local savedTheme, wasUpdated = paletteStore.save(customNameBox.Text, c1, c2, c3)
             selectedSkins[state.activeTab] = savedTheme
+            paletteStore.saveState()
             applyToneChangesForTab(false)
             customNameBox.Text = ""
             saveFeedbackSeq = saveFeedbackSeq + 1
