@@ -19,19 +19,26 @@ local DISCORD_PING_TARGETS = ""      -- Nhập 1 hoặc nhiều ping cách bởi
 
 local GITHUB_RAW_URL = "https://raw.githubusercontent.com/TheHilichurl/Roblox_Script/main/JanusMonitorBot.min.lua"
 local CONFIG_FILE_NAME = "JanusMonitor_Config.json"
+local AUTOEXEC_FILE_NAME = "JanusMonitor_AutoExec.lua"
 
 local AUTO_OPTIMIZE_ON_START = true     -- Mặc định BẬT: vừa chạy script là tự giảm hết đồ họa & dọn map thừa
 local AUTO_REJOIN_ON_DISCONNECT = true  -- Mặc định BẬT: tự động vào lại game nếu bị mất kết nối / kick
-local AUTO_EXECUTE_ON_REJOIN = true     -- Mặc định BẬT: tự queue_on_teleport để chạy lại script sau khi rejoin/chuyển server
+local AUTO_EXECUTE_ON_REJOIN = true     -- Mặc định BẬT: tự queue_on_teleport + cài AutoExec khi được hỗ trợ
 local AUTO_DISABLE_3D_RENDER = false    -- Đổi thành true nếu muốn tự tắt màn hình 3D ngay khi bật
+local AUTO_LOW_FPS = true               -- Mặc định BẬT: giới hạn 15 FPS giảm nhiệt & chống treo máy khi treo 24/7
+local LOW_FPS_CAP = 15
+local NORMAL_FPS_CAP = 60
+local TIMEZONE_OFFSET_HOURS = 7         -- Múi giờ Việt Nam (GMT+7) đồng bộ theo thời gian thực bên ngoài
 
 local TARGET_POSITION = Vector3.new(-1043.1, 27.9, 1690.3)
 local ARRIVAL_BUFFER_STUDS = 2          -- Trong bán kính <= 2 studs -> tắt bay, đứng im
 local REFLY_THRESHOLD_STUDS = 4         -- Chỉ bay lại nếu bị đẩy/respawn ra xa > 4 studs
 local FLY_SPEED = 240                   -- Tốc độ bay (studs/s, giới hạn bước tối đa 12 studs/frame)
 local SCAN_INTERVAL_SECONDS = 10        -- Chu kỳ quét trạng thái 10 giây/lần
-local ANTI_AFK_INTERVAL = 240           -- Chống AFK nhẹ mỗi 4 phút (dưới mốc 900s của ClientRejoinController)
+local ANTI_AFK_INTERVAL = 120           -- Chống AFK nhẹ mỗi 2 phút (dưới mốc 900s của ClientRejoinController)
+local JANITOR_INTERVAL_SECONDS = 90     -- Chu kỳ dọn nhẹ rác workspace mới sinh tránh đầy RAM sau > 5h
 local WEBHOOK_RETRY_COOLDOWN = 10       -- Nếu gửi HTTP lỗi/mất mạng thì đợi ít nhất 10s mới thử lại
+local WEBHOOK_HANG_TIMEOUT = 25         -- Tự mở khóa nếu request HTTP bị treo quá 25s
 local UNCERTAIN_RESET_SECONDS = 25      -- Thời gian mất liên tục tối thiểu (nếu không thấy dấu hiệu ẩn chắc chắn) trước khi mở khóa lại webhook
 
 -- ============================================================================
@@ -66,6 +73,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoreGui = game:GetService("CoreGui")
 local GuiService = game:GetService("GuiService")
 local TeleportService = game:GetService("TeleportService")
+local NetworkClient = game:GetService("NetworkClient")
 
 local MAX_FORCE_VEC = Vector3.new(1e5, 1e5, 1e5)
 local ZERO_VEC = Vector3.zero
@@ -104,12 +112,14 @@ local running = true
 local botEnabled = true
 local autoRejoinEnabled = AUTO_REJOIN_ON_DISCONNECT
 local autoExecEnabled = AUTO_EXECUTE_ON_REJOIN
+local lowFpsEnabled = AUTO_LOW_FPS
+local render3dDisabled = AUTO_DISABLE_3D_RENDER
 local isFlying = false
 local isRejoining = false
 local queuedThisTeleport = false
-local render3dDisabled = false
 local mapOptimized = false
 local isOptimizing = false
+local prunersAttached = false
 local minimized = false
 
 local persistentConns = {}
@@ -135,14 +145,32 @@ local cachedSignPrompt = nil
 local lastCanQuest = nil
 local hasNotifiedCurrentSpawn = false
 local isSendingWebhook = false
+local sendingWebhookSince = 0
 local isTestingWebhook = false
 local lastWebhookAttemptClock = -999
 local uncertainUnavailableSince = nil
 local passiveEvalQueued = false
+local pendingConfigSave = false
 
 local nextScanCountdown = SCAN_INTERVAL_SECONDS
 local nextAntiAfkCountdown = ANTI_AFK_INTERVAL
+local nextJanitorCountdown = JANITOR_INTERVAL_SECONDS
 local startClock = os.clock()
+
+local extTime = {
+    utcBase = nil,
+    clockBase = 0,
+    lastSyncClock = -999,
+    tzHours = TIMEZONE_OFFSET_HOURS,
+    source = "Dự phòng"
+}
+
+local autoExecState = {
+    installed = false,
+    sandboxed = false,
+    path = nil,
+    statusText = "AutoExec: Đang kiểm tra..."
+}
 
 local lastStatusText = "Đang khởi tạo..."
 local lastDetailText = "Chờ quét lần đầu..."
@@ -230,8 +258,27 @@ local function resolveQueueOnTeleportFn()
     return cachedQueueFn
 end
 
+local function applyFpsSetting(targetLow)
+    local cap = targetLow and LOW_FPS_CAP or NORMAL_FPS_CAP
+    local fn = (type(setfpscap) == "function" and setfpscap) or (type(set_fps_cap) == "function" and set_fps_cap)
+    if fn then
+        pcall(fn, cap)
+        return true
+    end
+    return false
+end
+
+local function copyTextToClipboard(text)
+    local fn = (type(setclipboard) == "function" and setclipboard) or (type(toclipboard) == "function" and toclipboard)
+    if fn then
+        local ok = pcall(fn, text)
+        return ok
+    end
+    return false
+end
+
 -- ============================================================================
--- LƯU & ĐỌC CẤU HÌNH CỤC BỘ TRÊN MÁY (GIỮ WEBHOOK AN TOÀN KHI AUTO-EXEC/REJOIN)
+-- LƯU & ĐỌC CẤU HÌNH CỤC BỘ TRÊN MÁY (GIỮ WEBHOOK & CÀI ĐẶT KHI VĂNG / REJOIN)
 -- ============================================================================
 local function readGlobalVar(key)
     if type(getgenv) == "function" then
@@ -254,7 +301,10 @@ local function saveLocalConfig()
         webhook = trimString(DISCORD_WEBHOOK_URL),
         ping = trimString(DISCORD_PING_TARGETS),
         autoRejoin = autoRejoinEnabled,
-        autoExec = autoExecEnabled
+        autoExec = autoExecEnabled,
+        lowFps = lowFpsEnabled,
+        autoDisable3D = render3dDisabled,
+        tzHours = extTime.tzHours
     }
     pcall(function()
         writefile(CONFIG_FILE_NAME, HttpService:JSONEncode(data))
@@ -292,20 +342,117 @@ local function loadLocalConfig()
                     if type(tbl.autoExec) == "boolean" then
                         autoExecEnabled = tbl.autoExec
                     end
+                    if type(tbl.lowFps) == "boolean" then
+                        lowFpsEnabled = tbl.lowFps
+                    end
+                    if type(tbl.autoDisable3D) == "boolean" then
+                        render3dDisabled = tbl.autoDisable3D
+                    end
+                    if type(tbl.tzHours) == "number" and tbl.tzHours >= -12 and tbl.tzHours <= 14 then
+                        extTime.tzHours = tbl.tzHours
+                    end
                 end
             end
         end
     end
 
-    -- Nếu đang chạy bản có sẵn webhook/ping thì lưu lại để tự giữ qua các lần rejoin
+    -- Lưu lại cấu hình để tự khôi phục qua các lần văng game / rejoin
     if trimString(DISCORD_WEBHOOK_URL) ~= "" or trimString(DISCORD_PING_TARGETS) ~= "" then
         saveLocalConfig()
     end
 end
 
 -- ============================================================================
--- AUTO EXECUTE & AUTO REJOIN KHI BỊ OUT / KICK / TELEPORT
+-- AUTO EXECUTE FILE + QUEUE_ON_TELEPORT + AUTO REJOIN TOÀN DIỆN
 -- ============================================================================
+local function buildAutoExecLoaderCode(includeCurrentSecrets)
+    local hook = includeCurrentSecrets and trimString(DISCORD_WEBHOOK_URL) or ""
+    local ping = includeCurrentSecrets and trimString(DISCORD_PING_TARGETS) or ""
+    local envHook = (hook ~= "") and string.format("if getgenv then getgenv().JanusWebhook=%q end\n", hook) or ""
+    local envPing = (ping ~= "") and string.format("if getgenv then getgenv().JanusPing=%q end\n", ping) or ""
+
+    return string.format(
+        "-- JanusMonitor_AutoExec (Dat vao thu muc autoexec cua Executor)\nif not game:IsLoaded() then game.Loaded:Wait() end\nlocal P=game:GetService(\"Players\")\nlocal L=P.LocalPlayer\nwhile not L do task.wait(0.25) L=P.LocalPlayer end\ntask.wait(3)\n%s%sfor i=1,10 do\n    local ok,s=pcall(function() return game:HttpGet(%q) end)\n    if ok and type(s)==\"string\" and #s>200 then\n        local f=loadstring(s)\n        if f then f() return end\n    end\n    task.wait(3)\nend\n",
+        envHook,
+        envPing,
+        GITHUB_RAW_URL
+    )
+end
+
+local function installAutoExecFile()
+    if not autoExecEnabled then
+        autoExecState.installed = false
+        autoExecState.sandboxed = false
+        autoExecState.path = nil
+        autoExecState.statusText = "AutoExec: Đang TẮT"
+        return false
+    end
+    if type(writefile) ~= "function" then
+        autoExecState.installed = false
+        autoExecState.sandboxed = true
+        autoExecState.statusText = "AutoExec: Executor không có writefile"
+        return false
+    end
+
+    local code = buildAutoExecLoaderCode(true)
+    local hasFolderFn = type(isfolder) == "function"
+    local hasIsFile = type(isfile) == "function" and type(readfile) == "function"
+
+    local function verifyWritten(path)
+        if not hasIsFile then
+            return true
+        end
+        local okExist, exists = pcall(isfile, path)
+        if not (okExist and exists) then
+            return false
+        end
+        local okRead, content = pcall(readfile, path)
+        return okRead and type(content) == "string" and content:find("JanusMonitor_AutoExec", 1, true) ~= nil
+    end
+
+    local candidateDirs = {
+        "../autoexec", "../Autoexec", "../AutoExec",
+        "../autoexecute", "../AutoExecute"
+    }
+    -- Trường hợp một số executor mobile đặt root tại thư mục chứa cả autoexec lẫn workspace
+    if hasFolderFn then
+        local okW, hasWs = pcall(isfolder, "workspace")
+        local okW2, hasWs2 = pcall(isfolder, "Workspace")
+        if (okW and hasWs) or (okW2 and hasWs2) then
+            table.insert(candidateDirs, "autoexec")
+            table.insert(candidateDirs, "Autoexec")
+        end
+    end
+
+    for i = 1, #candidateDirs do
+        local dir = candidateDirs[i]
+        local canUseDir = true
+        if hasFolderFn then
+            local okDir, existsDir = pcall(isfolder, dir)
+            canUseDir = (okDir and existsDir == true)
+        end
+        if canUseDir then
+            local targetPath = dir .. "/" .. AUTOEXEC_FILE_NAME
+            local okWrite = pcall(writefile, targetPath, code)
+            if okWrite and verifyWritten(targetPath) then
+                autoExecState.installed = true
+                autoExecState.sandboxed = false
+                autoExecState.path = targetPath
+                autoExecState.statusText = "File AutoExec: ĐÃ CÀI (" .. dir .. ")"
+                return true
+            end
+        end
+    end
+
+    -- Nếu sandbox chặn ghi ra ngoài Workspace -> lưu sẵn file trong Workspace/ để người dùng chuyển vào autoexec
+    pcall(writefile, AUTOEXEC_FILE_NAME, code)
+    autoExecState.installed = false
+    autoExecState.sandboxed = true
+    autoExecState.path = AUTOEXEC_FILE_NAME
+    autoExecState.statusText = "AutoExec: Sandbox chặn ../autoexec -> Bấm Chép File"
+    return false
+end
+
 local function buildReexecBootstrap()
     local hook = trimString(DISCORD_WEBHOOK_URL)
     local ping = trimString(DISCORD_PING_TARGETS)
@@ -313,7 +460,7 @@ local function buildReexecBootstrap()
     local envPing = (ping ~= "") and string.format("if getgenv then getgenv().JanusPing=%q end ", ping) or ""
 
     return string.format(
-        'task.spawn(function() if not game:IsLoaded() then game.Loaded:Wait() end task.wait(2) %s%sfor i=1,4 do local ok,s=pcall(function() return game:HttpGet(%q) end) if ok and type(s)=="string" and #s>200 then local f=loadstring(s) if f then f() return end end task.wait(3) end end)',
+        'task.spawn(function() if not game:IsLoaded() then game.Loaded:Wait() end task.wait(2) %s%sfor i=1,8 do local ok,s=pcall(function() return game:HttpGet(%q) end) if ok and type(s)=="string" and #s>200 then local f=loadstring(s) if f then f() return end end task.wait(3) end end)',
         envHook,
         envPing,
         GITHUB_RAW_URL
@@ -324,6 +471,7 @@ local function queueAutoExecute()
     if not autoExecEnabled then
         return false
     end
+    saveLocalConfig()
     local qFn = resolveQueueOnTeleportFn()
     if not qFn then
         return false
@@ -332,12 +480,48 @@ local function queueAutoExecute()
     return ok
 end
 
+local function readActiveErrorReason(fallbackText)
+    local msg = ""
+    pcall(function()
+        local gMsg = GuiService:GetErrorMessage()
+        if type(gMsg) == "string" and gMsg ~= "" then
+            msg = gMsg
+        end
+    end)
+    pcall(function()
+        local promptGui = CoreGui:FindFirstChild("RobloxPromptGui")
+        local overlay = promptGui and promptGui:FindFirstChild("promptOverlay")
+        local errPrompt = overlay and overlay:FindFirstChild("ErrorPrompt")
+        if errPrompt then
+            for _, d in ipairs(errPrompt:GetDescendants()) do
+                if d:IsA("TextLabel") and (d.Name == "ErrorMessage" or d.Name == "ErrorTitle") and type(d.Text) == "string" and d.Text ~= "" then
+                    if msg == "" or not msg:find(d.Text, 1, true) then
+                        msg = (msg ~= "" and (msg .. " | ") or "") .. d.Text
+                    end
+                end
+            end
+        end
+    end)
+    if msg ~= "" then
+        return msg
+    end
+    return tostring(fallbackText or "Mất kết nối")
+end
+
 local function shouldTrySameJobId(reasonText)
     if type(reasonText) ~= "string" then
-        return true
+        return false
     end
     local low = reasonText:lower()
-    if low:find("kick") or low:find("shutdown") or low:find("closed") or low:find("restricted") or low:find("267") or low:find("272") or low:find("273") then
+    if low:find("kick") or low:find("shutdown") or low:find("closed") or low:find("restricted")
+        or low:find("idle") or low:find("same account") or low:find("264") or low:find("267")
+        or low:find("272") or low:find("273") or low:find("277") or low:find("278") or low:find("279") then
+        return false
+    end
+    local errCodeOk, errCode = pcall(function()
+        return GuiService:GetErrorCode()
+    end)
+    if errCodeOk and errCode ~= nil and errCode ~= Enum.ConnectionError.OK then
         return false
     end
     return true
@@ -348,8 +532,11 @@ local function scheduleAutoRejoin(reasonText)
         return
     end
     isRejoining = true
+    saveLocalConfig()
+
+    local fullReason = readActiveErrorReason(reasonText)
     lastStatusText = "ĐANG TỰ ĐỘNG REJOIN..."
-    lastDetailText = "[Rejoin] " .. tostring(reasonText or "Mất kết nối")
+    lastDetailText = "[Rejoin] " .. fullReason:sub(1, 70)
     if updateUINow then
         updateUINow(true)
     end
@@ -357,23 +544,36 @@ local function scheduleAutoRejoin(reasonText)
     task.spawn(function()
         task.wait(2.5)
         local triedSameServer = false
+        local attempt = 0
         while running and autoRejoinEnabled do
-            if autoExecEnabled and not queuedThisTeleport then
+            attempt = attempt + 1
+            queuedThisTeleport = false
+            if autoExecEnabled then
                 if queueAutoExecute() then
                     queuedThisTeleport = true
                 end
             end
 
+            fullReason = readActiveErrorReason(reasonText)
             local ok = false
-            if not triedSameServer and game.JobId ~= "" and shouldTrySameJobId(reasonText) then
+            if not triedSameServer and game.JobId ~= "" and shouldTrySameJobId(fullReason) then
                 triedSameServer = true
                 ok = pcall(function()
                     TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+                end)
+            elseif attempt % 3 == 0 then
+                ok = pcall(function()
+                    TeleportService:TeleportAsync(game.PlaceId, { LocalPlayer })
                 end)
             else
                 ok = pcall(function()
                     TeleportService:Teleport(game.PlaceId, LocalPlayer)
                 end)
+            end
+
+            lastDetailText = string.format("[Rejoin #%d] %s", attempt, fullReason:sub(1, 55))
+            if updateUINow then
+                updateUINow(true)
             end
 
             if ok then
@@ -386,9 +586,37 @@ local function scheduleAutoRejoin(reasonText)
     end)
 end
 
+local function hookErrorOverlay(overlay)
+    if not (overlay and running) then
+        return
+    end
+    local function inspectPrompt(child)
+        if not (running and autoRejoinEnabled and child and child.Name == "ErrorPrompt") then
+            return
+        end
+        task.delay(0.15, function()
+            if running and autoRejoinEnabled and child.Parent then
+                scheduleAutoRejoin("ErrorPrompt")
+            end
+        end)
+        trackConn(child:GetPropertyChangedSignal("Visible"):Connect(function()
+            if child.Visible and running and autoRejoinEnabled then
+                scheduleAutoRejoin("ErrorPrompt")
+            end
+        end))
+    end
+
+    local existing = overlay:FindFirstChild("ErrorPrompt")
+    if existing then
+        inspectPrompt(existing)
+    end
+    trackConn(overlay.ChildAdded:Connect(inspectPrompt))
+end
+
 local function attachRejoinAndAutoExecListeners()
     trackConn(LocalPlayer.OnTeleport:Connect(function(state)
         if state == Enum.TeleportState.Started then
+            saveLocalConfig()
             if autoExecEnabled and not queuedThisTeleport then
                 if queueAutoExecute() then
                     queuedThisTeleport = true
@@ -399,11 +627,11 @@ local function attachRejoinAndAutoExecListeners()
         end
     end))
 
-    trackConn(TeleportService.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage)
+    trackConn(TeleportService.TeleportInitFailed:Connect(function(player)
         if player == LocalPlayer then
             queuedThisTeleport = false
             if running and autoRejoinEnabled and isRejoining then
-                lastDetailText = "[Rejoin] Lỗi vào server cũ, đang tìm server khác..."
+                lastDetailText = "[Rejoin] Lỗi vào server cũ, đang thử server khác..."
                 if updateUINow then
                     updateUINow(true)
                 end
@@ -411,198 +639,323 @@ local function attachRejoinAndAutoExecListeners()
         end
     end))
 
-    trackConn(GuiService.ErrorMessageChanged:Connect(function(msg)
-        if running and autoRejoinEnabled and type(msg) == "string" and msg ~= "" then
-            scheduleAutoRejoin(msg:sub(1, 50))
+    trackConn(NetworkClient.ChildRemoved:Connect(function(child)
+        if running and autoRejoinEnabled and (child:IsA("ClientReplicator") or #NetworkClient:GetChildren() == 0) then
+            scheduleAutoRejoin("Ngắt kết nối NetworkClient")
         end
     end))
 
-    task.spawn(function()
-        local okOverlay, overlay = pcall(function()
-            local promptGui = CoreGui:WaitForChild("RobloxPromptGui", 15)
-            return promptGui and promptGui:WaitForChild("promptOverlay", 15) or nil
-        end)
-        if not (okOverlay and overlay and running) then
+    trackConn(GuiService.ErrorMessageChanged:Connect(function(msg)
+        if running and autoRejoinEnabled and type(msg) == "string" and msg ~= "" then
+            scheduleAutoRejoin(msg:sub(1, 60))
+        end
+    end))
+
+    local function bindPromptGui(promptGui)
+        if not (promptGui and running) then
             return
         end
-        if overlay:FindFirstChild("ErrorPrompt") and autoRejoinEnabled then
-            scheduleAutoRejoin("Phát hiện ErrorPrompt")
+        local overlay = promptGui:FindFirstChild("promptOverlay")
+        if overlay then
+            hookErrorOverlay(overlay)
+        else
+            trackConn(promptGui.ChildAdded:Connect(function(ch)
+                if ch.Name == "promptOverlay" then
+                    hookErrorOverlay(ch)
+                end
+            end))
         end
-        trackConn(overlay.ChildAdded:Connect(function(child)
-            if child.Name == "ErrorPrompt" and running and autoRejoinEnabled then
-                scheduleAutoRejoin("Mất kết nối (ErrorPrompt)")
+    end
+
+    local promptGuiNow = CoreGui:FindFirstChild("RobloxPromptGui")
+    if promptGuiNow then
+        bindPromptGui(promptGuiNow)
+    else
+        trackConn(CoreGui.ChildAdded:Connect(function(ch)
+            if ch.Name == "RobloxPromptGui" then
+                bindPromptGui(ch)
             end
         end))
-    end)
+    end
 
     pcall(function()
         local currentErr = GuiService:GetErrorMessage()
-        if type(currentErr) == "string" and currentErr ~= "" and autoRejoinEnabled then
-            scheduleAutoRejoin(currentErr:sub(1, 50))
+        local errCode = GuiService:GetErrorCode()
+        if autoRejoinEnabled and ((type(currentErr) == "string" and currentErr ~= "") or (errCode and errCode ~= Enum.ConnectionError.OK)) then
+            scheduleAutoRejoin(currentErr)
         end
     end)
 end
 
 -- ============================================================================
--- DISCORD WEBHOOK (CHỈ BÁO NGẮN GỌN TIẾNG VIỆT CÓ DẤU + THỜI GIAN + TÙY CHỌN PING)
+-- ĐỒNG BỘ THỜI GIAN THỰC TỪ SERVER BÊN NGOÀI (CHỐNG LỆCH MÚI GIỜ GIẢ LẬP / GAME)
 -- ============================================================================
-local ALLOWED_MENTIONS_ALL = {
-    parse = { "everyone", "roles", "users" }
-}
-local WEBHOOK_AVATAR_URL = "https://raw.githubusercontent.com/TheHilichurl/Roblox_Script/main/gai_alime_roblox.png"
-local questPayloadWrapper = {
-    Url = "",
-    Method = "POST",
-    Headers = JSON_HEADERS,
-    Body = ""
-}
-local questBodyTable = {
-    username = "Gái Alime Roblox",
-    avatar_url = WEBHOOK_AVATAR_URL,
-    content = "",
-    allowed_mentions = ALLOWED_MENTIONS_ALL
-}
-local testPayloadWrapper = {
-    Url = "",
-    Method = "POST",
-    Headers = JSON_HEADERS,
-    Body = ""
-}
-local testBodyTable = {
-    username = "Gái Alime Roblox",
-    avatar_url = WEBHOOK_AVATAR_URL,
-    content = "",
-    allowed_mentions = ALLOWED_MENTIONS_ALL
-}
+do
+    local HTTP_MONTHS = {
+        Jan = 1, Feb = 2, Mar = 3, Apr = 4, May = 5, Jun = 6,
+        Jul = 7, Aug = 8, Sep = 9, Oct = 10, Nov = 11, Dec = 12
+    }
+    local GOOGLE_TIME_REQ = { Url = "https://www.google.com/generate_204", Method = "GET" }
+    local DISCORD_TIME_REQ = { Url = "https://discord.com/api/v10/gateway", Method = "GET" }
 
-local cachedRawPing = nil
-local cachedFormattedPing = ""
+    local function daysFromCivil(y, m, d)
+        y = y - ((m <= 2) and 1 or 0)
+        local era = math.floor(y / 400)
+        local yoe = y - era * 400
+        local mp = m + (m > 2 and -3 or 9)
+        local doy = math.floor((153 * mp + 2) / 5) + d - 1
+        local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
+        return era * 146097 + doe - 719468
+    end
 
-local function normalizePingToken(tok)
-    local t = trimString(tok)
-    if t == "" then
-        return nil
+    local function parseHttpDateHeader(dateStr)
+        if type(dateStr) ~= "string" then
+            return nil
+        end
+        local dStr, monStr, yStr, hStr, minStr, sStr = dateStr:match("(%d+)%s+(%a+)%s+(%d+)%s+(%d+):(%d+):(%d+)")
+        local month = HTTP_MONTHS[monStr]
+        if not (dStr and month and yStr) then
+            return nil
+        end
+        local days = daysFromCivil(tonumber(yStr), month, tonumber(dStr))
+        return days * 86400 + tonumber(hStr) * 3600 + tonumber(minStr) * 60 + tonumber(sStr)
     end
-    if t:match("^@<@") then
-        t = t:sub(2)
+
+    function extTime.fromHeaders(headers, sourceName)
+        if type(headers) ~= "table" then
+            return false
+        end
+        local dateVal = headers.date or headers.Date or headers.DATE
+        local parsed = parseHttpDateHeader(dateVal)
+        if not parsed then
+            return false
+        end
+        local nowClock = os.clock()
+        extTime.utcBase = parsed
+        extTime.clockBase = nowClock
+        extTime.lastSyncClock = nowClock
+        extTime.source = sourceName or "HTTP"
+        return true
     end
-    local low = t:lower()
-    if low == "here" or low == "@here" then
-        return "@here"
-    elseif low == "everyone" or low == "@everyone" then
-        return "@everyone"
-    elseif t:match("^<@!?%d+>$") or t:match("^<@&%d+>$") then
+
+    function extTime.sync(forceRefresh)
+        local nowClock = os.clock()
+        if not forceRefresh and extTime.utcBase and (nowClock - extTime.lastSyncClock) <= 300 then
+            return true
+        end
+        local reqFn = resolveHttpRequestFn()
+        if not reqFn then
+            return false
+        end
+        local okG, resG = pcall(reqFn, GOOGLE_TIME_REQ)
+        if okG and type(resG) == "table" and extTime.fromHeaders(resG.Headers, "HTTP") then
+            return true
+        end
+        local okD, resD = pcall(reqFn, DISCORD_TIME_REQ)
+        if okD and type(resD) == "table" and extTime.fromHeaders(resD.Headers, "Discord") then
+            return true
+        end
+        return false
+    end
+
+    local function getCurrentExternalUtc()
+        if extTime.utcBase then
+            return extTime.utcBase + math.max(0, os.clock() - extTime.clockBase)
+        end
+        local dtOk, unixTs = pcall(function()
+            return DateTime.now().UnixTimestamp
+        end)
+        if dtOk and type(unixTs) == "number" and unixTs > 1700000000 then
+            return unixTs
+        end
+        return os.time()
+    end
+
+    function extTime.format(includeDate, utcOverride)
+        local utc = utcOverride or getCurrentExternalUtc()
+        local localSec = math.floor(utc) + math.floor((extTime.tzHours or 7) * 3600)
+        local okDate, t = pcall(os.date, "!*t", localSec)
+        if okDate and type(t) == "table" then
+            if includeDate then
+                return string.format("%02d:%02d:%02d - %02d/%02d/%04d", t.hour, t.min, t.sec, t.day, t.month, t.year)
+            end
+            return string.format("%02d:%02d:%02d", t.hour, t.min, t.sec)
+        end
+        return os.date(includeDate and "%H:%M:%S - %d/%m/%Y" or "%H:%M:%S")
+    end
+end
+
+-- ============================================================================
+-- DISCORD WEBHOOK (CHỈ BÁO NGẮN GỌN TIẾNG VIỆT CÓ DẤU + THỜI GIAN NGOÀI + PING)
+-- ============================================================================
+local sendDiscordWebhook
+do
+    local ALLOWED_MENTIONS_ALL = {
+        parse = { "everyone", "roles", "users" }
+    }
+    local WEBHOOK_AVATAR_URL = "https://raw.githubusercontent.com/TheHilichurl/Roblox_Script/main/gai_alime_roblox.png"
+    local questPayloadWrapper = {
+        Url = "",
+        Method = "POST",
+        Headers = JSON_HEADERS,
+        Body = ""
+    }
+    local questBodyTable = {
+        username = "Gái Alime Roblox",
+        avatar_url = WEBHOOK_AVATAR_URL,
+        content = "",
+        allowed_mentions = ALLOWED_MENTIONS_ALL
+    }
+    local testPayloadWrapper = {
+        Url = "",
+        Method = "POST",
+        Headers = JSON_HEADERS,
+        Body = ""
+    }
+    local testBodyTable = {
+        username = "Gái Alime Roblox",
+        avatar_url = WEBHOOK_AVATAR_URL,
+        content = "",
+        allowed_mentions = ALLOWED_MENTIONS_ALL
+    }
+
+    local cachedRawPing = nil
+    local cachedFormattedPing = ""
+
+    local function normalizePingToken(tok)
+        local t = trimString(tok)
+        if t == "" then
+            return nil
+        end
+        if t:match("^@<@") then
+            t = t:sub(2)
+        end
+        local low = t:lower()
+        if low == "here" or low == "@here" then
+            return "@here"
+        elseif low == "everyone" or low == "@everyone" then
+            return "@everyone"
+        elseif t:match("^<@!?%d+>$") or t:match("^<@&%d+>$") then
+            return t
+        end
+        local bareDigits = t:match("^@?&?(%d+)$")
+        if bareDigits and #bareDigits >= 15 then
+            return "<@&" .. bareDigits .. ">"
+        end
+        if t:sub(1, 1) ~= "@" then
+            return "@" .. t
+        end
         return t
     end
-    local bareDigits = t:match("^@?&?(%d+)$")
-    if bareDigits and #bareDigits >= 15 then
-        return "<@&" .. bareDigits .. ">"
-    end
-    if t:sub(1, 1) ~= "@" then
-        return "@" .. t
-    end
-    return t
-end
 
-local function appendPingToken(list, seen, rawTok)
-    local norm = normalizePingToken(rawTok)
-    if norm and not seen[norm] then
-        seen[norm] = true
-        list[#list + 1] = norm
-    end
-end
-
-local function getFormattedPingPrefix()
-    local raw = tostring(DISCORD_PING_TARGETS or "")
-    if raw == cachedRawPing then
-        return cachedFormattedPing
-    end
-    cachedRawPing = raw
-
-    local trimmed = trimString(raw)
-    if trimmed == "" then
-        cachedFormattedPing = ""
-        return ""
-    end
-
-    local out = {}
-    local seen = {}
-    for chunk in trimmed:gmatch("[^/,;\r\n]+") do
-        local c = trimString(chunk)
-        if c ~= "" then
-            if c:find('"', 1, true) or c:find("'", 1, true) then
-                c = c:gsub('["\']', "")
-                appendPingToken(out, seen, c)
-            else
-                for sub in c:gmatch("%S+") do
-                    appendPingToken(out, seen, sub)
-                end
-            end
+    local function appendPingToken(list, seen, rawTok)
+        local norm = normalizePingToken(rawTok)
+        if norm and not seen[norm] then
+            seen[norm] = true
+            list[#list + 1] = norm
         end
     end
 
-    cachedFormattedPing = #out > 0 and table.concat(out, " ") or ""
-    return cachedFormattedPing
-end
+    local function getFormattedPingPrefix()
+        local raw = tostring(DISCORD_PING_TARGETS or "")
+        if raw == cachedRawPing then
+            return cachedFormattedPing
+        end
+        cachedRawPing = raw
 
-local function executeHttpPost(wrapper)
-    return cachedReqFn(wrapper)
-end
+        local trimmed = trimString(raw)
+        if trimmed == "" then
+            cachedFormattedPing = ""
+            return ""
+        end
 
-local function sendDiscordWebhook(isTest)
-    local url = trimString(DISCORD_WEBHOOK_URL)
-    if url == "" then
+        local out = {}
+        local seen = {}
+        for chunk in trimmed:gmatch("[^/,;\r\n]+") do
+            local c = trimString(chunk)
+            if c ~= "" then
+                if c:find('"', 1, true) or c:find("'", 1, true) then
+                    c = c:gsub('["\']', "")
+                    appendPingToken(out, seen, c)
+                else
+                    for sub in c:gmatch("%S+") do
+                        appendPingToken(out, seen, sub)
+                    end
+                end
+            end
+        end
+
+        cachedFormattedPing = #out > 0 and table.concat(out, " ") or ""
+        return cachedFormattedPing
+    end
+
+    local function executeHttpPost(wrapper)
+        return cachedReqFn(wrapper)
+    end
+
+    sendDiscordWebhook = function(isTest)
+        local url = trimString(DISCORD_WEBHOOK_URL)
+        if url == "" then
+            lastWebhookOk = false
+            lastWebhookText = "Lỗi: Chưa nhập link Discord Webhook!"
+            return false, lastWebhookText
+        end
+        if not url:match("^https?://") then
+            lastWebhookOk = false
+            lastWebhookText = "Lỗi: Link Webhook không hợp lệ (cần http/https)"
+            return false, lastWebhookText
+        end
+
+        local reqFn = resolveHttpRequestFn()
+        if not reqFn then
+            lastWebhookOk = false
+            lastWebhookText = "Lỗi: Executor không hỗ trợ HTTP request"
+            return false, lastWebhookText
+        end
+
+        -- Đồng bộ trực tiếp thời gian thực từ server HTTP bên ngoài trước khi đóng gói tin nhắn
+        extTime.sync(true)
+        local nowStr = extTime.format(true)
+        local baseMsg = "Đã xuất hiện Janus NPC có thể nhận nhiệm vụ — Phát hiện lúc: " .. nowStr
+        local pingPrefix = getFormattedPingPrefix()
+        local msgContent = (pingPrefix ~= "") and (pingPrefix .. "\n" .. baseMsg) or baseMsg
+
+        local bodyTable = isTest and testBodyTable or questBodyTable
+        local wrapper = isTest and testPayloadWrapper or questPayloadWrapper
+        bodyTable.content = msgContent
+        wrapper.Url = url
+        local encOk, encodedBody = pcall(function()
+            return HttpService:JSONEncode(bodyTable)
+        end)
+        if not encOk or type(encodedBody) ~= "string" then
+            lastWebhookOk = false
+            lastWebhookText = "Lỗi đóng gói JSON"
+            return false, lastWebhookText
+        end
+        wrapper.Body = encodedBody
+
+        local ok, res = pcall(executeHttpPost, wrapper)
+        if not ok then
+            lastWebhookOk = false
+            lastWebhookText = "Gửi thất bại: " .. tostring(res):sub(1, 60)
+            return false, lastWebhookText
+        end
+
+        if type(res) == "table" and res.Headers then
+            extTime.fromHeaders(res.Headers, "Discord")
+        end
+
+        local code = type(res) == "table" and (res.StatusCode or res.Status) or 0
+        if code >= 200 and code < 300 then
+            lastWebhookOk = true
+            lastWebhookText = string.format("%s thành công (HTTP %d) lúc %s", isTest and "Test" or "Đã báo", code, extTime.format(false))
+            return true, lastWebhookText
+        end
+
         lastWebhookOk = false
-        lastWebhookText = "Lỗi: Chưa nhập link Discord Webhook!"
+        lastWebhookText = "Lỗi HTTP " .. tostring(code)
         return false, lastWebhookText
     end
-    if not url:match("^https?://") then
-        lastWebhookOk = false
-        lastWebhookText = "Lỗi: Link Webhook không hợp lệ (cần http/https)"
-        return false, lastWebhookText
-    end
-
-    local reqFn = resolveHttpRequestFn()
-    if not reqFn then
-        lastWebhookOk = false
-        lastWebhookText = "Lỗi: Executor không hỗ trợ HTTP request"
-        return false, lastWebhookText
-    end
-
-    local nowStr = os.date("%H:%M:%S - %d/%m/%Y")
-    local baseMsg = "Đã xuất hiện Janus NPC có thể nhận nhiệm vụ — Phát hiện lúc: " .. nowStr
-    local pingPrefix = getFormattedPingPrefix()
-    local msgContent = (pingPrefix ~= "") and (pingPrefix .. "\n" .. baseMsg) or baseMsg
-    local wrapper
-    if isTest then
-        testBodyTable.content = msgContent
-        testPayloadWrapper.Url = url
-        testPayloadWrapper.Body = HttpService:JSONEncode(testBodyTable)
-        wrapper = testPayloadWrapper
-    else
-        questBodyTable.content = msgContent
-        questPayloadWrapper.Url = url
-        questPayloadWrapper.Body = HttpService:JSONEncode(questBodyTable)
-        wrapper = questPayloadWrapper
-    end
-
-    local ok, res = pcall(executeHttpPost, wrapper)
-    if not ok then
-        lastWebhookOk = false
-        lastWebhookText = "Gửi thất bại: " .. tostring(res):sub(1, 60)
-        return false, lastWebhookText
-    end
-
-    local code = type(res) == "table" and (res.StatusCode or res.Status) or 0
-    if code >= 200 and code < 300 then
-        lastWebhookOk = true
-        lastWebhookText = string.format("%s thành công (HTTP %d) lúc %s", isTest and "Test" or "Đã báo", code, os.date("%H:%M:%S"))
-        return true, lastWebhookText
-    end
-
-    lastWebhookOk = false
-    lastWebhookText = "Lỗi HTTP " .. tostring(code)
-    return false, lastWebhookText
 end
 
 -- ============================================================================
@@ -708,6 +1061,13 @@ local function onFlyHeartbeat(dt)
     root.CFrame = CFrame.new(nextPos) * rotOnly
 end
 
+local function onFlyHeartbeatSafe(dt)
+    local ok = pcall(onFlyHeartbeat, dt)
+    if not ok then
+        stopFlying()
+    end
+end
+
 local function ensureFlyStarted()
     if flyConn or not (running and botEnabled) then
         return
@@ -720,7 +1080,7 @@ local function ensureFlyStarted()
         return
     end
     isFlying = true
-    flyConn = RunService.Heartbeat:Connect(onFlyHeartbeat)
+    flyConn = RunService.Heartbeat:Connect(onFlyHeartbeatSafe)
 end
 
 trackConn(LocalPlayer.CharacterRemoving:Connect(function()
@@ -737,15 +1097,36 @@ trackConn(LocalPlayer.CharacterAdded:Connect(function()
 end))
 
 -- ============================================================================
--- ANTI-AFK NHẸ NHÀNG (KHÔNG TẠO CLOSURE KHI KÍCH HOẠT)
+-- ANTI-AFK NHẸ NHÀNG (ZERO CLOSURE + HỖ TRỢ MOBILE/ANDROID + PC)
 -- ============================================================================
-local function doVirtualUserClick()
-    VirtualUser:CaptureController()
-    VirtualUser:ClickButton2(Vector2.zero)
-end
+local pulseAntiAfk
+do
+    local cachedVim = nil
+    local vimChecked = false
 
-local function pulseAntiAfk()
-    pcall(doVirtualUserClick)
+    local function doVirtualUserClick()
+        local cam = workspace.CurrentCamera
+        local cf = cam and cam.CFrame or CFrame.new()
+        VirtualUser:CaptureController()
+        VirtualUser:Button2Down(Vector2.zero, cf)
+        VirtualUser:Button2Up(Vector2.zero, cf)
+        VirtualUser:ClickButton2(Vector2.zero)
+        if not vimChecked then
+            vimChecked = true
+            local okV, v = pcall(game.GetService, game, "VirtualInputManager")
+            if okV and v then
+                cachedVim = v
+            end
+        end
+        if cachedVim then
+            pcall(cachedVim.SendKeyEvent, cachedVim, true, Enum.KeyCode.F15, false, game)
+            pcall(cachedVim.SendKeyEvent, cachedVim, false, Enum.KeyCode.F15, false, game)
+        end
+    end
+
+    pulseAntiAfk = function()
+        pcall(doVirtualUserClick)
+    end
 end
 
 trackConn(LocalPlayer.Idled:Connect(function()
@@ -875,11 +1256,12 @@ local function checkJanusQuestStatus()
 end
 
 local function asyncSendQuestWebhook()
-    local sentOk = sendDiscordWebhook(false)
-    if sentOk and lastCanQuest == true then
+    local ok, sentOk = pcall(sendDiscordWebhook, false)
+    if ok and sentOk and lastCanQuest == true then
         hasNotifiedCurrentSpawn = true
     end
     isSendingWebhook = false
+    sendingWebhookSince = 0
     if updateUINow then
         updateUINow(true)
     end
@@ -890,10 +1272,26 @@ evaluateJanus = function(triggerSource)
         return
     end
 
-    local canQuest, reason, definiteUnavailable = checkJanusQuestStatus()
+    local okStatus, canQuest, reason, definiteUnavailable = pcall(checkJanusQuestStatus)
+    if not okStatus then
+        lastStatusText = "ĐANG THỬ QUÉT LẠI"
+        lastDetailText = "[Lỗi tạm] " .. tostring(canQuest):sub(1, 55)
+        if updateUINow then
+            updateUINow(true)
+        end
+        return
+    end
+
     lastCanQuest = canQuest
     lastStatusText = canQuest and "CÓ THỂ NHẬN NHIỆM VỤ" or "CHƯA SẴN SÀNG"
     lastDetailText = "[" .. (triggerSource or "Quét") .. "] " .. reason
+
+    if isSendingWebhook and (os.clock() - sendingWebhookSince) >= WEBHOOK_HANG_TIMEOUT then
+        isSendingWebhook = false
+        sendingWebhookSince = 0
+        lastWebhookOk = false
+        lastWebhookText = "Quá thời gian chờ HTTP (>25s), đã mở khóa thử lại"
+    end
 
     if canQuest then
         uncertainUnavailableSince = nil
@@ -902,6 +1300,7 @@ evaluateJanus = function(triggerSource)
             if (now - lastWebhookAttemptClock) >= WEBHOOK_RETRY_COOLDOWN then
                 lastWebhookAttemptClock = now
                 isSendingWebhook = true
+                sendingWebhookSince = now
                 task.spawn(asyncSendQuestWebhook)
             end
         end
@@ -1093,11 +1492,13 @@ end
 -- ============================================================================
 -- TỐI ƯU ĐỒ HỌA TỐI ĐA & DỌN MAP THỪA (TỰ CHẠY KHI KHỞI ĐỘNG)
 -- ============================================================================
-local PROTECTED_MAP_CHILDREN = {
-    Town = true,
-    ["WaterBase-Plane"] = true,
-    InvisWall = true
-}
+local pruneRuntimeBloat, runOptimizeGraphicsTask
+do
+    local PROTECTED_MAP_CHILDREN = {
+        Town = true,
+        ["WaterBase-Plane"] = true,
+        InvisWall = true
+    }
 
 local PROTECTED_WORLD_ORIGIN = {
     Locations = true,
@@ -1145,6 +1546,123 @@ end
 local function safeSetLightingCompat()
     if type(sethiddenproperty) == "function" then
         sethiddenproperty(Lighting, "Technology", Enum.Technology.Compatibility)
+    end
+end
+
+local function hideOtherCharacterVisuals(charObj)
+    if not (charObj and charObj.Parent and charObj.Name ~= LocalPlayer.Name) then
+        return 0
+    end
+    local count = 0
+    local desc = charObj:GetDescendants()
+    for j = 1, #desc do
+        local d = desc[j]
+        if d:IsA("BasePart") or d:IsA("Decal") then
+            if d.Transparency < 1 then
+                d.Transparency = 1
+                count = count + 1
+            end
+        elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Light") or d:IsA("Highlight") then
+            if d.Enabled then
+                d.Enabled = false
+            end
+        end
+    end
+    return count
+end
+
+local function handlePostEffectOrSky(item)
+    if not (item and item.Parent) then
+        return false
+    end
+    if item:IsA("PostEffect") then
+        item.Enabled = false
+        return false
+    elseif item:IsA("Atmosphere") or item:IsA("Sky") or item:IsA("Clouds") then
+        return pcall(safeDestroyInst, item)
+    end
+    return false
+end
+
+local function attachIncrementalPruners()
+    if prunersAttached then
+        return
+    end
+    prunersAttached = true
+
+    local charsFolder = workspace:FindFirstChild("Characters")
+    if charsFolder then
+        trackConn(charsFolder.ChildAdded:Connect(function(ch)
+            if running and mapOptimized and ch.Name ~= LocalPlayer.Name then
+                task.delay(1.2, hideOtherCharacterVisuals, ch)
+            end
+        end))
+    end
+
+    local worldOrigin = workspace:FindFirstChild("_WorldOrigin")
+    if worldOrigin then
+        trackConn(worldOrigin.ChildAdded:Connect(function(ch)
+            if running and mapOptimized and not PROTECTED_WORLD_ORIGIN[ch.Name] then
+                task.defer(pcall, safeDestroyInst, ch)
+            end
+        end))
+    end
+
+    local mapFolder = workspace:FindFirstChild("Map")
+    if mapFolder then
+        trackConn(mapFolder.ChildAdded:Connect(function(ch)
+            if running and mapOptimized and not PROTECTED_MAP_CHILDREN[ch.Name] then
+                task.defer(pcall, safeDestroyInst, ch)
+            end
+        end))
+    end
+
+    trackConn(workspace.ChildAdded:Connect(function(ch)
+        if running and mapOptimized and EXTRA_ISLAND_MODELS[ch.Name] then
+            task.defer(pcall, safeDestroyInst, ch)
+        end
+    end))
+
+    trackConn(Lighting.ChildAdded:Connect(function(item)
+        if running and mapOptimized then
+            task.defer(handlePostEffectOrSky, item)
+        end
+    end))
+end
+
+pruneRuntimeBloat = function()
+    if not (running and mapOptimized) then
+        return
+    end
+    local worldOrigin = workspace:FindFirstChild("_WorldOrigin")
+    if worldOrigin then
+        for _, ch in ipairs(worldOrigin:GetChildren()) do
+            if not PROTECTED_WORLD_ORIGIN[ch.Name] then
+                pcall(safeDestroyInst, ch)
+            end
+        end
+    end
+    local mapFolder = workspace:FindFirstChild("Map")
+    if mapFolder then
+        for _, ch in ipairs(mapFolder:GetChildren()) do
+            if not PROTECTED_MAP_CHILDREN[ch.Name] then
+                pcall(safeDestroyInst, ch)
+            end
+        end
+    end
+    for _, ch in ipairs(workspace:GetChildren()) do
+        if EXTRA_ISLAND_MODELS[ch.Name] then
+            pcall(safeDestroyInst, ch)
+        end
+    end
+    local charsFolder = workspace:FindFirstChild("Characters")
+    if charsFolder then
+        for _, c in ipairs(charsFolder:GetChildren()) do
+            hideOtherCharacterVisuals(c)
+        end
+    end
+    for _, item in ipairs(Lighting:GetChildren()) do
+        handlePostEffectOrSky(item)
     end
 end
 
@@ -1211,19 +1729,7 @@ local function optimizeGraphicsAndMap()
     if charsFolder then
         local otherChars = charsFolder:GetChildren()
         for i = 1, #otherChars do
-            local c = otherChars[i]
-            if c.Name ~= LocalPlayer.Name then
-                local desc = c:GetDescendants()
-                for j = 1, #desc do
-                    local d = desc[j]
-                    if d:IsA("BasePart") or d:IsA("Decal") then
-                        d.Transparency = 1
-                        tweakedCount = tweakedCount + 1
-                    elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
-                        d.Enabled = false
-                    end
-                end
-            end
+            tweakedCount = tweakedCount + hideOtherCharacterVisuals(otherChars[i])
         end
     end
 
@@ -1259,7 +1765,7 @@ local function optimizeGraphicsAndMap()
         end
     end
 
-    -- 6. Giảm Lighting, Terrain, Clouds và QualityLevel xuống mức thấp nhất
+    -- 6. Giảm Lighting, Terrain, Clouds, QualityLevel & áp dụng FPS tiết kiệm
     Lighting.GlobalShadows = false
     Lighting.FogEnd = 9e9
     Lighting.Brightness = 1
@@ -1269,11 +1775,7 @@ local function optimizeGraphicsAndMap()
 
     local lightChildren = Lighting:GetChildren()
     for i = 1, #lightChildren do
-        local item = lightChildren[i]
-        if item:IsA("PostEffect") then
-            item.Enabled = false
-        elseif item:IsA("Atmosphere") or item:IsA("Sky") or item:IsA("Clouds") then
-            pcall(safeDestroyInst, item)
+        if handlePostEffectOrSky(lightChildren[i]) then
             removedCount = removedCount + 1
         end
     end
@@ -1298,25 +1800,28 @@ local function optimizeGraphicsAndMap()
     end)
 
     mapOptimized = true
+    attachIncrementalPruners()
+    applyFpsSetting(lowFpsEnabled)
     return removedCount, tweakedCount
 end
 
-local function runOptimizeGraphicsTask()
-    if isOptimizing or not running then
-        return
-    end
-    isOptimizing = true
-    if optimizeBtnRef and optimizeBtnRef.Parent then
-        optimizeBtnRef.Text = "Đang giảm đồ họa..."
-    end
-    local removed, tweaked = optimizeGraphicsAndMap()
-    isOptimizing = false
-    if optimizeBtnRef and optimizeBtnRef.Parent then
-        optimizeBtnRef.Text = string.format("Đã giảm (-%d | %d)", removed, tweaked)
-        optimizeBtnRef.BackgroundColor3 = COLOR_BTN_OPT_DONE
-    end
-    if updateUINow then
-        updateUINow(true)
+    runOptimizeGraphicsTask = function()
+        if isOptimizing or not running then
+            return
+        end
+        isOptimizing = true
+        if optimizeBtnRef and optimizeBtnRef.Parent then
+            optimizeBtnRef.Text = "Đang giảm đồ họa..."
+        end
+        local removed, tweaked = optimizeGraphicsAndMap()
+        isOptimizing = false
+        if optimizeBtnRef and optimizeBtnRef.Parent then
+            optimizeBtnRef.Text = string.format("Đã giảm (-%d | %d)", removed, tweaked)
+            optimizeBtnRef.BackgroundColor3 = COLOR_BTN_OPT_DONE
+        end
+        if updateUINow then
+            updateUINow(true)
+        end
     end
 end
 
@@ -1353,8 +1858,8 @@ local function createUI()
 
     local mainFrame = Instance.new("Frame")
     mainFrame.Name = "MainFrame"
-    mainFrame.Size = UDim2.fromOffset(320, 338)
-    mainFrame.Position = UDim2.new(0, 14, 0.5, -169)
+    mainFrame.Size = UDim2.fromOffset(320, 382)
+    mainFrame.Position = UDim2.new(0, 14, 0.5, -191)
     mainFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
     mainFrame.BorderSizePixel = 0
     mainFrame.Active = true
@@ -1369,8 +1874,8 @@ local function createUI()
             return
         end
         local vp = cam.ViewportSize
-        if vp.Y > 0 and vp.Y < 365 then
-            uiScale.Scale = math.max(0.75, (vp.Y - 24) / 338)
+        if vp.Y > 0 and vp.Y < 405 then
+            uiScale.Scale = math.max(0.70, (vp.Y - 22) / 382)
         elseif vp.X > 0 and vp.X < 340 then
             uiScale.Scale = math.max(0.75, (vp.X - 16) / 320)
         else
@@ -1522,14 +2027,15 @@ local function createUI()
     scanInfoLabel.BackgroundTransparency = 1
     scanInfoLabel.Font = Enum.Font.GothamMedium
     scanInfoLabel.TextSize = 10
+    scanInfoLabel.TextTruncate = Enum.TextTruncate.AtEnd
     scanInfoLabel.TextXAlignment = Enum.TextXAlignment.Left
     scanInfoLabel.TextColor3 = Color3.fromRGB(130, 200, 255)
-    scanInfoLabel.Text = "Quét: 10s | AFK: 00:00:00 | Báo đợt này: CHƯA"
+    scanInfoLabel.Text = "Quét: 10s | Giờ: --:--:-- | Treo: 00:00:00 | CHƯA"
     scanInfoLabel.Parent = statusCard
 
     -- Ô Nhập Webhook
     local webhookBox = Instance.new("TextBox")
-    webhookBox.Size = UDim2.new(1, 0, 0, 26)
+    webhookBox.Size = UDim2.new(1, 0, 0, 25)
     webhookBox.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
     webhookBox.BorderSizePixel = 0
     webhookBox.Font = Enum.Font.Gotham
@@ -1549,15 +2055,17 @@ local function createUI()
 
     trackConn(webhookBox:GetPropertyChangedSignal("Text"):Connect(function()
         DISCORD_WEBHOOK_URL = webhookBox.Text
+        pendingConfigSave = true
     end))
     trackConn(webhookBox.FocusLost:Connect(function()
         DISCORD_WEBHOOK_URL = webhookBox.Text
+        pendingConfigSave = false
         saveLocalConfig()
     end))
 
     -- Ô Nhập Ping (nhiều mục cách nhau bởi /)
     local pingBox = Instance.new("TextBox")
-    pingBox.Size = UDim2.new(1, 0, 0, 26)
+    pingBox.Size = UDim2.new(1, 0, 0, 25)
     pingBox.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
     pingBox.BorderSizePixel = 0
     pingBox.Font = Enum.Font.Gotham
@@ -1577,9 +2085,11 @@ local function createUI()
 
     trackConn(pingBox:GetPropertyChangedSignal("Text"):Connect(function()
         DISCORD_PING_TARGETS = pingBox.Text
+        pendingConfigSave = true
     end))
     trackConn(pingBox.FocusLost:Connect(function()
         DISCORD_PING_TARGETS = pingBox.Text
+        pendingConfigSave = false
         saveLocalConfig()
     end))
 
@@ -1594,6 +2104,18 @@ local function createUI()
     webhookLog.Text = lastWebhookText
     webhookLog.LayoutOrder = 4
     webhookLog.Parent = body
+
+    local autoExecStatusLabel = Instance.new("TextLabel")
+    autoExecStatusLabel.Size = UDim2.new(1, 0, 0, 14)
+    autoExecStatusLabel.BackgroundTransparency = 1
+    autoExecStatusLabel.Font = Enum.Font.Gotham
+    autoExecStatusLabel.TextSize = 10
+    autoExecStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+    autoExecStatusLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    autoExecStatusLabel.TextColor3 = autoExecState.installed and COLOR_GREEN or (autoExecState.sandboxed and COLOR_YELLOW or COLOR_GRAY)
+    autoExecStatusLabel.Text = autoExecState.statusText
+    autoExecStatusLabel.LayoutOrder = 5
+    autoExecStatusLabel.Parent = body
 
     local function makeRowContainer(order, height)
         local row = Instance.new("Frame")
@@ -1624,27 +2146,28 @@ local function createUI()
         return btn
     end
 
-    local row1 = makeRowContainer(5, 28)
+    local row1 = makeRowContainer(6, 26)
     local toggleBotBtn = makeButton(row1, UDim2.new(0.5, -3, 1, 0), UDim2.fromScale(0, 0), "Bot: ĐANG BẬT", COLOR_BTN_ON)
     local testWebhookBtn = makeButton(row1, UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0), "Test Webhook", Color3.fromRGB(68, 102, 198))
 
-    local row2 = makeRowContainer(6, 28)
+    local row2 = makeRowContainer(7, 26)
     local scanNowBtn = makeButton(row2, UDim2.new(0.5, -3, 1, 0), UDim2.fromScale(0, 0), "Quét Ngay", Color3.fromRGB(72, 78, 96))
     local optimizeBtn = makeButton(row2, UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0), AUTO_OPTIMIZE_ON_START and "Đang giảm đồ họa..." or "Giảm Đồ Họa", Color3.fromRGB(185, 118, 38))
     optimizeBtnRef = optimizeBtn
 
-    local row3 = makeRowContainer(7, 28)
+    local row3 = makeRowContainer(8, 26)
     local rejoinBtn = makeButton(row3, UDim2.new(0.5, -3, 1, 0), UDim2.fromScale(0, 0), autoRejoinEnabled and "Auto Rejoin: BẬT" or "Auto Rejoin: TẮT", autoRejoinEnabled and COLOR_BTN_ON or COLOR_BTN_OFF)
     local autoExecBtn = makeButton(row3, UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0), autoExecEnabled and "Auto Exec: BẬT" or "Auto Exec: TẮT", autoExecEnabled and COLOR_BTN_ON or COLOR_BTN_OFF)
 
-    local renderBtn = makeButton(body, UDim2.new(1, 0, 0, 26), nil, "3D Render: ĐANG BẬT (Tắt để treo 24/7 siêu nhẹ)", COLOR_BTN_RENDER_ON, 8)
-    if AUTO_DISABLE_3D_RENDER then
-        render3dDisabled = true
+    local row4 = makeRowContainer(9, 26)
+    local fpsBtn = makeButton(row4, UDim2.new(0.5, -3, 1, 0), UDim2.fromScale(0, 0), lowFpsEnabled and "FPS: 15 (Siêu nhẹ)" or "FPS: Tối đa (60)", lowFpsEnabled and COLOR_BTN_ON or COLOR_BTN_RENDER_ON)
+    local copyAutoExecBtn = makeButton(row4, UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0), "Cài / Chép AutoExec", Color3.fromRGB(78, 92, 138))
+
+    local renderBtn = makeButton(body, UDim2.new(1, 0, 0, 24), nil, render3dDisabled and "3D Render: ĐANG TẮT (Siêu nhẹ GPU - Bấm để bật)" or "3D Render: ĐANG BẬT (Tắt để treo 24/7 siêu nhẹ)", render3dDisabled and COLOR_BTN_RENDER_OFF or COLOR_BTN_RENDER_ON, 10)
+    if render3dDisabled then
         pcall(function()
             RunService:Set3dRenderingEnabled(false)
         end)
-        renderBtn.Text = "3D Render: ĐANG TẮT (Siêu nhẹ GPU - Bấm để bật)"
-        renderBtn.BackgroundColor3 = COLOR_BTN_RENDER_OFF
     end
 
     -- Cache giá trị UI trước đó để tránh gán Property lặp gây tốn CPU/bridge
@@ -1653,6 +2176,7 @@ local function createUI()
     local prevPosText
     local prevScanText
     local prevWebhookText, prevWebhookOk
+    local prevAutoExecText
 
     updateUINow = function(force)
         if not running or minimized or not screenGui.Parent then
@@ -1701,8 +2225,9 @@ local function createUI()
         end
 
         local targetScanText = string.format(
-            "Quét: %ds | AFK: %s | Báo đợt này: %s",
+            "Quét: %ds | Giờ: %s | Treo: %s | %s",
             math.max(0, math.ceil(nextScanCountdown)),
+            extTime.format(false),
             formatDuration(os.clock() - startClock),
             hasNotifiedCurrentSpawn and "RỒI" or "CHƯA"
         )
@@ -1725,12 +2250,17 @@ local function createUI()
                 webhookLog.TextColor3 = COLOR_GRAY
             end
         end
+        if force or autoExecState.statusText ~= prevAutoExecText then
+            prevAutoExecText = autoExecState.statusText
+            autoExecStatusLabel.Text = autoExecState.statusText
+            autoExecStatusLabel.TextColor3 = autoExecState.installed and COLOR_GREEN or (autoExecState.sandboxed and COLOR_YELLOW or COLOR_GRAY)
+        end
     end
 
     trackConn(minBtn.MouseButton1Click:Connect(function()
         minimized = not minimized
         body.Visible = not minimized
-        mainFrame.Size = minimized and UDim2.fromOffset(320, 30) or UDim2.fromOffset(320, 338)
+        mainFrame.Size = minimized and UDim2.fromOffset(320, 30) or UDim2.fromOffset(320, 382)
         minBtn.Text = minimized and "+" or "-"
         if not minimized then
             updateUINow(true)
@@ -1759,6 +2289,7 @@ local function createUI()
         isTestingWebhook = true
         DISCORD_WEBHOOK_URL = webhookBox.Text
         DISCORD_PING_TARGETS = pingBox.Text
+        pendingConfigSave = false
         saveLocalConfig()
         testWebhookBtn.Text = "Đang gửi..."
         task.spawn(function()
@@ -1789,7 +2320,42 @@ local function createUI()
         autoExecEnabled = not autoExecEnabled
         autoExecBtn.Text = autoExecEnabled and "Auto Exec: BẬT" or "Auto Exec: TẮT"
         autoExecBtn.BackgroundColor3 = autoExecEnabled and COLOR_BTN_ON or COLOR_BTN_OFF
+        installAutoExecFile()
         saveLocalConfig()
+        updateUINow(true)
+    end))
+
+    trackConn(fpsBtn.MouseButton1Click:Connect(function()
+        lowFpsEnabled = not lowFpsEnabled
+        local okFps = applyFpsSetting(lowFpsEnabled)
+        if okFps then
+            fpsBtn.Text = lowFpsEnabled and "FPS: 15 (Siêu nhẹ)" or "FPS: Tối đa (60)"
+        else
+            fpsBtn.Text = "FPS Cap: K.hỗ trợ"
+        end
+        fpsBtn.BackgroundColor3 = lowFpsEnabled and COLOR_BTN_ON or COLOR_BTN_RENDER_ON
+        saveLocalConfig()
+    end))
+
+    trackConn(copyAutoExecBtn.MouseButton1Click:Connect(function()
+        DISCORD_WEBHOOK_URL = webhookBox.Text
+        DISCORD_PING_TARGETS = pingBox.Text
+        saveLocalConfig()
+        local okInst = installAutoExecFile()
+        local okClip = copyTextToClipboard(buildAutoExecLoaderCode(true))
+        if okInst then
+            copyAutoExecBtn.Text = "Đã cài AutoExec!"
+        elseif okClip then
+            copyAutoExecBtn.Text = "Đã chép vào Clipboard!"
+        else
+            copyAutoExecBtn.Text = "Đã lưu Workspace/"
+        end
+        updateUINow(true)
+        task.delay(2.5, function()
+            if running and copyAutoExecBtn.Parent then
+                copyAutoExecBtn.Text = "Cài / Chép AutoExec"
+            end
+        end)
     end))
 
     trackConn(renderBtn.MouseButton1Click:Connect(function()
@@ -1804,6 +2370,7 @@ local function createUI()
             renderBtn.Text = "3D Render: ĐANG BẬT (Tắt để treo 24/7 siêu nhẹ)"
             renderBtn.BackgroundColor3 = COLOR_BTN_RENDER_ON
         end
+        saveLocalConfig()
     end))
 
     local function destroyAll()
@@ -1825,6 +2392,7 @@ local function createUI()
             remotesWatcherConn:Disconnect()
             remotesWatcherConn = nil
         end
+        applyFpsSetting(false)
         pcall(function()
             RunService:Set3dRenderingEnabled(true)
         end)
@@ -1844,9 +2412,14 @@ local function createUI()
 end
 
 -- ============================================================================
--- KHỞI CHẠY HỆ THỐNG (TỰ ĐỌC CONFIG, TỰ GIẢM ĐỒ HỌA, TỰ REJOIN & AUTO-EXEC)
+-- KHỞI CHẠY HỆ THỐNG (TỰ ĐỌC CONFIG, ĐỒNG BỘ GIỜ NGOÀI, TỰ CÀI AUTOEXEC & REJOIN)
 -- ============================================================================
 loadLocalConfig()
+if autoExecEnabled then
+    pcall(installAutoExecFile)
+end
+applyFpsSetting(lowFpsEnabled)
+task.spawn(extTime.sync, true)
 createUI()
 attachRejoinAndAutoExecListeners()
 attachPassiveListeners()
@@ -1868,8 +2441,52 @@ if AUTO_OPTIMIZE_ON_START then
         if not running then
             return
         end
-        runOptimizeGraphicsTask()
+        pcall(runOptimizeGraphicsTask)
     end)
+end
+
+local function runMonitorTick()
+    if pendingConfigSave then
+        pendingConfigSave = false
+        saveLocalConfig()
+    end
+
+    -- Kiểm tra dự phòng nếu bị ngắt kết nối mà sự kiện Prompt không kích hoạt kịp
+    if autoRejoinEnabled and not isRejoining then
+        local okErr, errCode = pcall(function()
+            return GuiService:GetErrorCode()
+        end)
+        if okErr and errCode ~= nil and errCode ~= Enum.ConnectionError.OK then
+            scheduleAutoRejoin("ConnectionError: " .. tostring(errCode))
+            return
+        end
+    end
+
+    if botEnabled and not isRejoining then
+        if not isFlying then
+            ensureFlyStarted()
+        end
+
+        nextAntiAfkCountdown = nextAntiAfkCountdown - 1
+        if nextAntiAfkCountdown <= 0 then
+            nextAntiAfkCountdown = ANTI_AFK_INTERVAL
+            pulseAntiAfk()
+        end
+
+        nextScanCountdown = nextScanCountdown - 1
+        if nextScanCountdown <= 0 then
+            nextScanCountdown = SCAN_INTERVAL_SECONDS
+            evaluateJanus("Quét 10s")
+        end
+
+        nextJanitorCountdown = nextJanitorCountdown - 1
+        if nextJanitorCountdown <= 0 then
+            nextJanitorCountdown = JANITOR_INTERVAL_SECONDS
+            pruneRuntimeBloat()
+        end
+    end
+
+    updateUINow(false)
 end
 
 task.spawn(function()
@@ -1878,25 +2495,9 @@ task.spawn(function()
         if not running then
             break
         end
-
-        if botEnabled and not isRejoining then
-            if not isFlying then
-                ensureFlyStarted()
-            end
-
-            nextAntiAfkCountdown = nextAntiAfkCountdown - 1
-            if nextAntiAfkCountdown <= 0 then
-                nextAntiAfkCountdown = ANTI_AFK_INTERVAL
-                pulseAntiAfk()
-            end
-
-            nextScanCountdown = nextScanCountdown - 1
-            if nextScanCountdown <= 0 then
-                nextScanCountdown = SCAN_INTERVAL_SECONDS
-                evaluateJanus("Quét 10s")
-            end
+        local okTick, errTick = pcall(runMonitorTick)
+        if not okTick then
+            lastDetailText = "[Khôi phục vòng lặp] " .. tostring(errTick):sub(1, 55)
         end
-
-        updateUINow(false)
     end
 end)
