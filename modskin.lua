@@ -40,12 +40,12 @@ local worldOrigin = workspace:WaitForChild("_WorldOrigin")
 -- CẤU HÌNH & DANH SÁCH 20 MÀU (5 MÀU x 4 LOẠI VŨ KHÍ - KHÔNG TRÙNG NHAU)
 -- ============================================================================
 local ACTIVE_WINDOW_SECONDS = 20     -- Giữ theo dõi chiêu/linh hồn sinh ra muộn tới 20s
-local SWEEP_HOLD_SECONDS = 5.0       -- Thời gian giữ màu chống Tween/PlaySchemes/Heartbeat gốc đè lại cho từng VFX vừa sinh
-local MAX_SWEEP_ITEMS = 4000         -- Sức chứa lớn cho Portal Dimension / Dragonstorm / Control / Dragon
-local MAX_DISTANCE_FROM_CHAR = 2600  -- Phủ tới 2500+ studs cho chuỗi Portal XWorldChain & chiêu tầm xa
+local SWEEP_HOLD_SECONDS = 4.5       -- Thời gian giữ màu (ColorLock giữ trực tiếp bằng event, sweep nhẹ 8Hz chỉ lo lớp phụ)
+local MAX_SWEEP_ITEMS = 1200         -- Trần hợp lý tránh quét dư thừa làm tụt FPS
+local MAX_DISTANCE_FROM_CHAR = 2600
 local CAST_COOLDOWN_SECONDS = 0.08
-local SKILL_FX_COOLDOWN = 0.025
-local MAX_ACTIVE_ENHANCEMENTS = 28   -- Đủ khe cho chiêu nhiều mảnh mà không làm hụt chiêu kế tiếp
+local SKILL_FX_COOLDOWN = 0.06
+local MAX_ACTIVE_ENHANCEMENTS = 8    -- Tối ưu GPU/fill-rate cho trái nhiều mảnh (Pain, Dragon...)
 
 local WEAPON_ORDER = { "Sword", "Gun", "Fruit", "Melee", "Race" }
 local WEAPON_LABELS = {
@@ -1875,7 +1875,7 @@ do
                             local isDummy = not slot.Visible or (slotImg and slotImg.Image == "" and not origImgMeta[slotImg] and (not slotTitle or slotTitle.Text == ""))
                             local comp = (not isDummy and type(itemName) == "string" and itemName ~= "") and resolveComp(itemName, nil) or nil
                             applyRealIconColor(slotImg, comp, itemName, itemName and toolMap[itemName] or nil)
-                            applySlotTitleColor(slotTitle, comp)
+                            applySlotTitleColor(slotTitle, (comp and comp.category ~= "Race") and comp or nil)
                             tintAuxIcon(slot:FindFirstChild("Border"), comp and comp.primary:Lerp(Color3.new(1, 1, 1), 0.14) or nil, tplAuxDefaults.Border)
                             tintAuxIcon(slot:FindFirstChild("InnerGlow"), comp and comp.primary or nil, tplAuxDefaults.InnerGlow)
                             tintAuxIcon(slot:FindFirstChild("OutterGlow"), comp and comp.accent or nil, tplAuxDefaults.OutterGlow)
@@ -1947,15 +1947,30 @@ do
         end
     end
 
+    local lastIconSyncAt = 0
     queueIconSync = function()
         if syncQueued or not running then
             return
         end
         syncQueued = true
-        task.defer(function()
-            syncQueued = false
-            syncAllInventoryIcons()
-        end)
+        local elapsed = os.clock() - lastIconSyncAt
+        if elapsed < 0.08 then
+            task.delay(0.08 - elapsed, function()
+                syncQueued = false
+                if running then
+                    lastIconSyncAt = os.clock()
+                    syncAllInventoryIcons()
+                end
+            end)
+        else
+            task.defer(function()
+                syncQueued = false
+                if running then
+                    lastIconSyncAt = os.clock()
+                    syncAllInventoryIcons()
+                end
+            end)
+        end
     end
 end
 
@@ -2153,24 +2168,32 @@ local function applyCompiledColor(inst, comp)
     local role = getInstanceRole(inst)
     local nextRole = (role % 3) + 1
     if inst:IsA("BasePart") then
-        if inst:IsA("UnionOperation") then
+        if inst:IsA("UnionOperation") and not inst.UsePartColor then
             inst.UsePartColor = true
         end
-        if inst:IsA("MeshPart") and isSafeToStripMesh(inst) then
+        if inst:IsA("MeshPart") and inst.TextureID ~= "" and isSafeToStripMesh(inst) then
             pcall(safeClearMeshPartTex, inst)
         end
-        -- Phối hợp 3 màu hài hòa (giữ RGB trong [0,1] an toàn cho Part_Icles / Control / ColorEncoder)
-        inst.Color = comp.slots[(inst.Material == Enum.Material.Neon) and nextRole or role]
+        -- Phối hợp 3 màu hài hòa (chỉ gán khi màu thực sự khác để tránh dirty render buffer)
+        local tgtCol = comp.slots[(inst.Material == Enum.Material.Neon) and nextRole or role]
+        if inst.Color ~= tgtCol then
+            inst.Color = tgtCol
+        end
     elseif inst:IsA("SurfaceAppearance") then
         pcall(safeSetSAColor, inst, comp.slots[role])
         pcall(safeSetSAEmissive, inst, comp.slots[nextRole])
     elseif inst:IsA("SpecialMesh") or inst:IsA("FileMesh") then
-        if stripPartTextures and isSafeToStripMesh(inst.Parent) then
+        if stripPartTextures and inst.TextureId ~= "" and isSafeToStripMesh(inst.Parent) then
             pcall(safeClearSpecialMeshTex, inst)
         end
-        inst.VertexColor = comp.vecSlots[role]
+        local tgtVec = comp.vecSlots[role]
+        if inst.VertexColor ~= tgtVec then
+            inst.VertexColor = tgtVec
+        end
     elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") then
-        inst.Color = comp.seqSet[role]
+        if inst.Color ~= comp.seqSet[role] then
+            inst.Color = comp.seqSet[role]
+        end
         local needBrightBoost = math.abs((comp.whiteScale or 1) - 1) > 0.04
             or math.abs(comp.brightness or 0) > 0.04
             or math.abs((comp.contrast or 1) - 1) > 0.04
@@ -2180,17 +2203,24 @@ local function applyCompiledColor(inst, comp)
             end
             local origBr = origFxBrightness[inst] or 1
             if origBr > 0.01 then
-                local effBr = origBr * (comp.whiteScale or 1) * (0.85 + 0.15 * (comp.lightMult or 1))
-                inst.Brightness = math.clamp(effBr, 0.25, 6)
+                local effBr = math.clamp(origBr * (comp.whiteScale or 1) * (0.85 + 0.15 * (comp.lightMult or 1)), 0.25, 6)
+                if math.abs(inst.Brightness - effBr) > 0.01 then
+                    inst.Brightness = effBr
+                end
             end
         end
         if comp.whiteness and comp.whiteness > 0.05 then
             if origFxLightEmission[inst] == nil then
                 origFxLightEmission[inst] = inst.LightEmission
             end
-            inst.LightEmission = math.max(origFxLightEmission[inst] or 0, math.clamp(0.45 + comp.whiteness * 0.55, 0, 1))
+            local tgtLe = math.max(origFxLightEmission[inst] or 0, math.clamp(0.45 + comp.whiteness * 0.55, 0, 1))
+            if math.abs(inst.LightEmission - tgtLe) > 0.01 then
+                inst.LightEmission = tgtLe
+            end
         elseif origFxLightEmission[inst] ~= nil then
-            inst.LightEmission = origFxLightEmission[inst]
+            if math.abs(inst.LightEmission - origFxLightEmission[inst]) > 0.01 then
+                inst.LightEmission = origFxLightEmission[inst]
+            end
         end
     elseif inst:IsA("UIGradient") then
         inst.Color = comp.seqSet[role]
@@ -2439,6 +2469,7 @@ end
 
 local fxOwner = {}
 
+local lastSweepPassClock = 0
 local function runSharedSweepLoop()
     while running and (#sweepInsts > 0 or #pendingDestroy > 0 or #fxAnchors > 0 or os.clock() <= pooledWatchUntil) do
         RunService.RenderStepped:Wait()
@@ -2454,53 +2485,59 @@ local function runSharedSweepLoop()
         end
 
         local now = os.clock()
-        if now <= pooledWatchUntil and lastCastCategory and lastCastCompiled and scanPooledPartsNearPlayer and (now - lastPooledScanClock) >= 0.04 then
+        if now <= pooledWatchUntil and lastCastCategory and lastCastCompiled and scanPooledPartsNearPlayer and (now - lastPooledScanClock) >= 0.05 then
             lastPooledScanClock = now
             scanPooledPartsNearPlayer(lastCastCategory, lastCastCompiled)
         end
 
-        for part in pairs(pooledParts) do
-            if part and part.Parent and pooledPartOwnerCat[part] ~= nil then
-                local pos = part.Position
-                if math.abs(pos.Y) >= 5e4 or math.abs(pos.X) >= 5e4 or math.abs(pos.Z) >= 5e4 then
-                    coloredObjects[part] = nil
-                    for _, d in ipairs(part:GetDescendants()) do
-                        coloredObjects[d] = nil
-                        if fxOwner.detachColorLock then
-                            fxOwner.detachColorLock(d)
+        if (now - lastSweepPassClock) >= 0.12 then
+            lastSweepPassClock = now
+            for part in pairs(pooledParts) do
+                if part and part.Parent and pooledPartOwnerCat[part] ~= nil then
+                    local pos = part.Position
+                    if math.abs(pos.Y) >= 5e4 or math.abs(pos.X) >= 5e4 or math.abs(pos.Z) >= 5e4 then
+                        coloredObjects[part] = nil
+                        for _, d in ipairs(part:GetDescendants()) do
+                            coloredObjects[d] = nil
+                            if fxOwner.detachColorLock then
+                                fxOwner.detachColorLock(d)
+                            end
                         end
+                        if fxOwner.detachColorLock then
+                            fxOwner.detachColorLock(part)
+                        end
+                        pooledPartOwnerCat[part] = nil
                     end
-                    if fxOwner.detachColorLock then
-                        fxOwner.detachColorLock(part)
-                    end
-                    pooledPartOwnerCat[part] = nil
                 end
             end
-        end
 
-        local i = 1
-        while i <= #sweepInsts do
-            local inst = sweepInsts[i]
-            local isPooledHidden = pooledPartOwnerCat[inst] ~= nil and inst:IsA("BasePart")
-                and (math.abs(inst.Position.Y) >= 5e4 or math.abs(inst.Position.X) >= 5e4 or math.abs(inst.Position.Z) >= 5e4)
-            if not (inst and inst.Parent) or now > sweepExpires[i] or isPooledHidden then
-                if fxOwner.detachColorLock then
-                    fxOwner.detachColorLock(inst)
+            local i = 1
+            while i <= #sweepInsts do
+                local inst = sweepInsts[i]
+                local isPooledHidden = pooledPartOwnerCat[inst] ~= nil and inst:IsA("BasePart")
+                    and (math.abs(inst.Position.Y) >= 5e4 or math.abs(inst.Position.X) >= 5e4 or math.abs(inst.Position.Z) >= 5e4)
+                if not (inst and inst.Parent) or now > sweepExpires[i] or isPooledHidden then
+                    if fxOwner.detachColorLock then
+                        fxOwner.detachColorLock(inst)
+                    end
+                    if isPooledHidden then
+                        coloredObjects[inst] = nil
+                        pooledPartOwnerCat[inst] = nil
+                    end
+                    local last = #sweepInsts
+                    sweepInsts[i] = sweepInsts[last]
+                    sweepComps[i] = sweepComps[last]
+                    sweepExpires[i] = sweepExpires[last]
+                    sweepInsts[last] = nil
+                    sweepComps[last] = nil
+                    sweepExpires[last] = nil
+                else
+                    -- Đối tượng đã có ColorLock (event-driven) không cần ghi đè lại mỗi chu kỳ nếu không thay đổi
+                    if not (fxOwner.hasColorLock and fxOwner.hasColorLock(inst)) then
+                        pcall(applyCompiledColor, inst, sweepComps[i])
+                    end
+                    i = i + 1
                 end
-                if isPooledHidden then
-                    coloredObjects[inst] = nil
-                    pooledPartOwnerCat[inst] = nil
-                end
-                local last = #sweepInsts
-                sweepInsts[i] = sweepInsts[last]
-                sweepComps[i] = sweepComps[last]
-                sweepExpires[i] = sweepExpires[last]
-                sweepInsts[last] = nil
-                sweepComps[last] = nil
-                sweepExpires[last] = nil
-            else
-                pcall(applyCompiledColor, inst, sweepComps[i])
-                i = i + 1
             end
         end
 
@@ -2558,7 +2595,7 @@ end
 
 local sweepCursor = 1
 local function addSweepTarget(inst, comp, holdSeconds)
-    local exp = os.clock() + math.max(holdSeconds or SWEEP_HOLD_SECONDS, 6.2)
+    local exp = os.clock() + math.max(holdSeconds or SWEEP_HOLD_SECONDS, 3.0)
     if #sweepInsts < MAX_SWEEP_ITEMS then
         local idx = #sweepInsts + 1
         sweepInsts[idx] = inst
@@ -2699,6 +2736,9 @@ local function isMovementSuppressedForSpawn(inst, root, isOwnGhost, isCharChild,
     if isOwnGhost or hasInferredCat or (fxOwner.hasRecentBindableForInst and fxOwner.hasRecentBindableForInst(inst)) then
         return false
     end
+    if (fxOwner.isAnyLocalToolHolding and fxOwner.isAnyLocalToolHolding()) or (os.clock() - lastSkillTriggerClock) <= 0.55 then
+        return false
+    end
     local now = os.clock()
     local isDodgeFlag = (globalState and globalState.Dodging == true)
     local isRecentMove = (now - lastMovementClock) <= 0.38
@@ -2781,6 +2821,16 @@ local function enhanceSkillSpawnPart(part, comp)
     if isMovementDashOrGeppo(part) then
         return
     end
+    if part.Transparency >= 0.92 or BODY_PART_NAMES[part.Name] then
+        return
+    end
+    local pName = part.Name
+    if pName == "AlignMover" or pName == "WeldPart" or pName == "CameraFocus" or pName == "RootPart" or pName:find("Ghost", 1, true) then
+        return
+    end
+    if part:FindFirstAncestor("Ghost1") or part:FindFirstAncestor("Ghost2") or part:FindFirstAncestor("Ghost3") then
+        return
+    end
 
     local now = os.clock()
     if enhancedParts[part] and now < enhancedParts[part] then
@@ -2791,8 +2841,7 @@ local function enhanceSkillSpawnPart(part, comp)
     end
     local szCheck = part.Size
     local preMax = math.max(szCheck.X, szCheck.Y, szCheck.Z)
-    -- Khi đang đông mảnh vỡ đá nhỏ, nhường slot cho part chiêu lớn hơn
-    if activeFxCount >= 12 and preMax < 1.1 and part.Transparency < 0.9 then
+    if preMax < 0.7 or (activeFxCount >= 4 and preMax < 1.35) then
         return
     end
 
@@ -2800,8 +2849,7 @@ local function enhanceSkillSpawnPart(part, comp)
     enhancedParts[part] = now + 2.5
     activeFxCount = activeFxCount + 1
 
-    -- Dùng task.defer + Part neo độc lập (ModSkinFxNode) trong _WorldOrigin
-    -- Tuyệt đối KHÔNG gắn thêm child nào vào part gốc để tránh script game (:GetChildren() -> :Emit()) bị lỗi hoặc mất chiêu
+    -- Dùng task.defer + Part neo gọn nhẹ (1 Trail + 2 burst nhẹ, bỏ PointLight & emitter liên tục để tối ưu FPS)
     task.defer(function()
         if not (running and impactDetailsEnabled and part and part.Parent) then
             if activeFxCount > 0 then
@@ -2821,8 +2869,8 @@ local function enhanceSkillSpawnPart(part, comp)
         end
 
         local maxDim = math.max(partSize.X, partSize.Y, partSize.Z)
-        local baseScale = math.clamp(maxDim * 0.36, 1.15, 3.6)
-        local trailHalf = math.clamp(baseScale * 0.45, 0.55, 1.75)
+        local baseScale = math.clamp(maxDim * 0.36, 1.15, 3.2)
+        local trailHalf = math.clamp(baseScale * 0.42, 0.50, 1.50)
         local fxEmissive = comp.lightEmission or 0.9
         local fxBright = comp.whiteScale or 1
 
@@ -2862,7 +2910,7 @@ local function enhanceSkillSpawnPart(part, comp)
         trail.LightEmission = fxEmissive
         trail.LightInfluence = 0
         trail.Brightness = 1.15 * fxBright
-        trail.Lifetime = 0.22
+        trail.Lifetime = 0.20
         trail.MinLength = 0.22
         coloredObjects[trail] = comp
 
@@ -2870,34 +2918,10 @@ local function enhanceSkillSpawnPart(part, comp)
         attB.Parent = fxNode
         trail.Parent = fxNode
 
-        -- 2. Nhịp dồn dập trực tiếp trên tâm chiêu thức (tuyệt đối không gắn lên người chơi / part gốc)
+        -- 2. Nhịp chớp gọn tại tâm chiêu (1 Wave + 1 Streak burst, không Rate liên tục / PointLight)
         local fxAtt = Instance.new("Attachment")
         fxAtt.Name = "ModSkinFxAttCore"
         coloredObjects[fxAtt] = comp
-
-        local aura = Instance.new("ParticleEmitter")
-        aura.Name = "ModSkinFxAura"
-        aura.Texture = FX_TEX_AURA
-        aura.Color = comp.seqCycle
-        aura.LightEmission = fxEmissive
-        aura.LightInfluence = 0
-        aura.Brightness = 1.15 * fxBright
-        aura.LockedToPart = true
-        aura.Orientation = Enum.ParticleOrientation.FacingCamera
-        aura.Size = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, baseScale * 0.45),
-            NumberSequenceKeypoint.new(0.32, baseScale * 1.35),
-            NumberSequenceKeypoint.new(1, baseScale * 0.12)
-        })
-        aura.Transparency = FX_AURA_ALPHA
-        aura.Lifetime = NumberRange.new(0.18, 0.30)
-        aura.Speed = NumberRange.new(0.5, 2.5)
-        aura.Rotation = NumberRange.new(0, 360)
-        aura.RotSpeed = NumberRange.new(-140, 140)
-        aura.Rate = 0
-        aura.Enabled = false
-        coloredObjects[aura] = comp
-        aura.Parent = fxAtt
 
         local wave = Instance.new("ParticleEmitter")
         wave.Name = "ModSkinFxWave"
@@ -2905,49 +2929,24 @@ local function enhanceSkillSpawnPart(part, comp)
         wave.Color = comp.seqReverse
         wave.LightEmission = 1
         wave.LightInfluence = 0
-        wave.Brightness = 1.25 * fxBright
+        wave.Brightness = 1.20 * fxBright
         wave.LockedToPart = true
         wave.Orientation = Enum.ParticleOrientation.FacingCamera
         wave.Size = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, baseScale * 0.32),
-            NumberSequenceKeypoint.new(0.32, baseScale * 1.80),
-            NumberSequenceKeypoint.new(1, baseScale * 2.75)
+            NumberSequenceKeypoint.new(0, baseScale * 0.30),
+            NumberSequenceKeypoint.new(0.32, baseScale * 1.65),
+            NumberSequenceKeypoint.new(1, baseScale * 2.45)
         })
         wave.Transparency = FX_WAVE_ALPHA
-        wave.Lifetime = NumberRange.new(0.16, 0.24)
+        wave.Lifetime = NumberRange.new(0.15, 0.22)
         wave.Speed = NumberRange.new(0, 0)
         wave.Rotation = NumberRange.new(0, 360)
-        wave.RotSpeed = NumberRange.new(220, 320)
+        wave.RotSpeed = NumberRange.new(200, 300)
         wave.Rate = 0
         wave.Enabled = false
         coloredObjects[wave] = comp
         wave.Parent = fxAtt
 
-        local sparks = Instance.new("ParticleEmitter")
-        sparks.Name = "ModSkinFxSparks"
-        sparks.Texture = FX_TEX_SPARK
-        sparks.Color = comp.seqBlend
-        sparks.LightEmission = 1
-        sparks.LightInfluence = 0
-        sparks.Brightness = 1.35 * fxBright
-        sparks.LockedToPart = false
-        sparks.Orientation = Enum.ParticleOrientation.FacingCamera
-        sparks.Size = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.12),
-            NumberSequenceKeypoint.new(0.2, math.clamp(baseScale * 0.28, 0.28, 0.80)),
-            NumberSequenceKeypoint.new(1, 0)
-        })
-        sparks.Transparency = FX_SPARK_ALPHA
-        sparks.Lifetime = NumberRange.new(0.20, 0.34)
-        sparks.Speed = NumberRange.new(7, 17)
-        sparks.SpreadAngle = Vector2.new(180, 180)
-        sparks.Drag = 4.5
-        sparks.Rate = 0
-        sparks.Enabled = false
-        coloredObjects[sparks] = comp
-        sparks.Parent = fxAtt
-
-        -- Vệt tốc độ VelocityParallel kéo sắc theo hướng xé gió của chiêu
         local streak = Instance.new("ParticleEmitter")
         streak.Name = "ModSkinFxStreak"
         streak.Texture = FX_TEX_TRAIL
@@ -2958,13 +2957,13 @@ local function enhanceSkillSpawnPart(part, comp)
         streak.LockedToPart = false
         streak.Orientation = Enum.ParticleOrientation.VelocityParallel
         streak.Size = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, math.clamp(baseScale * 0.22, 0.20, 0.65)),
-            NumberSequenceKeypoint.new(0.45, math.clamp(baseScale * 0.14, 0.12, 0.42)),
+            NumberSequenceKeypoint.new(0, math.clamp(baseScale * 0.22, 0.20, 0.60)),
+            NumberSequenceKeypoint.new(0.45, math.clamp(baseScale * 0.14, 0.12, 0.38)),
             NumberSequenceKeypoint.new(1, 0)
         })
         streak.Transparency = FX_SPARK_ALPHA
-        streak.Lifetime = NumberRange.new(0.12, 0.20)
-        streak.Speed = NumberRange.new(18, 34)
+        streak.Lifetime = NumberRange.new(0.12, 0.18)
+        streak.Speed = NumberRange.new(18, 32)
         streak.SpreadAngle = Vector2.new(180, 180)
         streak.Drag = 3.2
         streak.Rate = 0
@@ -2972,78 +2971,49 @@ local function enhanceSkillSpawnPart(part, comp)
         coloredObjects[streak] = comp
         streak.Parent = fxAtt
 
-        -- Luồng hạt cuốn liên tục trong 0.36s tạo cảm giác dồn dập khi chiêu đang lao đi
-        local wake = Instance.new("ParticleEmitter")
-        wake.Name = "ModSkinFxWake"
-        wake.Texture = FX_TEX_SPARK
-        wake.Color = comp.seqBlend
-        wake.LightEmission = fxEmissive
-        wake.LightInfluence = 0
-        wake.Brightness = 1.20 * fxBright
-        wake.LockedToPart = false
-        wake.Orientation = Enum.ParticleOrientation.VelocityParallel
-        wake.Size = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, math.clamp(baseScale * 0.18, 0.16, 0.52)),
-            NumberSequenceKeypoint.new(1, 0)
-        })
-        wake.Transparency = FX_SPARK_ALPHA
-        wake.Lifetime = NumberRange.new(0.14, 0.22)
-        wake.Speed = NumberRange.new(4, 11)
-        wake.SpreadAngle = Vector2.new(180, 180)
-        wake.Drag = 4
-        wake.Rate = 28
-        wake.Enabled = true
-        coloredObjects[wake] = comp
-        wake.Parent = fxAtt
-
         fxAtt.Parent = fxNode
-
-        -- 3. Ánh sáng nhịp chớp nhanh tại chiêu
-        local pl = Instance.new("PointLight")
-        pl.Name = "ModSkinFxLight"
-        pl.Color = comp.accent
-        pl.Range = math.clamp(baseScale * 6, 10, 24)
-        pl.Brightness = 1.40 * (comp.lightMult or 1)
-        coloredObjects[pl] = comp
-        pl.Parent = fxNode
-        TweenService:Create(pl, TWEEN_GLOW_FADE, { Brightness = 0 }):Play()
-
         fxNode.Parent = worldOrigin
         fxAnchors[#fxAnchors + 1] = {
             node = fxNode,
             target = part,
-            expire = os.clock() + 0.55,
+            expire = os.clock() + 0.48,
             counted = true
         }
         ensureSweepLoop()
 
-        -- Nhịp dồn dập 3 beat (0.00s -> 0.07s -> 0.14s) bám theo chiêu khi còn tồn tại
-        aura:Emit(2)
         wave:Emit(1)
-        sparks:Emit(4)
-        streak:Emit(5)
+        streak:Emit(4)
 
-        task.delay(0.07, function()
-            if running and fxNode.Parent and part.Parent then
-                aura:Emit(2)
-                wave:Emit(1)
-                streak:Emit(6)
-            end
-        end)
-        task.delay(0.14, function()
+        task.delay(0.08, function()
             if running and fxNode.Parent and part.Parent then
                 wave:Emit(1)
-                sparks:Emit(5)
                 streak:Emit(4)
-            end
-        end)
-        task.delay(0.36, function()
-            if wake.Parent then
-                wake.Enabled = false
             end
         end)
     end)
 end
+
+local PORTAL_GLOBAL_NAMES = {
+    VArenaDimension = true,
+    XWorldParticles = true,
+    XWorldChain = true,
+    XPortalSurround = true,
+    XSpikes = true,
+    VPortal = true,
+    CPortal = true,
+    Portal = true,
+    StagePart = true,
+    SpaceAtmosphere = true,
+    PortalXColor = true,
+    PortalVColorContrast = true,
+    PortalVColorFlash = true,
+    PortalWaveBloom = true,
+    PortalChainAttachment = true,
+    PortalChainAttachment0 = true,
+    PortalChainAttachment1 = true,
+    PortalChainBeam = true,
+    XAura = true
+}
 
 -- ============================================================================
 -- BỘ LỌC QUYỀN SỞ HỮU LOCALPLAYER (CHỈ ĐỔI MÀU CHIÊU DO NGƯỜI DÙNG SCRIPT TUNG)
@@ -3068,7 +3038,16 @@ do
     local lockedComps = setmetatable({}, { __mode = "k" })
     local lockApplying = setmetatable({}, { __mode = "k" })
     local lockedInstList = {}
+    local lockedCursor = 1
     local grabWatchConns = setmetatable({}, { __mode = "k" })
+    local preSyncedInst = setmetatable({}, { __mode = "k" })
+    local originWatchConns = setmetatable({}, { __mode = "k" })
+    local holdingConns = setmetatable({}, { __mode = "k" })
+    local activeHoldBools = setmetatable({}, { __mode = "k" })
+    local lastHoldingTrueAt = 0
+    local cachedOtherHrps = {}
+    local cachedOtherHrpsAt = 0
+    local emberConn = nil
 
     local PERSISTENT_POOL_NAMES = {
         Part_IclesPooled = true,
@@ -3195,6 +3174,24 @@ do
         return nil
     end
 
+    local function refreshOtherHrps(now)
+        if (now - cachedOtherHrpsAt) <= 0.15 then
+            return cachedOtherHrps
+        end
+        cachedOtherHrpsAt = now
+        table.clear(cachedOtherHrps)
+        for _, pl in ipairs(PlayersSvc:GetPlayers()) do
+            if pl ~= LocalPlayer then
+                local ch = pl.Character
+                local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    cachedOtherHrps[#cachedOtherHrps + 1] = hrp
+                end
+            end
+        end
+        return cachedOtherHrps
+    end
+
     local function getDistancesForPos(pos)
         local dLocal, dOtherMin = nil, nil
         local _, lRoot = getCharRoot()
@@ -3202,14 +3199,13 @@ do
             dLocal = (pos - lRoot.Position).Magnitude
         end
         if pos then
-            for _, pl in ipairs(PlayersSvc:GetPlayers()) do
-                if pl ~= LocalPlayer and pl.Character then
-                    local hrp = pl.Character:FindFirstChild("HumanoidRootPart")
-                    if hrp then
-                        local d = (pos - hrp.Position).Magnitude
-                        if not dOtherMin or d < dOtherMin then
-                            dOtherMin = d
-                        end
+            local hrps = refreshOtherHrps(os.clock())
+            for i = 1, #hrps do
+                local hrp = hrps[i]
+                if hrp.Parent then
+                    local d = (pos - hrp.Position).Magnitude
+                    if not dOtherMin or d < dOtherMin then
+                        dOtherMin = d
                     end
                 end
             end
@@ -3317,13 +3313,19 @@ do
         if colorLockConns[inst] then
             return
         end
-        if #lockedInstList >= 700 then
-            local old = table.remove(lockedInstList, 1)
+        if #lockedInstList < 800 then
+            lockedInstList[#lockedInstList + 1] = inst
+        else
+            if lockedCursor > 800 or lockedCursor < 1 then
+                lockedCursor = 1
+            end
+            local old = lockedInstList[lockedCursor]
             if old and old ~= inst then
                 fxOwner.detachColorLock(old)
             end
+            lockedInstList[lockedCursor] = inst
+            lockedCursor = lockedCursor + 1
         end
-        lockedInstList[#lockedInstList + 1] = inst
         local propName = isCC and "TintColor" or "Color"
         colorLockConns[inst] = inst:GetPropertyChangedSignal(propName):Connect(function()
             if not running or lockApplying[inst] then
@@ -3340,11 +3342,17 @@ do
         end)
     end
 
+    function fxOwner.hasColorLock(inst)
+        return colorLockConns[inst] ~= nil
+    end
+
     function fxOwner.clearAllLocks()
         for i = 1, #lockedInstList do
             fxOwner.detachColorLock(lockedInstList[i])
         end
         table.clear(lockedInstList)
+        lockedCursor = 1
+        table.clear(preSyncedInst)
         for inst, conn in pairs(grabWatchConns) do
             if conn then
                 pcall(function()
@@ -3353,6 +3361,23 @@ do
             end
             grabWatchConns[inst] = nil
         end
+        for obj, conn in pairs(originWatchConns) do
+            if conn then
+                pcall(function()
+                    conn:Disconnect()
+                end)
+            end
+            originWatchConns[obj] = nil
+        end
+        for obj, conn in pairs(holdingConns) do
+            if conn then
+                pcall(function()
+                    conn:Disconnect()
+                end)
+            end
+            holdingConns[obj] = nil
+        end
+        table.clear(activeHoldBools)
     end
 
     function fxOwner.noteLocalAction(cat, isRealTrigger, tool)
@@ -3370,6 +3395,72 @@ do
         elseif cat == "Fruit" and tool and tool.Name:find("Portal", 1, true) then
             lastLocalPortalAt = now
         end
+    end
+
+    function fxOwner.isAnyLocalToolHolding()
+        local now = os.clock()
+        if (now - lastHoldingTrueAt) <= 0.45 then
+            return true
+        end
+        for bv, active in pairs(activeHoldBools) do
+            if active and bv.Parent and bv.Value == true then
+                return true
+            end
+            activeHoldBools[bv] = nil
+        end
+        return false
+    end
+
+    local function hookHoldingBool(bv, tool)
+        if not (running and bv and bv:IsA("BoolValue") and bv.Name == "Holding") or holdingConns[bv] then
+            return
+        end
+        if bv.Value == true then
+            activeHoldBools[bv] = true
+            lastHoldingTrueAt = os.clock()
+        end
+        holdingConns[bv] = bv.Changed:Connect(function(val)
+            if not running then
+                return
+            end
+            if val == true then
+                local now = os.clock()
+                activeHoldBools[bv] = true
+                lastHoldingTrueAt = now
+                local cat = getToolCategory(tool)
+                if cat then
+                    lastSkillTriggerClock = now
+                    lastCategoryTriggerClock[cat] = now
+                    fxOwner.noteLocalAction(cat, true, tool)
+                    local comp = getCompiledSkin(selectedSkins[cat], cat)
+                    if comp then
+                        lastCastClock = now
+                        lastCastCategory = cat
+                        lastCastCompiled = comp
+                        activeUntil = now + ACTIVE_WINDOW_SECONDS
+                    end
+                else
+                    fxOwner.noteLocalAction(nil, true, tool)
+                end
+            else
+                activeHoldBools[bv] = nil
+            end
+        end)
+    end
+
+    function fxOwner.watchToolHolding(tool)
+        if not (running and tool and tool:IsA("Tool")) or holdingConns[tool] then
+            return
+        end
+        local existing = tool:FindFirstChild("Holding")
+        if existing then
+            hookHoldingBool(existing, tool)
+        end
+        holdingConns[tool] = tool.ChildAdded:Connect(function(ch)
+            if running and ch.Name == "Holding" and ch:IsA("BoolValue") then
+                hookHoldingBool(ch, tool)
+            end
+        end)
     end
 
     local function watchGrabTarget(targetObj, comp)
@@ -3684,6 +3775,10 @@ do
         if not isTerrain and isOtherPlayersGhostStorage(inst) then
             return false, nil
         end
+        if not isTerrain and inst:FindFirstAncestor("GhostProxyStorage_" .. LocalPlayer.Name) then
+            local comp = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
+            return (comp ~= nil), comp
+        end
         local rootCont = isTerrain and workspace.Terrain or worldOrigin
         local top = findTopFolder(inst, rootCont)
         local cacheTop = (top and not PERSISTENT_POOL_NAMES[top.Name]) and top or nil
@@ -3698,11 +3793,6 @@ do
             elseif cached ~= nil then
                 return true, cached
             end
-        end
-
-        if not isTerrain and inst:FindFirstAncestor("GhostProxyStorage_" .. LocalPlayer.Name) then
-            local comp = selectedSkins.Fruit and getCompiledSkin(selectedSkins.Fruit, "Fruit") or nil
-            return (comp ~= nil), comp
         end
 
         local po = inst:FindFirstChild("PlayerObject") or (cacheTop and cacheTop:FindFirstChild("PlayerObject"))
@@ -3781,22 +3871,90 @@ do
         return true, comp
     end
 
-    local function syncQuickVisualNode(obj, comp)
-        local role = getInstanceRole(obj)
-        if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
-            obj.Color = comp.seqSet[role]
-            if comp.whiteness and comp.whiteness > 0.05 then
-                obj.LightEmission = math.max(obj.LightEmission, math.clamp(0.45 + comp.whiteness * 0.55, 0, 1))
+    local function disconnectOriginWatch(obj)
+        local c = originWatchConns[obj]
+        if c then
+            pcall(function()
+                c:Disconnect()
+            end)
+            originWatchConns[obj] = nil
+        end
+    end
+
+    local function watchStudioOriginMove(inst, isTerrain)
+        if not (running and inst and inst.Parent) then
+            return
+        end
+        local watchPart = inst:IsA("BasePart") and inst or (inst:IsA("Model") and inst.PrimaryPart or nil)
+        if not watchPart or originWatchConns[watchPart] then
+            return
+        end
+        local now = os.clock()
+        if (now - math.max(lastOwnActionAt, lastSkillTriggerClock, lastHoldingTrueAt)) > 0.55 then
+            return
+        end
+        for i = #foreignWindows, 1, -1 do
+            if foreignWindows[i].expire and now <= foreignWindows[i].expire then
+                return
             end
+        end
+        originWatchConns[watchPart] = watchPart:GetPropertyChangedSignal("CFrame"):Connect(function()
+            if not (running and watchPart.Parent and inst.Parent) then
+                disconnectOriginWatch(watchPart)
+                return
+            end
+            if watchPart.Position.Magnitude >= 2.5 then
+                disconnectOriginWatch(watchPart)
+                pcall(fxOwner.preColorSync, inst, isTerrain)
+            end
+        end)
+        task.delay(0.2, function()
+            disconnectOriginWatch(watchPart)
+        end)
+    end
+
+    local function syncQuickVisualNode(obj, comp)
+        if preSyncedInst[obj] == comp and colorLockConns[obj] then
+            return
+        end
+        if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+            preSyncedInst[obj] = comp
+            local role = getInstanceRole(obj)
+            local seq = comp.seqSet[role]
+            if obj.Color ~= seq then
+                obj.Color = seq
+            end
+            if comp.whiteness and comp.whiteness > 0.05 then
+                local minLe = math.clamp(0.45 + comp.whiteness * 0.55, 0, 1)
+                if obj.LightEmission < minLe then
+                    obj.LightEmission = minLe
+                end
+            end
+            fxOwner.attachColorLock(obj, comp)
         elseif obj:IsA("BasePart") then
-            obj.Color = comp.slots[(obj.Material == Enum.Material.Neon) and ((role % 3) + 1) or role]
+            preSyncedInst[obj] = comp
+            local role = getInstanceRole(obj)
+            local c = comp.slots[(obj.Material == Enum.Material.Neon) and ((role % 3) + 1) or role]
+            if obj.Color ~= c then
+                obj.Color = c
+            end
+            fxOwner.attachColorLock(obj, comp)
         elseif obj:IsA("Fire") then
+            preSyncedInst[obj] = comp
+            local role = getInstanceRole(obj)
             obj.Color = comp.slots[role]
             obj.SecondaryColor = comp.slots[(role % 3) + 1]
         elseif obj:IsA("Smoke") then
+            preSyncedInst[obj] = comp
+            local role = getInstanceRole(obj)
             obj.Color = comp.slots[role]
         elseif obj:IsA("Light") then
-            obj.Color = comp.slots[(role % 3) + 1]
+            preSyncedInst[obj] = comp
+            local role = getInstanceRole(obj)
+            local c = comp.slots[(role % 3) + 1]
+            if obj.Color ~= c then
+                obj.Color = c
+            end
         end
     end
 
@@ -3812,6 +3970,10 @@ do
         end
         local inferred = inferCategoryFromInstance(inst)
         local okOwn, comp = fxOwner.checkSpawn(inst, isTerrain, inferred)
+        if okOwn == nil then
+            watchStudioOriginMove(inst, isTerrain)
+            return
+        end
         if not (okOwn and comp) then
             return
         end
@@ -3821,9 +3983,16 @@ do
         pcall(syncQuickVisualNode, inst, comp)
         if inst:IsA("Model") or inst:IsA("Folder") or inst:IsA("BasePart") or inst:IsA("Attachment") then
             local desc = inst:GetDescendants()
-            local cap = math.min(#desc, 90)
-            for i = 1, cap do
-                pcall(syncQuickVisualNode, desc[i], comp)
+            local scanned = 0
+            for i = 1, #desc do
+                local d = desc[i]
+                if d:IsA("BasePart") or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Light") then
+                    scanned = scanned + 1
+                    pcall(syncQuickVisualNode, d, comp)
+                    if scanned >= 140 then
+                        break
+                    end
+                end
             end
         end
     end
@@ -3866,11 +4035,15 @@ do
         pcall(syncQuickVisualNode, inst, comp)
         if inst:IsA("Model") or inst:IsA("Folder") or inst:IsA("BasePart") or inst:IsA("Attachment") then
             local desc = inst:GetDescendants()
-            local cap = math.min(#desc, 60)
-            for i = 1, cap do
+            local scanned = 0
+            for i = 1, #desc do
                 local d = desc[i]
-                if not (d:IsA("BasePart") and BODY_PART_NAMES[d.Name]) then
+                if (d:IsA("BasePart") and not BODY_PART_NAMES[d.Name]) or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Light") then
+                    scanned = scanned + 1
                     pcall(syncQuickVisualNode, d, comp)
+                    if scanned >= 80 then
+                        break
+                    end
                 end
             end
         end
@@ -3906,6 +4079,9 @@ do
         fxOwner.clearAllLocks()
         table.clear(localWindows)
         table.clear(foreignWindows)
+        table.clear(cachedOtherHrps)
+        cachedOtherHrpsAt = 0
+        lastHoldingTrueAt = 0
         if emberConn then
             pcall(function()
                 emberConn:Disconnect()
@@ -4066,28 +4242,6 @@ local function activateCastForCategory(cat, tool, isRealTrigger)
     return comp
 end
 
-local PORTAL_GLOBAL_NAMES = {
-    VArenaDimension = true,
-    XWorldParticles = true,
-    XWorldChain = true,
-    XPortalSurround = true,
-    XSpikes = true,
-    VPortal = true,
-    CPortal = true,
-    Portal = true,
-    StagePart = true,
-    SpaceAtmosphere = true,
-    PortalXColor = true,
-    PortalVColorContrast = true,
-    PortalVColorFlash = true,
-    PortalWaveBloom = true,
-    PortalChainAttachment = true,
-    PortalChainAttachment0 = true,
-    PortalChainAttachment1 = true,
-    PortalChainBeam = true,
-    XAura = true
-}
-
 local function isPortalGlobalFx(inst)
     if not inst then
         return false
@@ -4143,6 +4297,9 @@ local function resolveActiveCompiledForSpawn(inst)
 end
 
 local function bindToolActivated(tool)
+    if fxOwner.watchToolHolding then
+        fxOwner.watchToolHolding(tool)
+    end
     if hookedTool == tool then
         return
     end
@@ -4446,9 +4603,18 @@ local function handleSpawnedVfx(inst, isTerrain)
     end
 end
 
+local function shouldProcessVfxNode(inst)
+    return inst:IsA("Model")
+        or inst:IsA("Folder")
+        or inst:IsA("Attachment")
+        or inst:IsA("BillboardGui")
+        or inst:IsA("SurfaceGui")
+        or isVisualObject(inst)
+end
+
 -- Sync tức thì màu cơ bản ngay frame 0 trước :Emit() để không lộ màu gốc dù không sửa ReplicatedStorage.FX dùng chung
 trackConn(worldOrigin.DescendantAdded:Connect(function(inst)
-    if not running or inst.Name:sub(1, 9) == "ModSkinFx" then
+    if not running or inst.Name:sub(1, 9) == "ModSkinFx" or not shouldProcessVfxNode(inst) then
         return
     end
     pcall(fxOwner.preColorSync, inst, false)
@@ -4460,7 +4626,7 @@ trackConn(worldOrigin.DescendantAdded:Connect(function(inst)
 end))
 
 trackConn(workspace.Terrain.DescendantAdded:Connect(function(inst)
-    if not running or inst.Name:sub(1, 9) == "ModSkinFx" then
+    if not running or inst.Name:sub(1, 9) == "ModSkinFx" or not shouldProcessVfxNode(inst) then
         return
     end
     pcall(fxOwner.preColorSync, inst, true)
@@ -4608,6 +4774,9 @@ local function bindCharacter(char)
             queueIconSync()
             return
         end
+        if not shouldProcessVfxNode(inst) then
+            return
+        end
         pcall(fxOwner.preColorCharSync, char, inst)
         task.defer(function()
             if not (running and inst.Parent) then
@@ -4711,6 +4880,38 @@ if LocalPlayer.Character then
     bindCharacter(LocalPlayer.Character)
 end
 trackConn(LocalPlayer.CharacterAdded:Connect(bindCharacter))
+
+do
+    local bpWatchConn = nil
+    local function watchBackpackTools(bp)
+        if bpWatchConn then
+            bpWatchConn:Disconnect()
+            bpWatchConn = nil
+        end
+        if not bp then
+            return
+        end
+        for _, ch in ipairs(bp:GetChildren()) do
+            if ch:IsA("Tool") and fxOwner.watchToolHolding then
+                fxOwner.watchToolHolding(ch)
+            end
+        end
+        bpWatchConn = bp.ChildAdded:Connect(function(ch)
+            if running and ch:IsA("Tool") and fxOwner.watchToolHolding then
+                fxOwner.watchToolHolding(ch)
+            end
+        end)
+        trackConn(bpWatchConn)
+    end
+    if LocalPlayer:FindFirstChild("Backpack") then
+        watchBackpackTools(LocalPlayer.Backpack)
+    end
+    trackConn(LocalPlayer.ChildAdded:Connect(function(ch)
+        if running and ch.Name == "Backpack" and ch:IsA("Backpack") then
+            watchBackpackTools(ch)
+        end
+    end))
+end
 
 local function bindCamera(cam)
     if cameraDescConn then
