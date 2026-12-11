@@ -458,7 +458,8 @@ local GENERIC_EFFECT_PREFIXES = {
     dragon = true, dragontest = true, dragonmodel = true, dragonparticle = true,
     dragonflame = true, lightning = true, lightningbolt = true, lightningcache = true,
     subfolder = true, boltpart = true, attachmentpaircontainer = true, flame = true,
-    venom = true, meshshockwaves = true, skinnedcylinders = true, particlespooled = true
+    venom = true, meshshockwaves = true, skinnedcylinders = true, particlespooled = true,
+    trexmodel = true
 }
 
 local function normalizeEffectKey(s)
@@ -471,6 +472,45 @@ local function normalizeEffectKey(s)
         low = a
     end
     return (low:gsub("%b()", ""):gsub("[^%w]+", ""))
+end
+
+local SWORD_FOLDER_KEYS = {
+    "curseddualkatana", "dragonheart", "dragontrident", "darkblade", "midnightblade",
+    "gravityblade", "foxlamp", "hallowscythe", "sharkanchor", "spikeytrident",
+    "doughhurricane", "buddysword", "canvander", "darkdagger", "twinhooks", "tushita", "yama",
+    "truetriplekatana", "triplekatana", "saddi", "shisui", "wando", "saber",
+    "rengoku", "koko", "flail", "jitte", "bisento", "polev2", "soulcane", "yoru"
+}
+local GUN_FOLDER_KEYS = {
+    "dragonstorm", "dragongatling", "skullguitar", "soulguitar", "kabuchaxdragon", "kabucha",
+    "guitarm", "guitarz", "guitarx", "skullx", "soulorb",
+    "acidum", "serpentbow", "venombow", "bizarrerifle", "bazooka"
+}
+local MELEE_FOLDER_KEYS = {
+    "dragontalon", "dragonheadtween", "sanguineart", "godhuman", "electricclaw", "sharkman",
+    "deathstep", "superhuman", "darkstep", "waterkungfu", "electro"
+}
+
+local function matchExplicitWeaponKey(normKey)
+    if type(normKey) ~= "string" or normKey == "" then
+        return nil
+    end
+    for i = 1, #GUN_FOLDER_KEYS do
+        if normKey:find(GUN_FOLDER_KEYS[i], 1, true) then
+            return "Gun"
+        end
+    end
+    for i = 1, #MELEE_FOLDER_KEYS do
+        if normKey:find(MELEE_FOLDER_KEYS[i], 1, true) then
+            return "Melee"
+        end
+    end
+    for i = 1, #SWORD_FOLDER_KEYS do
+        if normKey:find(SWORD_FOLDER_KEYS[i], 1, true) then
+            return "Sword"
+        end
+    end
+    return nil
 end
 
 local function rebuildToolEffectMap()
@@ -492,9 +532,10 @@ local function rebuildToolEffectMap()
                         local rootToken = entry:match("^([^%.]+)")
                         local rawRootKey = normalizeEffectKey(rootToken)
                         local strippedKey = rawRootKey:gsub("%d+$", "")
-                        -- Giữ nguyên số phiên bản nếu tên gốc là từ khóa chung (vd: Dragon2, Lightning2)
+                        local explicitCat = matchExplicitWeaponKey(rawRootKey) or matchExplicitWeaponKey(strippedKey)
+                        -- Giữ nguyên số phiên bản nếu tên gốc là từ khóa chung và không để Trái chiếm tên vũ khí khác (vd: SuperhumanV2 trong Dragon-Dragon)
                         local rootKey = GENERIC_EFFECT_PREFIXES[strippedKey] and rawRootKey or strippedKey
-                        if #rootKey >= 4 and not GENERIC_EFFECT_PREFIXES[rootKey] then
+                        if (not explicitCat or explicitCat == cat) and #rootKey >= 4 and not GENERIC_EFFECT_PREFIXES[rootKey] then
                             if effectPrefixToCategory[rootKey] == nil then
                                 effectPrefixToCategory[rootKey] = cat
                             end
@@ -508,42 +549,14 @@ local function rebuildToolEffectMap()
     scanContainer(LocalPlayer.Character)
 end
 
-local SWORD_FOLDER_KEYS = {
-    "curseddualkatana", "dragonheart", "dragontrident", "darkblade", "midnightblade",
-    "gravityblade", "foxlamp", "hallowscythe", "sharkanchor", "spikeytrident",
-    "doughhurricane", "buddysword", "canvander", "darkdagger", "twinhooks", "tushita", "yama",
-    "truetriplekatana", "triplekatana", "saddi", "shisui", "wando", "saber",
-    "rengoku", "koko", "flail", "jitte", "bisento", "polev2", "soulcane", "yoru"
-}
-local GUN_FOLDER_KEYS = {
-    "dragonstorm", "dragongatling", "skullguitar", "soulguitar", "kabuchaxdragon", "kabucha",
-    "guitarm", "guitarz", "guitarx", "skullx", "soulorb",
-    "acidum", "serpentbow", "venombow", "bizarrerifle", "bazooka"
-}
-local MELEE_FOLDER_KEYS = {
-    "dragontalon", "dragonheadtween", "sanguineart", "godhuman", "electricclaw", "sharkmankarate",
-    "deathstep", "superhuman", "darkstep", "waterkungfu", "electro"
-}
-
 local function getVfxFolderCategory(folderName)
     local norm = normalizeEffectKey((folderName or ""):gsub("FruitVFXColor$", ""):gsub("VFXColor$", ""))
+    local explicitCat = matchExplicitWeaponKey(norm)
+    if explicitCat then
+        return explicitCat
+    end
     if norm ~= "" and effectPrefixToCategory[norm] then
         return effectPrefixToCategory[norm]
-    end
-    for i = 1, #GUN_FOLDER_KEYS do
-        if norm:find(GUN_FOLDER_KEYS[i], 1, true) then
-            return "Gun"
-        end
-    end
-    for i = 1, #MELEE_FOLDER_KEYS do
-        if norm:find(MELEE_FOLDER_KEYS[i], 1, true) then
-            return "Melee"
-        end
-    end
-    for i = 1, #SWORD_FOLDER_KEYS do
-        if norm:find(SWORD_FOLDER_KEYS[i], 1, true) then
-            return "Sword"
-        end
     end
     return "Fruit"
 end
@@ -571,23 +584,12 @@ local function matchExactNameToCategory(instName, isVisualLeaf)
     if isVisualLeaf and (key == "part" or key == "meshpart" or key == "fire" or key == "smoke" or key == "light" or key == "pointlight" or key == "spotlight" or key == "highlight" or key == "sound" or key == "flame" or key == "boltpart") then
         return nil
     end
+    local explicitCat = matchExplicitWeaponKey(key)
+    if explicitCat then
+        return explicitCat
+    end
     if effectPrefixToCategory[key] then
         return effectPrefixToCategory[key]
-    end
-    for i = 1, #GUN_FOLDER_KEYS do
-        if key:find(GUN_FOLDER_KEYS[i], 1, true) then
-            return "Gun"
-        end
-    end
-    for i = 1, #MELEE_FOLDER_KEYS do
-        if key:find(MELEE_FOLDER_KEYS[i], 1, true) then
-            return "Melee"
-        end
-    end
-    for i = 1, #SWORD_FOLDER_KEYS do
-        if key:find(SWORD_FOLDER_KEYS[i], 1, true) then
-            return "Sword"
-        end
     end
     if instName:match("^GhostProxyStorage_") or instName == "PainScreen" or instName == "SpaceAtmosphere" or instName:match("^Portal") or key:find("dragon2", 1, true) then
         return "Fruit"
@@ -649,6 +651,8 @@ local function inferCategoryFromInstance(inst)
     return nil
 end
 
+local syncWeaponFxTemplates = nil
+
 local function syncNativeFruitVFXColors()
     rebuildToolEffectMap()
     for _, child in ipairs(LocalPlayer:GetChildren()) do
@@ -680,6 +684,9 @@ local function syncNativeFruitVFXColors()
                 end
             end
         end
+    end
+    if syncWeaponFxTemplates then
+        pcall(syncWeaponFxTemplates)
     end
 end
 
@@ -1856,7 +1863,14 @@ local function isSafeToStripMesh(inst)
     if inst:GetAttribute("IsControlPart") or inst:GetAttribute("VFXScaled") or inst:GetAttribute("ContainsRetextureForRecolor") then
         return false
     end
-    if inst:IsA("MeshPart") and inst.Transparency > 0.02 then
+    if inst:IsA("Tool") or inst:FindFirstAncestorOfClass("Tool") or inst:FindFirstAncestorOfClass("Accessory") then
+        return false
+    end
+    local char = LocalPlayer.Character
+    if char and inst:IsDescendantOf(char) and BODY_PART_NAMES[inst.Name] then
+        return false
+    end
+    if not stripPartTextures and inst:IsA("MeshPart") and inst.Transparency > 0.02 and inst.Material ~= Enum.Material.Neon then
         return false
     end
     local p = inst.Parent
@@ -1876,7 +1890,7 @@ local function applyCompiledColor(inst, comp)
         if inst:IsA("UnionOperation") then
             inst.UsePartColor = true
         end
-        if stripPartTextures and inst:IsA("MeshPart") and isSafeToStripMesh(inst) then
+        if inst:IsA("MeshPart") and isSafeToStripMesh(inst) then
             pcall(safeClearMeshPartTex, inst)
         end
         -- Phối hợp 3 màu hài hòa (giữ RGB trong [0,1] an toàn cho Part_Icles / Control / ColorEncoder)
@@ -1965,6 +1979,245 @@ local function applyCompiledColor(inst, comp)
     elseif inst:IsA("Atmosphere") then
         inst.Color = comp.slots[1]
         inst.Decay = comp.secondary
+    end
+end
+
+-- Đồng bộ màu trực tiếp trên prefab vũ khí trong ReplicatedStorage.FX & EffectContainer
+-- giúp Trail/MeshPart/Beam (DragonTalon, Godhuman, Sharkman, Sanguine, v.v.) mang sẵn màu mới từ frame 0 khi :Clone()
+do
+    local TEMPLATE_EXACT_CATS = {
+        combat = "Melee",
+        combats = "Melee",
+        ghoul = "Melee",
+        talon = "Melee",
+        dragontalon = "Melee",
+        superhuman = "Melee",
+        superhumanv2 = "Melee",
+        sharkman = "Melee",
+        sharkman2 = "Melee",
+        electro = "Melee",
+        electrov2 = "Melee",
+        deathstep = "Melee",
+        deathstep2 = "Melee",
+        waterkungfu = "Melee",
+        soulguitareffects = "Gun",
+        gunm1 = "Gun",
+        dualflintlocks = "Gun",
+        flintlock = "Gun",
+        magmagun = "Gun",
+        musket = "Gun",
+        refinedslingshot = "Gun",
+        longsword = "Sword",
+        pole1stform = "Sword",
+    }
+    local savedTplProps = setmetatable({}, { __mode = "k" })
+    local appliedTplKey = { Sword = "OFF", Gun = "OFF", Melee = "OFF" }
+    local fxRootRef, ecRootRef
+
+    local function getTemplateFolderCategory(folderName)
+        local norm = normalizeEffectKey(folderName)
+        if norm == "" then
+            return nil
+        end
+        if TEMPLATE_EXACT_CATS[norm] then
+            return TEMPLATE_EXACT_CATS[norm]
+        end
+        return matchExplicitWeaponKey(norm)
+    end
+
+    local function isTemplateVisualSafe(d)
+        if d:GetAttribute("IsControlPart") or d:GetAttribute("VFXScaled") or d:GetAttribute("ContainsRetextureForRecolor") or d:FindFirstChild("PartIcleProperties") then
+            return false
+        end
+        local p = d.Parent
+        if p and (p:GetAttribute("ContainsRetextureForRecolor") or p:GetAttribute("VFXScaled") or p:FindFirstChild("PartIcleProperties")) then
+            return false
+        end
+        return true
+    end
+
+    local function captureOriginalTpl(d)
+        if savedTplProps[d] then
+            return savedTplProps[d]
+        end
+        local rec = {}
+        if d:IsA("BasePart") then
+            rec.kind = "BasePart"
+            rec.col = d.Color
+            if d:IsA("MeshPart") then
+                rec.tex = d.TextureID
+            elseif d:IsA("UnionOperation") then
+                rec.upc = d.UsePartColor
+            end
+        elseif d:IsA("SpecialMesh") or d:IsA("FileMesh") then
+            rec.kind = "Mesh"
+            rec.vc = d.VertexColor
+            rec.tex = d.TextureId
+        elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
+            rec.kind = "Fx"
+            rec.seq = d.Color
+            rec.br = d.Brightness
+            rec.le = d.LightEmission
+        elseif d:IsA("Fire") then
+            rec.kind = "Fire"
+            rec.col = d.Color
+            rec.sc = d.SecondaryColor
+        elseif d:IsA("Smoke") then
+            rec.kind = "Smoke"
+            rec.col = d.Color
+        elseif d:IsA("Sparkles") then
+            rec.kind = "Sparkles"
+            rec.col = d.SparkleColor
+        elseif d:IsA("Light") then
+            rec.kind = "Light"
+            rec.col = d.Color
+            rec.br = d.Brightness
+        elseif d:IsA("Decal") or d:IsA("Texture") then
+            rec.kind = "Decal"
+            rec.col = d.Color3
+        elseif d:IsA("SurfaceAppearance") then
+            rec.kind = "SA"
+            rec.col = d.Color
+            rec.em = d.EmissiveTint
+        elseif d:IsA("ColorCorrectionEffect") then
+            rec.kind = "CC"
+            rec.col = d.TintColor
+            rec.br = d.Brightness
+        else
+            return nil
+        end
+        savedTplProps[d] = rec
+        return rec
+    end
+
+    local function restoreOriginalTpl(d)
+        local rec = savedTplProps[d]
+        if not rec then
+            return
+        end
+        if rec.kind == "BasePart" then
+            d.Color = rec.col
+            if rec.tex ~= nil and d:IsA("MeshPart") then
+                pcall(function()
+                    d.TextureID = rec.tex
+                end)
+            elseif rec.upc ~= nil and d:IsA("UnionOperation") then
+                d.UsePartColor = rec.upc
+            end
+        elseif rec.kind == "Mesh" then
+            d.VertexColor = rec.vc
+            if rec.tex ~= nil then
+                pcall(function()
+                    d.TextureId = rec.tex
+                end)
+            end
+        elseif rec.kind == "Fx" then
+            d.Color = rec.seq
+            d.Brightness = rec.br
+            d.LightEmission = rec.le
+            origFxBrightness[d] = nil
+            origFxLightEmission[d] = nil
+        elseif rec.kind == "Fire" then
+            d.Color = rec.col
+            d.SecondaryColor = rec.sc
+        elseif rec.kind == "Smoke" then
+            d.Color = rec.col
+        elseif rec.kind == "Sparkles" then
+            d.SparkleColor = rec.col
+        elseif rec.kind == "Light" then
+            d.Color = rec.col
+            d.Brightness = rec.br
+            origFxBrightness[d] = nil
+        elseif rec.kind == "Decal" then
+            d.Color3 = rec.col
+        elseif rec.kind == "SA" then
+            pcall(safeSetSAColor, d, rec.col)
+            pcall(safeSetSAEmissive, d, rec.em)
+        elseif rec.kind == "CC" then
+            d.TintColor = rec.col
+            d.Brightness = rec.br
+            origCCBrightness[d] = nil
+        end
+    end
+
+    local function buildCompSignature(comp)
+        if not comp then
+            return "OFF"
+        end
+        return string.format(
+            "%s:%d:%.2f,%.2f,%.2f:%.2f,%.2f,%.2f:%.2f,%.2f,%.2f:%.2f:%.2f",
+            tostring(comp.theme and comp.theme.id or "custom"),
+            stripPartTextures and 1 or 0,
+            comp.primary.R, comp.primary.G, comp.primary.B,
+            comp.secondary.R, comp.secondary.G, comp.secondary.B,
+            comp.accent.R, comp.accent.G, comp.accent.B,
+            comp.brightness or 0,
+            comp.contrast or 1
+        )
+    end
+
+    syncWeaponFxTemplates = function()
+        if not fxRootRef then
+            fxRootRef = ReplicatedStorage:FindFirstChild("FX")
+        end
+        if not ecRootRef then
+            ecRootRef = ReplicatedStorage:FindFirstChild("EffectContainer")
+        end
+        local comps = {}
+        local changedCats = {}
+        for _, cat in ipairs({ "Sword", "Gun", "Melee" }) do
+            local comp = getCompiledSkin(selectedSkins[cat], cat)
+            local sig = buildCompSignature(comp)
+            if appliedTplKey[cat] ~= sig then
+                appliedTplKey[cat] = sig
+                changedCats[cat] = true
+                comps[cat] = comp
+            end
+        end
+        if not next(changedCats) then
+            return
+        end
+
+        local function syncRootContainer(container)
+            if not container then
+                return
+            end
+            for _, child in ipairs(container:GetChildren()) do
+                local cat = getTemplateFolderCategory(child.Name)
+                if cat and changedCats[cat] then
+                    local comp = comps[cat]
+                    for _, d in ipairs(child:GetDescendants()) do
+                        if d:IsA("BasePart") or d:IsA("SpecialMesh") or d:IsA("FileMesh")
+                            or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam")
+                            or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles")
+                            or d:IsA("Light") or d:IsA("Decal") or d:IsA("Texture")
+                            or d:IsA("SurfaceAppearance") or d:IsA("ColorCorrectionEffect")
+                        then
+                            if isTemplateVisualSafe(d) then
+                                local rec = captureOriginalTpl(d)
+                                if comp then
+                                    if rec and rec.kind == "BasePart" and rec.tex ~= nil and d:IsA("MeshPart") then
+                                        pcall(function()
+                                            d.TextureID = rec.tex
+                                        end)
+                                    elseif rec and rec.kind == "Mesh" and rec.tex ~= nil then
+                                        pcall(function()
+                                            d.TextureId = rec.tex
+                                        end)
+                                    end
+                                    pcall(applyCompiledColor, d, comp)
+                                else
+                                    pcall(restoreOriginalTpl, d)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        syncRootContainer(fxRootRef)
+        syncRootContainer(ecRootRef)
     end
 end
 
@@ -2132,7 +2385,6 @@ end
 -- LOẠI BỎ GEPPO (SKYJUMP), Q-DASH, FLASHSTEP/KEN & HIỆU ỨNG NHỊP ĐỘ DỒN DẬP
 -- ============================================================================
 local MOVEMENT_EXACT_NAMES = {
-    DashTrail = true,
     AirModel = true,
     MovementTrail = true,
     __DracoJetpack = true,
@@ -2145,7 +2397,9 @@ local MOVEMENT_EXACT_NAMES = {
 
 local function isMovementNode(obj)
     local name = obj.Name
-    if MOVEMENT_EXACT_NAMES[name] then
+    if name == "DashTrail" then
+        return (os.clock() - lastMovementClock) <= 0.45 and lastMovementClock > lastSkillTriggerClock
+    elseif MOVEMENT_EXACT_NAMES[name] then
         return true
     elseif (name == "Motion" or name == "Motion2") and obj:FindFirstChild("ParticleEmitter1") and obj:FindFirstChild("ParticleEmitter2") then
         return true
@@ -2171,7 +2425,11 @@ local function isMovementDashOrGeppo(inst)
     if isMovementNode(inst) then
         return true
     end
-    if inst:FindFirstChild("DashTrail") or inst:FindFirstChild("AirModel") or inst:FindFirstChild("MovementTrail") then
+    if inst:FindFirstChild("AirModel") or inst:FindFirstChild("MovementTrail") then
+        return true
+    end
+    local dt = inst:FindFirstChild("DashTrail")
+    if dt and isMovementNode(dt) then
         return true
     end
     local cur = inst.Parent
@@ -2195,11 +2453,11 @@ local function isMovementWindowActive()
     return false
 end
 
-local function isMovementSuppressedForSpawn(inst, root, isOwnGhost, isCharChild)
+local function isMovementSuppressedForSpawn(inst, root, isOwnGhost, isCharChild, hasInferredCat)
     if isMovementDashOrGeppo(inst) then
         return true
     end
-    if isOwnGhost then
+    if isOwnGhost or hasInferredCat then
         return false
     end
     local now = os.clock()
@@ -2208,8 +2466,8 @@ local function isMovementSuppressedForSpawn(inst, root, isOwnGhost, isCharChild)
     if not (isDodgeFlag or isRecentMove) then
         return false
     end
-    -- Nếu mới bấm skill trong 0.65s gần đây thì ưu tiên giữ trọn hiệu ứng chiêu, không dùng time-window Q/Dodge để chặn
-    if (now - lastSkillTriggerClock) <= 0.65 then
+    -- Bảo vệ hiệu ứng/trail sinh ra trễ tới 2.4s khi vừa tung chiêu (DragonTalon C/Z/X, Godhuman...)
+    if lastSkillTriggerClock >= lastMovementClock and (now - lastSkillTriggerClock) <= 2.4 then
         return false
     end
     if isRecentMove and lastMovementClock >= lastSkillTriggerClock then
@@ -2222,7 +2480,7 @@ local function isMovementSuppressedForSpawn(inst, root, isOwnGhost, isCharChild)
                 return true
             end
         end
-    elseif isDodgeFlag and (lastMovementClock >= lastSkillTriggerClock or (now - lastSkillTriggerClock) > 1.8) then
+    elseif isDodgeFlag and (lastMovementClock >= lastSkillTriggerClock or (now - lastSkillTriggerClock) > 2.4) then
         if isCharChild then
             return true
         end
@@ -2864,6 +3122,7 @@ task.spawn(function()
                 end
             end
             trackConn(obj.MouseButton1Down:Connect(onSkillPress))
+            trackConn(obj.MouseButton1Up:Connect(onSkillPress))
             trackConn(obj.Activated:Connect(onSkillPress))
         end
     end
@@ -2936,10 +3195,10 @@ end
 
 local function applySpawnedInstance(inst, isOwnGhost, allowSubtree, customHold, forcedComp)
     local _, root = getCharRoot()
-    if isMovementSuppressedForSpawn(inst, root, isOwnGhost, false) then
+    local inferredCat = inferCategoryFromInstance(inst)
+    if isMovementSuppressedForSpawn(inst, root, isOwnGhost, false, inferredCat ~= nil) then
         return
     end
-    local inferredCat = inferCategoryFromInstance(inst)
     if not forcedComp and not inferredCat and os.clock() > activeUntil and not isOwnGhost then
         if isMovementWindowActive() then
             return
@@ -3125,7 +3384,7 @@ trackConn(workspace.ChildAdded:Connect(function(child)
             return
         end
         local _, root = getCharRoot()
-        if isMovementSuppressedForSpawn(child, root, false, false) then
+        if isMovementSuppressedForSpawn(child, root, false, false, inferred ~= nil) then
             return
         end
         if isNearRoot(child, root) then
@@ -3146,7 +3405,7 @@ trackConn(workspace.ChildAdded:Connect(function(child)
                     return
                 end
                 local _, curRoot = getCharRoot()
-                if isMovementSuppressedForSpawn(child, curRoot, false, false) then
+                if isMovementSuppressedForSpawn(child, curRoot, false, false, inferred ~= nil) then
                     return
                 end
                 local comp = resolveActiveCompiledForSpawn(child)
@@ -3214,11 +3473,12 @@ local function bindCharacter(char)
                 end
                 return
             end
+            local inferred = inferCategoryFromInstance(inst)
             local comp = resolveActiveCompiledForSpawn(inst)
-            if not comp or (os.clock() > activeUntil and not inferCategoryFromInstance(inst)) then
+            if not comp or (os.clock() > activeUntil and not inferred) then
                 return
             end
-            if isMovementSuppressedForSpawn(inst, char:FindFirstChild("HumanoidRootPart"), false, true) then
+            if isMovementSuppressedForSpawn(inst, char:FindFirstChild("HumanoidRootPart"), false, true, inferred ~= nil) then
                 return
             end
             if inst:IsA("Accessory") or inst:FindFirstAncestorOfClass("Accessory") then
@@ -3227,7 +3487,16 @@ local function bindCharacter(char)
             if inst:IsA("BasePart") and BODY_PART_NAMES[inst.Name] then
                 return
             end
-            colorSingleWith(inst, comp, SWEEP_HOLD_SECONDS)
+            if inst:IsA("Model") or inst:IsA("Folder") or inst:IsA("BasePart") or inst:IsA("Attachment") then
+                colorSingleWith(inst, comp, SWEEP_HOLD_SECONDS)
+                for _, d in ipairs(inst:GetDescendants()) do
+                    if not (d:IsA("BasePart") and BODY_PART_NAMES[d.Name]) and not d:IsA("Accessory") and not d:FindFirstAncestorOfClass("Accessory") then
+                        colorSingleWith(d, comp, SWEEP_HOLD_SECONDS)
+                    end
+                end
+            else
+                colorSingleWith(inst, comp, SWEEP_HOLD_SECONDS)
+            end
         end)
     end)
 end
@@ -4399,6 +4668,7 @@ local function createUI()
         stripPartTextures = not stripPartTextures
         texBtn.Text = stripPartTextures and "Xóa Tex: BẬT" or "Xóa Tex: TẮT"
         texBtn.BackgroundColor3 = stripPartTextures and Color3.fromRGB(64, 102, 185) or Color3.fromRGB(80, 84, 98)
+        syncNativeFruitVFXColors()
     end))
 
     trackConn(iconBtn.MouseButton1Click:Connect(function()
