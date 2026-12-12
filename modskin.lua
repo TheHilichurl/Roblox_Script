@@ -310,8 +310,12 @@ local weaponCfg = {
         flame2blast = "flame", flame2bomb = "flame", flamebeampro = "flame",
         flamebullet = "flame", flameeruption = "flame", flameexplosionmesh = "flame", flamex = "flame", dimensionslash = "dark",
         -- Races
-        skypiean = "angel", fishman = "shark", dracorace = "draco", dracotail = "draco", dracowing = "draco",
-        cyborgdrone = "cyborg", cyborgjump = "cyborg", leechvfx = "ghoul",
+        skypiea = "angel", skypiean = "angel", fishman = "shark", rabbit = "mink",
+        dracorace = "draco", dracotail = "draco", dracowing = "draco",
+        fieldmodel = "draco", groundaura = "draco", buffmodel = "draco", debuffmodel = "draco",
+        roarmodel = "draco", despawnimpact = "draco", meteorrise = "draco",
+        cyborgdrone = "cyborg", cyborgjump = "cyborg", shocktrail = "cyborg",
+        leechvfx = "ghoul", curse = "ghoul", flashstep = "human",
         -- Auto-mined unique cloned asset names from game_dump.json (zero Fruit/NPC collision)
         cdkcursedaura = "curseddualkatana", cdkslayerbloom = "curseddualkatana", cdkslayertint = "curseddualkatana", electrosmog = "curseddualkatana",
         pixietrail = "curseddualkatana", slayercharge = "curseddualkatana", slayerhit = "curseddualkatana", tornadoexplosion = "curseddualkatana",
@@ -505,6 +509,18 @@ local function getLocalPlayerRaceKey()
         end
     end
     return nil, nil
+end
+
+local function isLocalRaceV4Active()
+    local ch = LocalPlayer.Character
+    if not ch then
+        return false
+    end
+    local rt = ch:FindFirstChild("RaceTransformed")
+    if rt and rt:IsA("BoolValue") then
+        return rt.Value == true
+    end
+    return false
 end
 
 local function registerWeaponDisplay(cat, rawName)
@@ -1516,14 +1532,29 @@ do
         "advancedcombat", "advcombat", "combat2", "combats"
     }
     local RACE_FOLDER_KEYS = {
-        "raceaura", "racev3aura", "racev3", "racev4", "racetransform", "racetransformation",
-        "raceawakening", "raceauraeffect", "raceauracd", "raceeffects", "raceenergy", "wingv2",
-        "dracorace", "dracotail", "dracoaura", "dracorb", "dracofield", "dracofieldcc", "dracotrial", "relicfire",
-        "lifestealtrail", "cyborgdrone", "cyborgjump", "dronemodel", "momentumring",
-        "leechvfx", "lightningring", "splashring", "sparksring", "skypiean", "raskypiean",
+        "raceaura", "raceaura1", "raceaura2", "raceaura3", "raceaura4", "raceaura5", "raceaura6", "raceaura7",
+        "racev3aura", "racev3", "racev4", "racetransform", "racetransformation", "racetransformed",
+        "raceawakening", "raceauraeffect", "raceauracd", "raceeffects", "raceenergy", "awakenaura", "v4aura", "wingv2",
+        "playerplatform", "playerplatform2", "platform2",
+        "dracorace", "dracotail", "dracowing", "dracoaura", "dracorb", "dracofield", "dracofieldcc", "dracotrial", "dracov4", "relicfire",
+        "fieldmodel", "groundaura", "buffmodel", "debuffmodel", "roarmodel", "despawnimpact", "meteorrise", "cometmodel", "thornmodel",
+        "lifestealtrail", "cyborgdrone", "cyborgjump", "cyborgv4", "dronemodel", "momentumring", "shocktrail",
+        "leechvfx", "featherhiteffect", "featherspawn", "lightningring", "splashring", "sparksring", "skypiean", "raskypiean",
         "raskypieangliding", "glidefeathers", "glidewinds", "kneelaura", "kneelimpact", "kneelfx",
-        "underwaterbubbles", "angelwing", "sharktail", "minkelec", "minktail",
-        "ghoulcrow", "ghoulmask", "ghoulaura", "humanv4", "screensmoke"
+        "underwaterbubbles", "angelwing", "angelv4", "sharktail", "sharkv4", "minkelec", "minktail", "minkv4",
+        "ghoulcrow", "ghoulmask", "ghoulaura", "ghoulv4", "humanv4", "flashstep", "screensmoke"
+    }
+    local RACE_V4_ONLY_KEYS = {
+        "racev4", "racetransform", "racetransformation", "racetransformed", "raceawakening", "awakenaura", "v4aura", "wingv2",
+        "raceaura1", "raceaura2", "raceaura3", "raceaura4", "raceaura5", "raceaura6", "raceaura7",
+        "playerplatform", "playerplatform2", "platform2",
+        "dracorace", "dracotail", "dracowing", "dracoaura", "dracorb", "dracofield", "dracofieldcc", "dracov4",
+        "fieldmodel", "groundaura", "buffmodel", "debuffmodel", "roarmodel", "despawnimpact", "meteorrise", "cometmodel", "thornmodel",
+        "cyborgdrone", "cyborgjump", "cyborgv4", "dronemodel", "momentumring", "shocktrail",
+        "lifestealtrail", "featherhiteffect", "featherspawn", "ghoulcrow", "ghoulv4",
+        "lightningring", "sparksring", "splashring", "underwaterbubbles", "sharkv4", "minkv4",
+        "raskypiean", "raskypieangliding", "glidefeathers", "glidewinds", "kneelaura", "kneelimpact", "kneelfx", "angelv4",
+        "humanv4", "flashstep", "screensmoke"
     }
     local FRUIT_ANCHOR_PREFIXES = {
         "control", "opeope", "opefruit", "domain", "cdagger", "cfist", "xfist", "varenadimension",
@@ -1793,8 +1824,39 @@ do
             end
             local nk = classifier.normalizeEffectKey(cur.Name)
             if nk ~= "" then
+                if nk == "curse" or (nk == "platform" and cur.Parent == worldOrigin) then
+                    return true
+                end
                 for i = 1, #RACE_FOLDER_KEYS do
                     if nk:find(RACE_FOLDER_KEYS[i], 1, true) then
+                        return true
+                    end
+                end
+            end
+            cur = cur.Parent
+            steps = steps + 1
+        end
+        return false
+    end
+
+    function classifier.isRaceV4ExclusiveInstance(inst)
+        if not inst then
+            return false
+        end
+        local ownerChar = LocalPlayer.Character
+        local cur = inst
+        local steps = 0
+        while cur and cur ~= workspace and cur ~= worldOrigin and cur ~= Lighting and cur ~= workspace.Terrain and cur ~= ownerChar and steps < 8 do
+            if cur:IsA("Tool") then
+                return false
+            end
+            local nk = classifier.normalizeEffectKey(cur.Name)
+            if nk ~= "" then
+                if nk == "curse" or (nk == "platform" and cur.Parent == worldOrigin) then
+                    return true
+                end
+                for i = 1, #RACE_V4_ONLY_KEYS do
+                    if nk:find(RACE_V4_ONLY_KEYS[i], 1, true) then
                         return true
                     end
                 end
@@ -5054,10 +5116,31 @@ do
         local bestAnyW, bestAnyD = nil, 1e9
         for i = #foreignWindows, 1, -1 do
             local fw = foreignWindows[i]
-            if now <= fw.expire and fw.pos then
-                local rad = fw.radius or 95
-                local d = (pos - fw.pos).Magnitude
-                if d <= rad then
+            if now <= fw.expire then
+                local d = nil
+                if fw.pos then
+                    local rad = fw.radius or 95
+                    local sd = (pos - fw.pos).Magnitude
+                    if sd <= rad then
+                        d = sd
+                    end
+                end
+                if fw.rayOrigin and fw.rayDir then
+                    local rel = pos - fw.rayOrigin
+                    local maxD = fw.rayMaxDist or 380
+                    local proj = rel:Dot(fw.rayDir)
+                    if proj >= -18 and proj <= maxD + 18 then
+                        local t = math.clamp(proj, 0, maxD)
+                        local closest = fw.rayOrigin + fw.rayDir * t
+                        local tubeD = (pos - closest).Magnitude
+                        if tubeD <= (fw.tubeRadius or 56) then
+                            if not d or tubeD < d then
+                                d = tubeD
+                            end
+                        end
+                    end
+                end
+                if d ~= nil then
                     if preferredCat and fw.cat == preferredCat and d < bestCatD then
                         bestCatW, bestCatD = fw, d
                     end
@@ -5077,6 +5160,7 @@ do
         local fw = findBestForeignWindow(pos, preferredCat)
         return fw ~= nil
     end
+    fxOwner.hasForeignWindowNear = hasForeignWindowNear
 
     local function pushWindow(list, cap, entry)
         local now = os.clock()
@@ -5595,6 +5679,7 @@ do
                             isMine = true
                         else
                             isForeign = true
+                            isForeignPlayer = true
                         end
                     elseif params.PlayerKey ~= nil then
                         local pk = params.PlayerKey
@@ -5602,6 +5687,7 @@ do
                             isMine = true
                         elseif pk ~= "unknown" and pk ~= "" then
                             isForeign = true
+                            isForeignPlayer = true
                         end
                     end
                     -- Kiểm tra xem LocalPlayer có phải là NẠN NHÂN bị đánh trúng không (bao gồm cả bảng Victims)
@@ -5659,6 +5745,9 @@ do
                                 end
                             elseif owner ~= nil or isNpcOrForeignCharacter(val) then
                                 isForeign = true
+                                if owner ~= nil then
+                                    isForeignPlayer = true
+                                end
                                 break
                             end
                         end
@@ -5686,6 +5775,9 @@ do
                                         end
                                     elseif owner ~= nil or isNpcOrForeignCharacter(val) then
                                         isForeign = true
+                                        if owner ~= nil then
+                                            isForeignPlayer = true
+                                        end
                                         break
                                     end
                                 end
@@ -5694,6 +5786,24 @@ do
                     end
                     if localIsVictim and not isMine then
                         isForeign = true
+                        isForeignPlayer = true
+                        state.lastDamagedAt = os.clock()
+                    end
+                    -- Chặn hiệu ứng trúng đòn / debuff tầm xa từ người chơi khác gửi Character=LocalPlayer mà không kèm Attacker
+                    if isMine and not localIsVictim and lowEff ~= "" then
+                        local _chkDot = lowEff:find(".", 1, true)
+                        local _chkWKey = normalizeWeaponKey(_chkDot and lowEff:sub(1, _chkDot - 1) or lowEff)
+                        local _nowV = os.clock()
+                        local _fCastRecent = (_nowV - (recentForeignEffClock[lowEff] or 0)) <= 6.5
+                            or (_chkWKey ~= "" and (_nowV - (recentForeignWeaponClock[_chkWKey] or 0)) <= 6.5)
+                        local _oCastRecent = (_nowV - (recentOwnEffClock[lowEff] or 0)) <= 6.5
+                            or (_chkWKey ~= "" and (_nowV - (recentOwnWeaponClock[_chkWKey] or 0)) <= 6.5)
+                        if _fCastRecent and not _oCastRecent and (lowEff:find("victim", 1, true) or lowEff:find("hit", 1, true) or lowEff:find("burn", 1, true) or lowEff:find("freeze", 1, true) or lowEff:find("stun", 1, true) or lowEff:find("impact", 1, true)) then
+                            isMine = false
+                            isForeign = true
+                            isForeignPlayer = true
+                            state.lastDamagedAt = _nowV
+                        end
                     end
                 end
 
@@ -5797,21 +5907,78 @@ do
 
                 local now = os.clock()
                 if isForeign then
+                    local _fWKey = nil
                     if lowEff ~= "" then
                         recentForeignEffClock[lowEff] = now
-                    local _fDot = lowEff:find(".", 1, true)
-                    local _fWKey = normalizeWeaponKey(_fDot and lowEff:sub(1, _fDot - 1) or lowEff)
-                    if _fWKey ~= "" then
-                        recentForeignWeaponClock[_fWKey] = now
-                    end
+                        local _fDot = lowEff:find(".", 1, true)
+                        local wk = normalizeWeaponKey(_fDot and lowEff:sub(1, _fDot - 1) or lowEff)
+                        if wk ~= "" then
+                            _fWKey = wk
+                            recentForeignWeaponClock[wk] = now
+                        end
                     end
                     local fCat = classifyEffectPath(effName, params, nil)
-                    local fRad = isGenericHitEff and 22 or 95
-                    local fDur = isGenericHitEff and 1.2 or (isForeignPlayer and 9.0 or 6.5)
-                    pushWindow(foreignWindows, 40, { pos = pos, eff = lowEff, cat = fCat, isOtherPlayer = isForeignPlayer, createdAt = now, expire = now + fDur, radius = fRad })
+                    local fRad = isGenericHitEff and 24 or 95
+                    local fDur = isGenericHitEff and 1.4 or (isForeignPlayer and 9.0 or 6.5)
                     local fSecPos = (not isGenericHitEff) and extractParamSecondaryPos(params, pos) or nil
+                    -- Tính Ống Đường Bay cho đòn tầm xa của người chơi khác (420 studs) để đạn bay tới trúng LocalPlayer KHÔNG bị lây màu vũ khí LocalPlayer!
+                    local fRayOrigin, fRayDir = nil, nil
+                    if not isGenericHitEff and fCat ~= "Race" then
+                        local fDirRaw = (type(params) == "table" and params.fireDir ~= nil) and extractVecFromVal(params.fireDir) or nil
+                        local fOrigRaw = (type(params) == "table") and (extractVecFromVal(params.origin) or extractVecFromVal(params.Origin)) or nil
+                        local fCFRaw = (type(params) == "table") and (
+                            (typeof(params.CFrame) == "CFrame" and params.CFrame)
+                            or (typeof(params.cframe) == "CFrame" and params.cframe)
+                            or (typeof(params.CF) == "CFrame" and params.CF)
+                            or nil
+                        ) or nil
+                        if fDirRaw and fDirRaw.Magnitude > 0.01 then
+                            fRayOrigin = fOrigRaw or pos
+                            fRayDir = fDirRaw.Unit
+                        elseif fSecPos and pos and (fSecPos - pos).Magnitude > 4 then
+                            fRayOrigin = pos
+                            fRayDir = (fSecPos - pos).Unit
+                        elseif fCFRaw then
+                            fRayOrigin = fCFRaw.Position
+                            fRayDir = fCFRaw.LookVector
+                        elseif type(params) == "table" then
+                            local fcInst = params.Character or params.character or params.Char or params.Root or params.HRP or params.HumanoidRootPart
+                            if typeof(fcInst) == "Instance" then
+                                local fcRoot = fcInst:IsA("BasePart") and fcInst or fcInst:FindFirstChild("HumanoidRootPart")
+                                if fcRoot and fcRoot:IsA("BasePart") then
+                                    fRayOrigin = pos or fcRoot.Position
+                                    fRayDir = fcRoot.CFrame.LookVector
+                                end
+                            end
+                        end
+                    end
+                    local fMaxDist = isForeignPlayer and 420 or 240
+                    local fTubeRad = isForeignPlayer and 56 or 40
+                    pushWindow(foreignWindows, 48, {
+                        pos = pos,
+                        rayOrigin = fRayOrigin,
+                        rayDir = fRayDir,
+                        rayMaxDist = fMaxDist,
+                        tubeRadius = fTubeRad,
+                        eff = lowEff,
+                        cat = fCat,
+                        weaponKey = _fWKey,
+                        isOtherPlayer = isForeignPlayer,
+                        createdAt = now,
+                        expire = now + fDur,
+                        radius = fRad
+                    })
                     if fSecPos then
-                        pushWindow(foreignWindows, 40, { pos = fSecPos, eff = lowEff, cat = fCat, isOtherPlayer = isForeignPlayer, createdAt = now, expire = now + fDur, radius = fRad })
+                        pushWindow(foreignWindows, 48, {
+                            pos = fSecPos,
+                            eff = lowEff,
+                            cat = fCat,
+                            weaponKey = _fWKey,
+                            isOtherPlayer = isForeignPlayer,
+                            createdAt = now,
+                            expire = now + fDur,
+                            radius = fRad
+                        })
                     end
                     if lowEff == "portal.vloaddimension" or lowEff == "portal.x" or lowEff:sub(1, 7) == "portal." then
                         lastForeignPortalAt = now
@@ -5846,14 +6013,7 @@ do
                     return
                 end
                 if cat == "Race" then
-                    if lowEff == "raceaura"
-                        or lowEff:sub(1, 18) == "racetransformation"
-                        or lowEff == "dracorace.roar"
-                        or lowEff == "raceawakenings.cyborgjump"
-                        or lowEff == "raceawakenings.human"
-                    then
-                        lastRaceCastAt = now
-                    end
+                    lastRaceCastAt = now
                 end
                 if lowEff:sub(1, 7) == "portal." then
                     lastLocalPortalAt = now
@@ -6435,34 +6595,69 @@ do
         local allowCrossCat = (inferredCat == nil) or isCrossWeaponSub
         local localW, localDist = findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, allowCrossCat)
 
-        -- ĐẤU TAY ĐÔI KHOẢNG CÁCH + THỜI GIAN + NHÓM VŨ KHÍ (chống cướp màu từ quái Enemies và người chơi khác):
+        local eqToolNow = select(1, classifier.getEquippedWeaponAndCategory())
+        local eqWKeyNow = eqToolNow and normalizeWeaponKey(eqToolNow.Name) or nil
+        local instWKeyPre = inferredCat and classifier.inferWeaponKeyFromInstance(inst, inferredCat) or nil
+        local ownWeaponKeyMatch = (instWKeyPre ~= nil) and (
+            instWKeyPre == eqWKeyNow
+            or (inferredCat and instWKeyPre == weaponCfg.lastCastKey[inferredCat])
+        )
+
+        -- ĐẤU TAY ĐÔI DANH TÍNH VŨ KHÍ + KHOẢNG CÁCH GỐC + CHỐNG HOÁN ĐỔI KHI 2 NGƯỜI TUNG CHIÊU CÙNG LÚC:
         local fwWins = false
         if localW and foreignWObj then
             local fCatMatches = (inferredCat ~= nil and foreignWObj.cat == inferredCat)
             local lCatMatches = (inferredCat ~= nil and localW.cat == inferredCat)
-            if fCatMatches and not lCatMatches then
+            local lWeaponMatch = (instWKeyPre ~= nil) and (instWKeyPre == localW.weaponKey or ownWeaponKeyMatch)
+            local fWeaponMatch = (instWKeyPre ~= nil and foreignWObj.weaponKey ~= nil and instWKeyPre == foreignWObj.weaponKey)
+            local origLD = (pos and localW.pos) and (pos - localW.pos).Magnitude or localDist
+            local origFD = (pos and foreignWObj.pos) and (pos - foreignWObj.pos).Magnitude or foreignDist
+            if lWeaponMatch and not fWeaponMatch then
+                -- Chính tên vũ khí/trái của LocalPlayer (vd chiêu tầm xa của mình bay trúng địch) -> TUYỆT ĐỐI giữ màu cho mình!
+                fwWins = false
+            elseif fWeaponMatch and not lWeaponMatch then
+                -- Chính tên vũ khí/trái của địch (vd chiêu tầm xa của địch bay trúng mình) -> TUYỆT ĐỐI chặn!
                 fwWins = true
-            elseif foreignDist and localDist and (foreignDist + 2 < localDist) then
+            elseif fCatMatches and not lCatMatches then
                 fwWins = true
-            elseif dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 4 < dLocal) then
+            elseif lCatMatches and not fCatMatches and (localW.isRemoteTarget or (dLocal and dLocal <= 45)) then
+                fwWins = false
+            elseif localW.isPreWarm and foreignWObj.isOtherPlayer then
+                -- Cửa sổ Effect.Bindable thật của người chơi khác luôn thắng preWarm dự đoán
                 fwWins = true
-
-            elseif foreignWObj.isOtherPlayer and inferredCat == nil and not ownedMatchCat and foreignDist and foreignDist <= 55 and not (localDist and localDist + 14 < foreignDist) then
+            elseif justDamaged and dLocal and dLocal <= 24 and not lWeaponMatch and not ownedMatchCat then
+                -- Địch vừa gây sát thương lên LocalPlayer -> hiệu ứng nổ ngay trên người mình là đòn địch trúng mình!
                 fwWins = true
-            elseif (foreignWObj.cat ~= nil or localW.cat == nil) and (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.03 and not (localDist and foreignDist and localDist + 10 < foreignDist) then
+            elseif dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 3 < dLocal) and not lWeaponMatch then
+                fwWins = true
+            elseif foreignWObj.cat == "Race" and inferredCat == nil and not ownedMatchCat and foreignDist and foreignDist <= 65 then
+                fwWins = true
+            elseif foreignWObj.isOtherPlayer and inferredCat == nil and not ownedMatchCat then
+                -- Cả 2 tung chiêu cùng lúc & VFX không mang tên riêng: so khoảng cách TỚI GỐC TUNG CHIÊU (không dùng tubeD=0 và không tung đồng xu theo createdAt!)
+                local clearlyMine = (not justDamaged)
+                    and dLocal and (not dOtherPlayerMin or dLocal + 5 < dOtherPlayerMin)
+                    and origLD and (not origFD or origLD + 6 < origFD)
+                if not clearlyMine then
+                    fwWins = true
+                end
+            elseif origFD and origLD and (origFD + 4 < origLD) then
+                fwWins = true
+            elseif foreignDist and localDist and (foreignDist + 3 < localDist) then
                 fwWins = true
             end
             if fwWins then
                 localW = nil
             end
         end
-        -- Chặn TUYỆT ĐỐI việc mượn localW khi hiệu ứng sinh sát người chơi khác (vd mình dùng Dragon Talon đen, người khác dùng Ice):
-        -- Chỉ cho phép vượt rào khi chính tên hiệu ứng chứng minh đúng nhóm + đúng vũ khí của mình!
+        -- Chặn TUYỆT ĐỐI việc mượn localW khi hiệu ứng sinh sát người chơi khác (vd đánh tầm gần hoặc tầm xa giao tranh):
+        -- Chỉ cho phép vượt rào khi chính tên vũ khí/nhóm chứng minh đó là chiêu của LocalPlayer!
         if localW and not isExplicitLocal then
             if dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 4 < dLocal) then
-                local provenMine = (inferredCat ~= nil and inferredCat == localW.cat)
-                    and (ownedMatchCat == localW.cat or isCrossWeaponSub)
-                    and localW.isRemoteTarget and localDist and localDist <= 22
+                local lWMatch2 = (instWKeyPre ~= nil) and (instWKeyPre == localW.weaponKey or ownWeaponKeyMatch)
+                local provenMine = lWMatch2
+                    or ((inferredCat ~= nil and inferredCat == localW.cat)
+                        and (ownedMatchCat == localW.cat or isCrossWeaponSub)
+                        and localW.isRemoteTarget and localDist and localDist <= 26)
                 if not provenMine then
                     localW = nil
                 end
@@ -6474,13 +6669,6 @@ do
         local nearRealOtherPlayer = (dOtherPlayerMin ~= nil and (dOtherPlayerMin + 4 < (dLocal or 1e9)))
         local nearOtherPlayer = nearRealOtherPlayer
             or (dOtherMin ~= nil and (dOtherMin + 8 < (dLocal or 1e9)))
-        local eqToolNow = select(1, classifier.getEquippedWeaponAndCategory())
-        local eqWKeyNow = eqToolNow and normalizeWeaponKey(eqToolNow.Name) or nil
-        local instWKeyPre = inferredCat and classifier.inferWeaponKeyFromInstance(inst, inferredCat) or nil
-        local ownWeaponKeyMatch = (instWKeyPre ~= nil) and (
-            instWKeyPre == eqWKeyNow
-            or (inferredCat and instWKeyPre == weaponCfg.lastCastKey[inferredCat])
-        )
         local isOwnPostHitMatch = ((ownedMatchCat ~= nil and (ownedMatchCat == eqCat or ownedMatchCat == state.lastCastCategory)) or ownWeaponKeyMatch)
             and sinceOwnCast <= 8.0
             and (dLocal == nil or dLocal <= 420)
@@ -6489,8 +6677,8 @@ do
 
         -- BƯỚC 1: CỔNG QUYỀN SỞ HỮU NGHIÊM NGẶT (ưu tiên bằng chứng Effect.Bindable, không đầu độc nhầm foreignFolders khi vừa tung chiêu)
         if not isExplicitLocal then
-            -- Chặn hiệu ứng bị quái/người chơi đánh trúng ngay trên người LocalPlayer
-            if justDamaged and dLocal and dLocal <= 18 and not ownRecentCast and not localW and not ownedMatchCat then
+            -- Chặn hiệu ứng bị quái/người chơi đánh trúng ngay trên người LocalPlayer (kể cả khi mình cũng vừa tung chiêu)
+            if justDamaged and dLocal and dLocal <= 20 and inferredCat == nil and not ownedMatchCat and (foreignW or not ownRecentCast) then
                 return false, nil, nil
             end
             if foreignW and (not localW or fwWins) then
@@ -6525,9 +6713,39 @@ do
             end
         end
 
-        -- BƯỚC 2: PHÂN LOẠI MÀU ĐÚNG LOẠI VŨ KHÍ + TÊN VŨ KHÍ (khóa cứng Race nếu là VFX tộc)
+        -- BƯỚC 2: PHÂN LOẠI MÀU ĐÚNG LOẠI VŨ KHÍ + TÊN VŨ KHÍ (bọc 3 lớp cách ly tuyệt đối VFX Tộc)
         local isRaceFx = classifier.isRaceVfxInstance(inst)
-        local resolvedCat = isRaceFx and "Race" or inferredCat
+        if isRaceFx then
+            local myRaceKey = getLocalPlayerRaceKey()
+            local instRaceKey = classifier.inferWeaponKeyFromInstance(inst, "Race")
+            -- Lớp 2A: Chặn tuyệt đối VFX của Tộc khác với Tộc hiện tại của LocalPlayer
+            if instRaceKey and myRaceKey and instRaceKey ~= myRaceKey then
+                if cacheTop then
+                    foreignFolders[cacheTop] = true
+                end
+                return false, nil, nil
+            end
+            -- Lớp 2B: Chặn tuyệt đối VFX độc quyền V4 nếu LocalPlayer chưa bật V4 và cũng không vừa kích hoạt biến hình V4
+            if classifier.isRaceV4ExclusiveInstance(inst) and not isLocalRaceV4Active() and (now - lastRaceCastAt) > 8.5 then
+                if cacheTop then
+                    foreignFolders[cacheTop] = true
+                end
+                return false, nil, nil
+            end
+            -- Lớp 1: Khóa cứng bảng màu Race — tắt Race là trả màu gốc, TUYỆT ĐỐI không mượn màu vũ khí
+            local raceComp = getCompiledFor("Race", instRaceKey or myRaceKey)
+            if not raceComp then
+                if cacheTop then
+                    ownedFolderComp[cacheTop] = "OFF"
+                end
+                return false, nil, "Race"
+            end
+            if cacheTop then
+                ownedFolderComp[cacheTop] = raceComp
+            end
+            return true, raceComp, "Race"
+        end
+        local resolvedCat = inferredCat
         local preferLocalWinWeapon = false
         -- CHỈ cho phép mượn nhóm khác với các sub-effect dùng chung đã xác minh (isCrossWeaponSub);
         -- TUYỆT ĐỐI KHÔNG cướp hiệu ứng của nhóm khác (vd quái tung Fruit/Melee khi bạn cầm Sword) để tô theo màu vũ khí trên tay!
@@ -6564,9 +6782,15 @@ do
         end
 
         local instWKey = classifier.inferWeaponKeyFromInstance(inst, resolvedCat)
-        -- Chặn quái/boss tung chiêu cùng nhóm nhưng KHÁC tên vũ khí với localW của LocalPlayer (vd bạn cầm Shark Anchor, boss tung Saber/Dark Blade)
-        if not isExplicitLocal and not preferLocalWinWeapon and instWKey and localW and localW.weaponKey and instWKey ~= localW.weaponKey then
-            if not ownedMatchCat then
+        -- Chặn quái/boss/người chơi khác tung chiêu KHÁC tên vũ khí với vũ khí LocalPlayer đang sở hữu/cầm (kể cả khi đạn tầm xa bay trúng LocalPlayer)
+        if not isExplicitLocal and not preferLocalWinWeapon and instWKey and not ownedMatchCat then
+            if localW and localW.weaponKey and instWKey ~= localW.weaponKey then
+                return false, nil, nil
+            end
+            if not ownWeaponKeyMatch and instWKey ~= eqWKeyNow and instWKey ~= weaponCfg.lastCastKey[resolvedCat] then
+                if cacheTop then
+                    foreignFolders[cacheTop] = true
+                end
                 return false, nil, nil
             end
         end
@@ -6683,13 +6907,14 @@ do
                     pos = pos,
                     rayOrigin = pos,
                     rayDir = dir,
-                    rayMaxDist = isGunPre and 260 or 55,
-                    tubeRadius = isGunPre and 42 or 24,
+                    rayMaxDist = isGunPre and 240 or 45,
+                    tubeRadius = isGunPre and 36 or 20,
                     eff = "prewarm." .. tostring(wKey or eqCat),
                     createdAt = now,
-                    expire = now + 3.2,
-                    radius = isGunPre and 85 or 55,
-                    isRemoteTarget = false
+                    expire = now + 1.2,
+                    radius = isGunPre and 60 or 42,
+                    isRemoteTarget = false,
+                    isPreWarm = true
                 })
             end
         end
@@ -7075,7 +7300,8 @@ do
         if not (state.running and char and inst and inst.Parent) or inst.Name:sub(1, 9) == "ModSkinFx" then
             return
         end
-        if inst:IsA("Accessory") or inst:FindFirstAncestorOfClass("Accessory") then
+        local isRaceNode = classifier.isRaceVfxInstance(inst)
+        if not isRaceNode and (inst:IsA("Accessory") or inst:FindFirstAncestorOfClass("Accessory")) then
             return
         end
         if inst:IsA("BasePart") and BODY_PART_NAMES[inst.Name] then
@@ -7092,10 +7318,17 @@ do
             local eqCat = (type(wName) == "string" and classifier.matchExplicitWeaponKey(classifier.normalizeEffectKey(wName))) or eqCatFallback
             local eqKey = (type(wName) == "string" and wName ~= "" and normalizeWeaponKey(wName)) or (eqTool and normalizeWeaponKey(eqTool.Name)) or nil
             comp = eqCat and getCompiledFor(eqCat, eqKey) or nil
-        elseif classifier.isRaceVfxInstance(inst) then
-            -- Khóa cứng hiệu ứng Tộc: nếu tắt màu Tộc thì dừng ngay, tuyệt đối không mượn màu vũ khí đang cầm
+        elseif isRaceNode then
+            -- Lớp 1 & 2 trên nhân vật LocalPlayer: chặn debuff Tộc khác (Ghoul Curse, Draco DeBuff...) hoặc V4 khi mình chưa bật V4, khóa cứng không mượn màu vũ khí
+            local myRaceKey = getLocalPlayerRaceKey()
             local rKey = classifier.inferWeaponKeyFromInstance(inst, "Race")
-            comp = getCompiledFor("Race", rKey)
+            if rKey and myRaceKey and rKey ~= myRaceKey then
+                return
+            end
+            if classifier.isRaceV4ExclusiveInstance(inst) and not isLocalRaceV4Active() and (os.clock() - lastRaceCastAt) > 8.5 then
+                return
+            end
+            comp = getCompiledFor("Race", rKey or myRaceKey)
             if not comp then
                 return
             end
@@ -7133,10 +7366,13 @@ do
                 return
             end
             local infCat = classifier.inferCategoryFromInstance(inst)
-            local raceJustCast = (now - lastRaceCastAt) <= 1.2 and lastRaceCastAt > lastOwnActionAt
-            local isGenericRaceChild = raceJustCast and ownedMatch == nil and infCat == nil
+            local raceJustCast = (now - lastRaceCastAt) <= 1.8 and lastRaceCastAt >= lastOwnActionAt
+            local isV4BodyFx = isLocalRaceV4Active() and ownedMatch == nil and infCat == nil
+                and (inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") or inst:IsA("Light") or inst:IsA("Highlight"))
+                and not (now - state.lastSkillTriggerClock <= 0.85 or fxOwner.isAnyLocalToolHolding())
+            local isGenericRaceChild = (raceJustCast or isV4BodyFx) and ownedMatch == nil and infCat == nil
             if infCat == "Race" or isGenericRaceChild then
-                comp = getCompiledFor("Race", classifier.inferWeaponKeyFromInstance(inst, "Race"))
+                comp = getCompiledFor("Race", classifier.inferWeaponKeyFromInstance(inst, "Race") or getLocalPlayerRaceKey())
                 if not comp then
                     return
                 end
@@ -7405,7 +7641,11 @@ scanPooledPartsNearPlayer = function(cat, comp)
                     pooledPartOwnerCat[part] = nil
                 end
             elseif (pos - rootPos).Magnitude <= 65 or (fxOwner.hasRecentBindableForInst and fxOwner.hasRecentBindableForInst(part, pos)) then
-                if not isMovementDashOrGeppo(part) and not (fxOwner.isForeignNearPos and fxOwner.isForeignNearPos(pos)) then
+                if not isMovementDashOrGeppo(part)
+                    and (os.clock() - state.lastDamagedAt) > 0.35
+                    and not (fxOwner.isForeignNearPos and fxOwner.isForeignNearPos(pos))
+                    and not (fxOwner.hasForeignWindowNear and fxOwner.hasForeignWindowNear(pos))
+                then
                     local partCat = classifier.isRaceVfxInstance(part) and "Race" or (classifier.inferCategoryFromInstance(part) or cat)
                     local partKey = classifier.inferWeaponKeyFromInstance(part, partCat)
                     local partComp = getCompiledFor(partCat, partKey)
@@ -8180,6 +8420,27 @@ local function bindCharacter(char)
                     state.lastDamagedAt = os.clock()
                 end
             end))
+            local function hookRaceTransformedVal(rtVal)
+                if not (rtVal and rtVal:IsA("BoolValue")) then
+                    return
+                end
+                trackConn(rtVal.Changed:Connect(function(v)
+                    if state.running and v == true and syncCharacterRaceVisuals then
+                        task.delay(0.15, function()
+                            if state.running then pcall(syncCharacterRaceVisuals) end
+                        end)
+                        task.delay(1.1, function()
+                            if state.running then pcall(syncCharacterRaceVisuals) end
+                        end)
+                    end
+                end))
+            end
+            hookRaceTransformedVal(char:FindFirstChild("RaceTransformed"))
+            trackConn(char.ChildAdded:Connect(function(chChild)
+                if chChild.Name == "RaceTransformed" then
+                    hookRaceTransformedVal(chChild)
+                end
+            end))
         end
     end
 
@@ -8230,7 +8491,15 @@ local function bindCharacter(char)
                 return
             end
             if classifier.isRaceVfxInstance(inst) then
-                local rComp = getCompiledFor("Race", classifier.inferWeaponKeyFromInstance(inst, "Race"))
+                local myRaceKey = getLocalPlayerRaceKey()
+                local rKey = classifier.inferWeaponKeyFromInstance(inst, "Race")
+                if rKey and myRaceKey and rKey ~= myRaceKey then
+                    return
+                end
+                if classifier.isRaceV4ExclusiveInstance(inst) and not isLocalRaceV4Active() and (os.clock() - lastRaceCastAt) > 8.5 then
+                    return
+                end
+                local rComp = getCompiledFor("Race", rKey or myRaceKey)
                 if rComp then
                     colorSingleWith(inst, rComp, 8)
                 end
@@ -8247,8 +8516,8 @@ local function bindCharacter(char)
             local ownedMatch = classifier.matchesOwnedToolName(inst)
             local ownRecent = (now - state.lastSkillTriggerClock) <= 1.25 or fxOwner.isAnyLocalToolHolding()
             local justDamaged = (now - state.lastDamagedAt) <= 0.30
-            -- Chặn hiệu ứng đánh trúng từ quái / người chơi khác gắn lên nhân vật LocalPlayer
-            if not ownedMatch and (justDamaged or (not ownRecent and not fxOwner.hasRecentBindableForInst(inst, pos))) then
+            -- Chặn hiệu ứng đánh trúng từ quái / người chơi khác (kể cả đòn tầm xa bay tới) gắn lên nhân vật LocalPlayer
+            if not ownedMatch and (justDamaged or fxOwner.hasForeignWindowNear(pos) or (not ownRecent and not fxOwner.hasRecentBindableForInst(inst, pos))) then
                 return
             end
             local inferred = ownedMatch or classifier.inferCategoryFromInstance(inst)
@@ -8269,9 +8538,16 @@ syncCharacterRaceVisuals = function()
     if not char then
         return
     end
-    local rComp = getCompiledFor("Race", nil)
+    local myRaceKey = getLocalPlayerRaceKey()
+    local rComp = getCompiledFor("Race", myRaceKey)
+    local v4On = isLocalRaceV4Active()
     for _, d in ipairs(char:GetDescendants()) do
-        if classifier.isRaceVfxInstance(d) then
+        local isV4BodyAura = v4On
+            and (d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") or d:IsA("Light") or d:IsA("Highlight"))
+            and not d:FindFirstAncestorOfClass("Tool")
+            and not d:FindFirstAncestor("EquippedWeapon")
+            and not d:FindFirstAncestorOfClass("Accessory")
+        if classifier.isRaceVfxInstance(d) or isV4BodyAura then
             if rComp then
                 if not (d:IsA("BasePart") and BODY_PART_NAMES[d.Name]) then
                     colorSubtreeWith(d, rComp, 8)
