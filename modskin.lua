@@ -335,7 +335,8 @@ local weaponCfg = {
         finalimpactstart = "tushita", redtornado = "yama", hallowslash = "hallowscythe", scytherings = "hallowscythe",
         scytherings2 = "hallowscythe", darkdaggerprojectile = "darkdagger", darkdaggerthrust = "darkdagger", trislash = "darkdagger",
         bigmidcast = "dragontrident", shootexplosion = "dragontrident", whirpool = "dragontrident", orbhit = "foxlamp",
-        stafforb = "foxlamp", doughrope = "spikeytrident", mochiswirl = "spikeytrident", dashmesh1 = "spikeytrident",
+        stafforb = "foxlamp", orbmain = "foxlamp", hitflame = "foxlamp", tornadoslash = "foxlamp",
+        doughrope = "spikeytrident", mochiswirl = "spikeytrident", dashmesh1 = "spikeytrident",
         dashmesh2 = "spikeytrident", heatslash2 = "buddysword", purpleslash = "canvander", bladeflame2 = "rengoku",
         slasheshrp = "saishi", ringhalf1 = "shizu", multitargetslashvfx = "wardenssword", slashgroundvfx = "wardenssword",
         tornadowind = "wardenssword", beforerocks = "truetriplekatana", startbefore = "truetriplekatana", tornadobefore = "truetriplekatana",
@@ -344,8 +345,9 @@ local weaponCfg = {
         spinstart = "sharkanchor", beginingfloorflame = "dragonstorm", colorcorrectionshot = "dragonstorm", dragoncrackle = "dragonstorm",
         dragonexplode = "dragonstorm", dragonexplodefinale = "dragonstorm", dragonexplodegrandfinale = "dragonstorm", floorfirecharge = "dragonstorm",
         floorflame = "dragonstorm", floorflametriangle = "dragonstorm", floorglow = "dragonstorm", floorshockwavemodel = "dragonstorm",
-        floorshockwaveparticles = "dragonstorm", floorshoot = "dragonstorm", orbappear = "dragonstorm", postsplitenable = "dragonstorm",
-        presplit = "dragonstorm", presplitenable = "dragonstorm", trailwindup = "dragonstorm", birdapear = "kabucha",
+        floorshockwaveparticles = "dragonstorm", floorshoot = "dragonstorm", floorexplode = "dragonstorm", floorcrack = "dragonstorm",
+        floorcrackbegin = "dragonstorm", dragonparticle = "dragonstorm", startshot = "dragonstorm", orbappear = "dragonstorm",
+        postsplitenable = "dragonstorm", presplit = "dragonstorm", presplitenable = "dragonstorm", trailwindup = "dragonstorm", birdapear = "kabucha",
         birdimpact = "kabucha", birdshoot = "kabucha", firebird = "kabucha", floormagma = "magmablaster",
         floorminimagma = "magmablaster", minifloormagma = "magmablaster", minimagma = "magmablaster", smallvolcanoe = "magmablaster",
         disapearkraken = "refinedslingshot", kraken = "refinedslingshot", minioctograb = "refinedslingshot", minioctopus = "refinedslingshot",
@@ -1591,6 +1593,24 @@ do
     local exactNameCacheLeaf = {}
     local exactNameCacheNode = {}
     local ownedToolKeys = {}
+    local aliasToCategory = {}
+    do
+        local wKeyToCat = {}
+        for cName, list in pairs(weaponCfg.catalog) do
+            for _, disp in ipairs(list) do
+                local nk = normalizeWeaponKey(disp)
+                if nk ~= "" then
+                    wKeyToCat[nk] = cName
+                end
+            end
+        end
+        for aKey, targetWKey in pairs(weaponCfg.aliases) do
+            local c = wKeyToCat[targetWKey]
+            if c then
+                aliasToCategory[aKey] = c
+            end
+        end
+    end
 
     function classifier.normalizeEffectKey(s)
         if type(s) ~= "string" or s == "" then
@@ -1789,7 +1809,7 @@ do
         local res = nil
         local key = classifier.normalizeEffectKey(instName)
         if key ~= "" and not GENERIC_EFFECT_PREFIXES[key] and not (isVisualLeaf and VISUAL_LEAF_IGNORED_KEYS[key]) then
-            res = classifier.matchExplicitWeaponKey(key) or effectPrefixToCategory[key]
+            res = aliasToCategory[key] or classifier.matchExplicitWeaponKey(key) or effectPrefixToCategory[key]
             if not res then
                 if key:sub(1, 13) == "midnightblade" then
                     res = "Sword"
@@ -1921,6 +1941,20 @@ do
             steps = steps + 1
         end
         return nil
+    end
+
+    function classifier.isExplicitWeaponAlias(inst)
+        local cur = inst
+        local steps = 0
+        while cur and cur ~= workspace and cur ~= worldOrigin and cur ~= Lighting and cur ~= workspace.Terrain and steps < 6 do
+            local k = classifier.normalizeEffectKey(cur.Name)
+            if k ~= "" and aliasToCategory[k] then
+                return true
+            end
+            cur = cur.Parent
+            steps = steps + 1
+        end
+        return false
     end
 
     function classifier.inferCategoryFromInstance(inst)
@@ -3112,9 +3146,9 @@ end))
 local scanPooledPartsNearPlayer = nil
 
 local BROKEN_TREE_NAMES = {
-    Tree = true, Trunk = true, leaves = true, Leaves = true,
-    Bush = true, PalmTree = true, Cactus = true, Stump = true,
-    groundstuff = true, wood = true
+    Tree = true, Trunk = true, leaves = true, Leaves = true, Leaf = true,
+    Bush = true, PalmTree = true, Cactus = true, Stump = true, Bark = true, Branch = true,
+    groundstuff = true, wood = true, Window = true, Crate = true, Barrel = true, Fence = true
 }
 
 local function isBrokenTreeOrMapDebris(inst)
@@ -3130,7 +3164,7 @@ local function isBrokenTreeOrMapDebris(inst)
     if inst:IsA("BasePart") then
         local m = inst.Material
         if inst.CanCollide and not inst.Anchored then
-            if m == Enum.Material.Wood or m == Enum.Material.WoodPlanks or m == Enum.Material.Grass or m == Enum.Material.LeafyGrass then
+            if m == Enum.Material.Wood or m == Enum.Material.WoodPlanks or m == Enum.Material.Grass or m == Enum.Material.LeafyGrass or m == Enum.Material.Glass then
                 return true
             end
         elseif inst.Parent == worldOrigin and inst.Name == "Part" and (m == Enum.Material.Grass or m == Enum.Material.LeafyGrass) then
@@ -3370,13 +3404,15 @@ local function isDragonTalonColoredRibbon(inst)
     if state.stripPartTextures then
         return inst:IsA("Trail") or inst:IsA("Beam")
     end
-    -- Dải thân rồng Dragonheart (DashTrail / SpinTrail / HoldTrails) dùng ảnh lửa cam-đỏ nướng sẵn nên nếu giữ Texture sẽ không ra được màu trắng/xanh
+    -- Dải lửa cam-đỏ nướng sẵn trên Dragonheart & DragonTalon (X: Aura5, Z: Dash3/SmallTrail, C: SpinTrail/SpinTrail2/SmallTrail)
     if inst:IsA("Trail") then
         local cur = inst.Parent
         local depth = 0
-        while cur and cur ~= workspace and depth < 4 do
+        while cur and cur ~= workspace and depth < 5 do
             local cn = cur.Name
-            if cn == "DashTrail" or cn == "SpinTrail" or cn == "SpinTrail2" or cn == "HoldTrails" then
+            if cn == "DashTrail" or cn == "SpinTrail" or cn == "SpinTrail2" or cn == "HoldTrails"
+                or cn == "Aura5" or cn == "Dash3" or cn == "SmallTrail"
+            then
                 return true
             end
             cur = cur.Parent
@@ -3497,56 +3533,104 @@ end
 
 -- Bộ đệm O(1) tên các quái đang tồn tại trong workspace.Enemies để chặn hiệu ứng mồ côi gắn tên quái trong _WorldOrigin (vd: SpikeBallFactory Staff, SpinCircle..., SpikeSpinDust...)
 local activeEnemyNameSet = {}
+local wsCache = {
+    Enemies = workspace:FindFirstChild("Enemies"),
+    NPCs = workspace:FindFirstChild("NPCs"),
+    Characters = workspace:FindFirstChild("Characters"),
+    ChestModels = workspace:FindFirstChild("ChestModels"),
+    Map = workspace:FindFirstChild("Map"),
+    otherPlrNames = {},
+    myName = LocalPlayer.Name
+}
 local function rebuildEnemyNameSet()
     table.clear(activeEnemyNameSet)
-    local enemies = workspace:FindFirstChild("Enemies")
+    local enemies = wsCache.Enemies
     if enemies then
         for _, ch in ipairs(enemies:GetChildren()) do
             local n = ch.Name
-            if type(n) == "string" and #n >= 4 then
-                activeEnemyNameSet[n] = true
+            if type(n) == "string" and #n >= 5 then
+                activeEnemyNameSet[n] = #n
             end
         end
     end
 end
 do
-    rebuildEnemyNameSet()
-    local enemies = workspace:FindFirstChild("Enemies")
-    if enemies then
-        trackConn(enemies.ChildAdded:Connect(function(ch)
-            local n = ch.Name
-            if type(n) == "string" and #n >= 4 then
-                activeEnemyNameSet[n] = true
+    local function rebuildOtherPlrNames()
+        table.clear(wsCache.otherPlrNames)
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer then
+                local pn = plr.Name
+                if type(pn) == "string" and #pn >= 5 then
+                    wsCache.otherPlrNames[pn] = #pn
+                end
             end
-        end))
-        trackConn(enemies.ChildRemoved:Connect(function()
-            task.defer(rebuildEnemyNameSet)
-        end))
+        end
     end
+    rebuildOtherPlrNames()
+    trackConn(Players.PlayerAdded:Connect(function(plr)
+        if plr ~= LocalPlayer and #plr.Name >= 5 then
+            wsCache.otherPlrNames[plr.Name] = #plr.Name
+        end
+    end))
+    trackConn(Players.PlayerRemoving:Connect(function(plr)
+        wsCache.otherPlrNames[plr.Name] = nil
+    end))
+    local enemyAddedConn, enemyRemovedConn
+    local function bindEnemiesFolder(enemies)
+        if enemyAddedConn then enemyAddedConn:Disconnect(); enemyAddedConn = nil end
+        if enemyRemovedConn then enemyRemovedConn:Disconnect(); enemyRemovedConn = nil end
+        wsCache.Enemies = enemies
+        rebuildEnemyNameSet()
+        if enemies then
+            enemyAddedConn = trackConn(enemies.ChildAdded:Connect(function(ch)
+                local n = ch.Name
+                if type(n) == "string" and #n >= 5 then
+                    activeEnemyNameSet[n] = #n
+                end
+            end))
+            enemyRemovedConn = trackConn(enemies.ChildRemoved:Connect(function()
+                task.defer(rebuildEnemyNameSet)
+            end))
+        end
+    end
+    bindEnemiesFolder(wsCache.Enemies)
+    trackConn(workspace.ChildAdded:Connect(function(ch)
+        local n = ch.Name
+        if n == "Enemies" then
+            bindEnemiesFolder(ch)
+        elseif n == "NPCs" or n == "Characters" or n == "ChestModels" or n == "Map" then
+            wsCache[n] = ch
+        end
+    end))
+    trackConn(workspace.ChildRemoved:Connect(function(ch)
+        local n = ch.Name
+        if wsCache[n] == ch then
+            wsCache[n] = nil
+            if n == "Enemies" then table.clear(activeEnemyNameSet) end
+        end
+    end))
 end
 
 local function isNamedAfterEnemyOrForeignPlayer(inst, cacheTop)
     local n1 = (cacheTop and cacheTop.Name) or (inst and inst.Name) or nil
-    if not n1 or #n1 < 5 then
+    if not n1 then
         return false
     end
-    local myName = LocalPlayer.Name
-    if n1:find(myName, 1, true) then
+    local n1Len = #n1
+    if n1Len < 5 then
         return false
     end
-    for eName in pairs(activeEnemyNameSet) do
-        local elen = #eName
-        if elen >= 5 and #n1 >= elen and n1:sub(-elen) == eName then
+    if n1:find(wsCache.myName, 1, true) then
+        return false
+    end
+    for eName, elen in pairs(activeEnemyNameSet) do
+        if n1Len >= elen and n1:sub(-elen) == eName then
             return true
         end
     end
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LocalPlayer then
-            local pn = plr.Name
-            local plen = #pn
-            if plen >= 5 and #n1 >= plen and n1:sub(-plen) == pn then
-                return true
-            end
+    for pn, plen in pairs(wsCache.otherPlrNames) do
+        if n1Len >= plen and n1:sub(-plen) == pn then
+            return true
         end
     end
     return false
@@ -3555,43 +3639,81 @@ end
 local CHEST_FX_NAMES = {
     BounceLoot = true, ChestEffects = true, LootParticle = true, LootBillboard = true,
     LootTexture = true, IdleBeams = true, ChestOpen = true, ChestIdle = true,
-    GoldChest = true, SilverChest = true, DiamondChest = true, FragmentChest = true,
-    LeftSpillAt0 = true, RightSpillAt0 = true, FrontBeam = true, LeftBeam = true, RightBeam = true
+    GoldChest = true, SilverChest = true, DiamondChest = true, FragmentChest = true, MirageChest = true,
+    CursedTreasure = true, ChestModel = true, WorldChest = true,
+    LeftSpillAt0 = true, RightSpillAt0 = true, FrontBeam = true, LeftBeam = true, RightBeam = true,
+    RepeatingParticles = true, OneOffParticles = true, CoinCollect = true,
+    Coins = true, Bills = true, Fragments = true, FragmentsSpill = true,
+    LooseChains = true, TopDecoration = true, TopMetal = true, TopMetalLip = true,
+    TopWood = true, BottomWood = true, BottomMetal = true, BottomDecoration = true,
+}
+local CHEST_TIER_NAMES = {
+    Silver = true, Gold = true, Diamond = true, Mirage = true, Fragment = true,
 }
 
 local function isBlockedEnemyOrForeignChar(obj)
     if typeof(obj) ~= "Instance" then
         return false
     end
-    local objN = obj.Name
-    if CHEST_FX_NAMES[objN] then
+    local oName = obj.Name
+    if CHEST_FX_NAMES[oName] then
         return true
     end
     local p1 = obj.Parent
-    if p1 and CHEST_FX_NAMES[p1.Name] then
-        return true
-    end
-    local p2 = p1 and p1.Parent or nil
-    if p2 and CHEST_FX_NAMES[p2.Name] then
-        return true
-    end
-    local chestModels = workspace:FindFirstChild("ChestModels")
-    if chestModels and (obj == chestModels or obj:IsDescendantOf(chestModels)) then
-        return true
+    if p1 then
+        local p1Name = p1.Name
+        if CHEST_FX_NAMES[p1Name] then
+            return true
+        end
+        if oName == "Collect" and p1Name == "HumanoidRootPart" then
+            return true
+        end
+        if p1 == worldOrigin then
+            if CHEST_TIER_NAMES[oName] then
+                return true
+            end
+            if oName == "Cube" and obj:FindFirstChild("Smoke") ~= nil then
+                return true
+            end
+        end
+        local p2 = p1.Parent
+        if p2 then
+            if CHEST_FX_NAMES[p2.Name] then
+                return true
+            end
+            if p2 == worldOrigin and CHEST_TIER_NAMES[p1Name] then
+                return true
+            end
+            if p2 == worldOrigin and p1Name == "Cube" and oName == "Smoke" then
+                return true
+            end
+            local p3 = p2.Parent
+            if p3 == worldOrigin and CHEST_TIER_NAMES[p2.Name] then
+                return true
+            end
+        end
     end
     local lChar = LocalPlayer.Character
     if lChar and (obj == lChar or obj:IsDescendantOf(lChar)) then
         return false
     end
-    local enemies = workspace:FindFirstChild("Enemies")
+    local chestModels = wsCache.ChestModels
+    if chestModels and (obj == chestModels or obj:IsDescendantOf(chestModels)) then
+        return true
+    end
+    local mapRoot = wsCache.Map
+    if mapRoot and (obj == mapRoot or obj:IsDescendantOf(mapRoot)) then
+        return true
+    end
+    local enemies = wsCache.Enemies
     if enemies and (obj == enemies or obj:IsDescendantOf(enemies)) then
         return true
     end
-    local npcs = workspace:FindFirstChild("NPCs")
+    local npcs = wsCache.NPCs
     if npcs and (obj == npcs or obj:IsDescendantOf(npcs)) then
         return true
     end
-    local chars = workspace:FindFirstChild("Characters")
+    local chars = wsCache.Characters
     if chars and obj:IsDescendantOf(chars) then
         return true
     end
@@ -3911,7 +4033,7 @@ do
     end
 
     local function runHeartbeatSweepLoop()
-        while state.running and (#sweepInsts > 0 or (fxOwner.getLockedCount and fxOwner.getLockedCount() > 0) or os.clock() <= state.pooledWatchUntil or next(pooledPartOwnerCat) ~= nil) do
+        while state.running and (#sweepInsts > 0 or os.clock() <= state.pooledWatchUntil or next(pooledPartOwnerCat) ~= nil) do
             RunService.Heartbeat:Wait()
             if not state.running then
                 break
@@ -4411,11 +4533,33 @@ end
 -- ============================================================================
 -- BỘ LỌC QUYỀN SỞ HỮU LOCALPLAYER (CACHE FOLDER TRƯỚC, KHÔNG GETDESCENDANTS)
 -- ============================================================================
-do
+(function()
     local EffectSvc = ReplicatedStorage:FindFirstChild("Effect")
     local ecRoot = ReplicatedStorage:FindFirstChild("EffectContainer")
 
-    local localWindows = {}
+    -- 5 luồng cửa sổ độc lập hoàn toàn theo từng slot (Melee / Sword / Gun / Fruit / Race)
+    local SLOT_CATS = { "Melee", "Sword", "Gun", "Fruit", "Race" }
+    local slotWindows = { Melee = {}, Sword = {}, Gun = {}, Fruit = {}, Race = {} }
+    local castStreams = {}
+    local function pushSlotWindow(entry)
+        local c = entry and entry.cat
+        local bucket = c and slotWindows[c]
+        if not bucket then
+            return
+        end
+        if #bucket >= 32 then
+            table.remove(bucket, 1)
+        end
+        bucket[#bucket + 1] = entry
+    end
+    local function hasAnySlotWindow()
+        for i = 1, #SLOT_CATS do
+            if #slotWindows[SLOT_CATS[i]] > 0 then
+                return true
+            end
+        end
+        return false
+    end
     local foreignWindows = {}
     local recentOwnEffClock = {}
     local recentForeignEffClock = {}
@@ -4423,6 +4567,37 @@ do
     local recentForeignWeaponClock = {}
     local ownedFolderComp = setmetatable({}, { __mode = "k" })
     local foreignFolders = setmetatable({}, { __mode = "k" })
+    local treeBreakZones = {}
+    local function recordTreeBreakZone(treeObj)
+        if typeof(treeObj) ~= "Instance" then
+            return
+        end
+        local okP, cf = pcall(function()
+            return treeObj:IsA("Model") and treeObj:GetPivot() or (treeObj:IsA("BasePart") and treeObj.CFrame or nil)
+        end)
+        local p = (okP and typeof(cf) == "CFrame") and cf.Position or getInstanceWorldPosition(treeObj)
+        if p then
+            if #treeBreakZones >= 24 then
+                table.remove(treeBreakZones, 1)
+            end
+            treeBreakZones[#treeBreakZones + 1] = { pos = p, expire = os.clock() + 2.8 }
+        end
+    end
+    local function isNearTreeBreakZone(pos)
+        if not pos or #treeBreakZones == 0 then
+            return false
+        end
+        local now = os.clock()
+        for i = #treeBreakZones, 1, -1 do
+            local z = treeBreakZones[i]
+            if now > z.expire then
+                table.remove(treeBreakZones, i)
+            elseif (pos - z.pos).Magnitude <= 38 then
+                return true
+            end
+        end
+        return false
+    end
     local lastOwnActionAt = 0
     local lastOwnCombatAt = 0
     local lastOwnActionCat = nil
@@ -4484,13 +4659,16 @@ do
 
     function fxOwner.onWeaponSwitched(newCat, newWeaponKey)
         local now = os.clock()
-        for i = #localWindows, 1, -1 do
-            local w = localWindows[i]
-            local isPrewarm = type(w.eff) == "string" and w.eff:sub(1, 8) == "prewarm."
-            local diffWeapon = (w.cat ~= newCat) or (newWeaponKey ~= nil and newWeaponKey ~= "" and w.weaponKey ~= newWeaponKey)
-            -- Chỉ dọn cửa sổ đã hết hạn hoặc cửa sổ prewarm cũ; GIỮ NGUYÊN chiêu thật đang bay trong combo (TTK X, Anchor Z, Rengoku X...)
-            if now > (w.expire or 0) or (isPrewarm and diffWeapon) then
-                table.remove(localWindows, i)
+        for ci = 1, #SLOT_CATS do
+            local bucket = slotWindows[SLOT_CATS[ci]]
+            for i = #bucket, 1, -1 do
+                local w = bucket[i]
+                local isPrewarm = w.isPreWarm or (type(w.eff) == "string" and w.eff:sub(1, 8) == "prewarm.")
+                local diffWeapon = (w.cat ~= newCat) or (newWeaponKey ~= nil and newWeaponKey ~= "" and w.weaponKey ~= newWeaponKey)
+                -- Chỉ dọn cửa sổ đã hết hạn hoặc cửa sổ prewarm cũ; GIỮ NGUYÊN 100% luồng chiêu thật của các slot khác!
+                if now > (w.expire or 0) or (isPrewarm and diffWeapon) then
+                    table.remove(bucket, i)
+                end
             end
         end
         if newCat and newWeaponKey and newWeaponKey ~= "" then
@@ -4824,12 +5002,35 @@ do
         else
             table.clear(compiledCache)
         end
-        table.clear(ownedFolderComp)
-        table.clear(preSyncedInst)
-        for i = #localWindows, 1, -1 do
-            local w = localWindows[i]
-            if w.cat == cat and (not wKey or wKey == "" or w.weaponKey == wKey) then
-                table.remove(localWindows, i)
+        if cat and slotWindows[cat] then
+            for folder, c in pairs(ownedFolderComp) do
+                if (type(c) == "table" and c.category == cat and (not wKey or wKey == "" or c.weaponKey == wKey)) or c == "OFF" then
+                    ownedFolderComp[folder] = nil
+                end
+            end
+            for instKey, c in pairs(preSyncedInst) do
+                if type(c) == "table" and c.category == cat and (not wKey or wKey == "" or c.weaponKey == wKey) then
+                    preSyncedInst[instKey] = nil
+                end
+            end
+            local bucket = slotWindows[cat]
+            for i = #bucket, 1, -1 do
+                local w = bucket[i]
+                if not wKey or wKey == "" or w.weaponKey == wKey then
+                    table.remove(bucket, i)
+                end
+            end
+            local s = castStreams[cat]
+            if s and (not wKey or wKey == "" or s.weaponKey == wKey) then
+                local liveComp = getCompiledFor(cat, s.weaponKey)
+                s.comp = liveComp
+                s.off = (liveComp == nil)
+            end
+        else
+            table.clear(ownedFolderComp)
+            table.clear(preSyncedInst)
+            for ci = 1, #SLOT_CATS do
+                table.clear(slotWindows[SLOT_CATS[ci]])
             end
         end
         if cat and wKey and wKey ~= "" then
@@ -4966,7 +5167,7 @@ do
             "ExplosionCFrame", "TeleportStart", "FirePosition", "TargetPos", "targetPos", "TopCFrame",
             "TargetPosition", "targetPosition", "TargetCFrame", "RayData", "FloorRay",
             "hitPos", "impactPos", "ImpactPos", "HitPos", "HitPosition", "EndCF", "EndCFrame", "SlashCF", "StartCF", "CF1",
-            "EndPosition", "endPoint", "spherePosition", "dragStartPoint", "goalPos", "goalCF", "SlashCFrame", "MousePos",
+            "EndPosition", "EndPoint", "endPoint", "spherePosition", "dragStartPoint", "goalPos", "goalCF", "SlashCFrame", "MousePos",
             "VictimCF", "UserCF", "StartPos", "Origin", "origin", "originPos",
             "Position", "StartCFrame", "CFrameGoal", "CFrame", "cframe", "CF", "Start", "PositionObject"
         }) do
@@ -4994,7 +5195,7 @@ do
         for _, k in ipairs({
             "TargetPos", "targetPos", "TopCFrame", "TargetPosition", "TargetCFrame", "RayData", "FloorRay",
             "FirePosition", "TeleportStart", "VictimCF", "VictimRoot", "victimRoot",
-            "MousePos", "EndCFrame", "EndCF", "SlashCF", "StartCF", "CF1", "EndPosition", "endPoint", "spherePosition", "dragStartPoint", "hitPos", "impactPos", "ImpactPos",
+            "MousePos", "EndCFrame", "EndCF", "SlashCF", "StartCF", "CF1", "EndPosition", "EndPoint", "endPoint", "spherePosition", "dragStartPoint", "hitPos", "impactPos", "ImpactPos",
             "goalPos", "goalCF", "SlashCFrame", "StartPos", "Origin", "origin", "originPos",
             "StartCFrame", "CFrame", "cframe", "CF", "UserCF", "CFrameGoal", "Position", "PositionObject"
         }) do
@@ -5263,37 +5464,154 @@ do
         local _, lRoot = getCharRoot()
         local p = lRoot and lRoot.Position or nil
         if p then
-            local _, _, dOtherPl = getDistancesForPos(p)
+            local _, dOtherAny, dOtherPl = getDistancesForPos(p)
             local foreignNear = hasForeignWindowNear(p)
-            local pvpTight = foreignNear or (dOtherPl ~= nil and dOtherPl <= 45)
-            pushWindow(localWindows, 64, {
+            local pvpTight = foreignNear or (dOtherPl ~= nil and dOtherPl <= 45) or (dOtherAny ~= nil and dOtherAny <= 28)
+            pushSlotWindow({
                 cat = cat,
                 weaponKey = weaponKey,
+                comp = comp,
                 off = (comp == nil),
                 pos = p,
                 eff = "__warm_trigger__",
                 createdAt = now,
-                expire = now + (pvpTight and 0.80 or 1.20) + getLagGrace(now),
-                radius = pvpTight and 26 or 48,
-                isPreWarm = foreignNear
+                expire = now + (pvpTight and 0.55 or 0.85) + getLagGrace(now),
+                radius = pvpTight and 22 or 34,
+                isPreWarm = true
             })
         end
+    end
+
+    -- Đa luồng độc lập theo từng slot vũ khí (Melee / Sword / Gun / Fruit / Race):
+    -- Đổi slot tuyệt đối không ghi đè hay hủy luồng màu chiêu đang bay/cháy của slot khác!
+
+    function fxOwner.setSlotStream(cat, weaponKey, comp, pos, rayOrigin, rayDir, dur, isReal)
+        if not cat then
+            return
+        end
+        local now = os.clock()
+        local cur = castStreams[cat]
+        if not isReal and cur and cur.isReal and now <= (cur.expireAt or 0) then
+            -- Không để preWarm ghi đè luồng Effect.Bindable thật cùng slot đang sống
+            return
+        end
+        castStreams[cat] = {
+            cat = cat,
+            weaponKey = weaponKey,
+            comp = comp,
+            off = (comp == nil),
+            pos = pos,
+            rayOrigin = rayOrigin,
+            rayDir = rayDir,
+            castAt = now,
+            expireAt = now + (dur or 6.5),
+            isReal = isReal and true or false
+        }
+    end
+
+    function fxOwner.getSlotStream(cat)
+        if not cat then
+            return nil
+        end
+        local s = castStreams[cat]
+        if s and os.clock() <= (s.expireAt or 0) then
+            return s
+        end
+        return nil
+    end
+
+    function fxOwner.getBestActiveStream(pos)
+        local now = os.clock()
+        local bestReal, bestRealScore = nil, 1e9
+        local realCount = 0
+        for _, s in pairs(castStreams) do
+            if s and s.isReal and now <= (s.expireAt or 0) then
+                realCount = realCount + 1
+                local score = (pos and s.pos) and (pos - s.pos).Magnitude or (now - (s.castAt or 0)) * 10
+                if pos and s.rayOrigin and s.rayDir then
+                    local rel = pos - s.rayOrigin
+                    local proj = rel:Dot(s.rayDir)
+                    if proj >= -18 and proj <= 438 then
+                        local t = math.clamp(proj, 0, 420)
+                        local closest = s.rayOrigin + s.rayDir * t
+                        local tubeD = (pos - closest).Magnitude
+                        if tubeD < score then
+                            score = tubeD
+                        end
+                    end
+                end
+                if score < bestRealScore then
+                    bestReal, bestRealScore = s, score
+                end
+            end
+        end
+        return bestReal, realCount
+    end
+
+    function fxOwner.hasActiveRealCast(excludeCat)
+        local now = os.clock()
+        for c, s in pairs(castStreams) do
+            if s and s.isReal and now <= (s.expireAt or 0) and (not excludeCat or c ~= excludeCat) then
+                return true
+            end
+        end
+        for ci = 1, #SLOT_CATS do
+            local cName = SLOT_CATS[ci]
+            if not excludeCat or cName ~= excludeCat then
+                local bucket = slotWindows[cName]
+                for i = #bucket, 1, -1 do
+                    local w = bucket[i]
+                    if not w.isPreWarm and now <= (w.expire or 0) then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+
+    local findEphemeralCacheTop
+    local lockDestroyConns = setmetatable({}, { __mode = "k" })
+    local folderLockBuckets = setmetatable({}, { __mode = "k" })
+    local folderWatchConns = setmetatable({}, { __mode = "k" })
+
+    local function registerLockUnderFolder(inst, folder)
+        local bucket = folderLockBuckets[folder]
+        if not bucket then
+            bucket = {}
+            folderLockBuckets[folder] = bucket
+            folderWatchConns[folder] = folder.AncestryChanged:Connect(function(_, newParent)
+                if newParent == nil then
+                    local b = folderLockBuckets[folder]
+                    folderLockBuckets[folder] = nil
+                    local fc = folderWatchConns[folder]
+                    if fc then fc:Disconnect(); folderWatchConns[folder] = nil end
+                    if b then
+                        for bi = 1, #b do
+                            fxOwner.detachColorLock(b[bi])
+                        end
+                    end
+                end
+            end)
+        end
+        bucket[#bucket + 1] = inst
     end
 
     function fxOwner.detachColorLock(inst)
         local conn = colorLockConns[inst]
         if conn then
-            pcall(function()
-                conn:Disconnect()
-            end)
+            conn:Disconnect()
             colorLockConns[inst] = nil
         end
         local tconn = texLockConns[inst]
         if tconn then
-            pcall(function()
-                tconn:Disconnect()
-            end)
+            tconn:Disconnect()
             texLockConns[inst] = nil
+        end
+        local dconn = lockDestroyConns[inst]
+        if dconn then
+            dconn:Disconnect()
+            lockDestroyConns[inst] = nil
         end
         lockedComps[inst] = nil
         lockApplying[inst] = nil
@@ -5338,7 +5656,9 @@ do
                 list[k] = nil
             end
         end
-        pruneWinList(localWindows)
+        for ci = 1, #SLOT_CATS do
+            pruneWinList(slotWindows[SLOT_CATS[ci]])
+        end
         pruneWinList(foreignWindows)
         for k, t in pairs(recentOwnEffClock) do
             if now - t > 12 then
@@ -5423,6 +5743,16 @@ do
         local cachedComp = comp
         local okVal, cachedVal = pcall(readInstProp, inst, propName)
         if not okVal then cachedVal = nil end
+        local topFolder = inst:IsDescendantOf(worldOrigin) and findEphemeralCacheTop(inst, worldOrigin) or nil
+        if topFolder and topFolder ~= inst and (topFolder:IsA("Folder") or topFolder:IsA("Model")) then
+            registerLockUnderFolder(inst, topFolder)
+        else
+            lockDestroyConns[inst] = inst.AncestryChanged:Connect(function(_, newParent)
+                if newParent == nil then
+                    fxOwner.detachColorLock(inst)
+                end
+            end)
+        end
         colorLockConns[inst] = inst:GetPropertyChangedSignal(propName):Connect(function()
             if not state.running or lockApplying[inst] then
                 return
@@ -5486,6 +5816,11 @@ do
     end
 
     function fxOwner.clearAllLocks()
+        for f, fc in pairs(folderWatchConns) do
+            fc:Disconnect()
+            folderWatchConns[f] = nil
+            folderLockBuckets[f] = nil
+        end
         for i = #lockedInstList, 1, -1 do
             fxOwner.detachColorLock(lockedInstList[i])
         end
@@ -5580,11 +5915,14 @@ do
                 lastHoldingTrueAt = now
                 local cat = classifier.getToolCategory(tool)
                 if cat then
+                    local wKey = registerWeaponDisplay(cat, tool.Name)
                     state.lastSkillTriggerClock = now
                     lastCategoryTriggerClock[cat] = now
                     fxOwner.noteLocalAction(cat, true, tool)
-                    local comp = getCompiledFor(cat, nil)
-                    if comp then
+                    local comp = getCompiledFor(cat, wKey)
+                    local _, lRoot = getCharRoot()
+                    fxOwner.setSlotStream(cat, wKey, comp, lRoot and lRoot.Position or nil, nil, nil, 7.5, false)
+                    if comp and not fxOwner.hasActiveRealCast(cat) then
                         state.lastCastClock = now
                         state.lastCastCategory = cat
                         state.lastCastCompiled = comp
@@ -5595,6 +5933,39 @@ do
                 end
             else
                 activeHoldBools[bv] = nil
+                -- Khi THẢ chiêu giữ (Holding true -> false): luôn giữ sống luồng màu của CHÍNH vũ khí vừa thả (vd Dragonstorm Z), kể cả khi người chơi vừa đổi sang Talon/Pain!
+                local cat = classifier.getToolCategory(tool)
+                if cat and cat ~= "Race" then
+                    local now = os.clock()
+                    local wKey = registerWeaponDisplay(cat, tool.Name)
+                    local comp = getCompiledFor(cat, wKey)
+                    local _, lRoot = getCharRoot()
+                    local p = lRoot and lRoot.Position or nil
+                    local dir = lRoot and lRoot.CFrame.LookVector or nil
+                    local relDur = (cat == "Gun" or wKey == "dragonstorm") and 10.5 or 7.5
+                    fxOwner.setSlotStream(cat, wKey, comp, p, p, dir, relDur, true)
+                    if p then
+                        pushSlotWindow({
+                            cat = cat,
+                            weaponKey = wKey,
+                            comp = comp,
+                            off = (comp == nil),
+                            pos = p,
+                            lastPos = p,
+                            isMovingProj = (cat == "Gun"),
+                            rayOrigin = p,
+                            rayDir = dir,
+                            rayMaxDist = (cat == "Gun") and 420 or 160,
+                            tubeRadius = (cat == "Gun") and 56 or 38,
+                            eff = "holdrelease." .. tostring(wKey or cat),
+                            createdAt = now,
+                            expire = now + relDur + getLagGrace(now),
+                            radius = (cat == "Gun") and 125 or 95,
+                            isRemoteTarget = (cat == "Gun"),
+                            isPreWarm = false
+                        })
+                    end
+                end
             end
         end)
     end
@@ -5679,8 +6050,13 @@ do
                 local lowEff = effName:lower()
                 -- Bỏ qua toàn bộ hiệu ứng UI / Camera / Cây gãy / Môi trường / Bơi / Thông báo:
                 -- TUYỆT ĐỐI KHÔNG tạo foreignWindow (tránh TreeBreak, Misc.Damage, ProKnockback... đầu độc chiêu AoE của chính mình!)
-                if lowEff == "treebreak"
-                    or lowEff:sub(1, 7) == "chests."
+                if lowEff == "treebreak" or (type(params) == "table" and params.Tree ~= nil) then
+                    if type(params) == "table" and params.Tree ~= nil then
+                        recordTreeBreakZone(params.Tree)
+                    end
+                    return
+                end
+                if lowEff:sub(1, 7) == "chests."
                     or lowEff == "misc.damage"
                     or lowEff == "misc.confetti"
                     or lowEff == "shakecam"
@@ -5958,35 +6334,49 @@ do
                             or lowEff:find("shockwave", 1, true) ~= nil
                             or lowEff:find("impact", 1, true) ~= nil
                         if canInheritSub and not justDamaged and pos then
-                            local bestW = nil
+                            local bestW, bestWD = nil, 1e9
                             local maxAge = 6.5 + getLagGrace(nowChk)
-                            for i = #localWindows, 1, -1 do
-                                local w = localWindows[i]
-                                if nowChk <= w.expire and (nowChk - (w.createdAt or 0)) <= maxAge then
-                                    local matchedPos = false
-                                    if w.pos then
-                                        local maxR = math.min(math.max(w.radius or 105, 125), 165)
-                                        if (pos - w.pos).Magnitude <= maxR then
-                                            matchedPos = true
-                                        end
-                                    end
-                                    if not matchedPos and w.rayOrigin and w.rayDir then
-                                        local rel = pos - w.rayOrigin
-                                        local maxD = w.rayMaxDist or 380
-                                        local proj = rel:Dot(w.rayDir)
-                                        if proj >= -18 and proj <= maxD + 24 then
-                                            local t = math.clamp(proj, 0, maxD)
-                                            local closest = w.rayOrigin + w.rayDir * t
-                                            if (pos - closest).Magnitude <= (w.tubeRadius or 56) + 12 then
-                                                matchedPos = true
+                            for ci = 1, #SLOT_CATS do
+                                local bucket = slotWindows[SLOT_CATS[ci]]
+                                for i = #bucket, 1, -1 do
+                                    local w = bucket[i]
+                                    if not w.isPreWarm and nowChk <= w.expire and (nowChk - (w.createdAt or 0)) <= maxAge then
+                                        local candD = nil
+                                        if w.pos then
+                                            local maxR = math.min(w.radius or 75, 95)
+                                            local dist = (pos - w.pos).Magnitude
+                                            if dist <= maxR then
+                                                candD = dist
                                             end
                                         end
-                                    end
-                                    if matchedPos then
-                                        bestW = w
-                                        break
+                                        if w.lastPos and w.lastPos ~= w.pos then
+                                            local distL = (pos - w.lastPos).Magnitude
+                                            if distL <= 55 and (not candD or distL < candD) then
+                                                candD = distL
+                                            end
+                                        end
+                                        if w.rayOrigin and w.rayDir then
+                                            local rel = pos - w.rayOrigin
+                                            local maxD = w.rayMaxDist or 380
+                                            local proj = rel:Dot(w.rayDir)
+                                            if proj >= -18 and proj <= maxD + 18 then
+                                                local t = math.clamp(proj, 0, maxD)
+                                                local closest = w.rayOrigin + w.rayDir * t
+                                                local td = (pos - closest).Magnitude
+                                                if td <= (w.tubeRadius or 52) and (not candD or td < candD) then
+                                                    candD = td
+                                                end
+                                            end
+                                        end
+                                        if candD ~= nil and candD < bestWD then
+                                            bestW, bestWD = w, candD
+                                        end
                                     end
                                 end
+                            end
+                            -- Chặn quái/người chơi khác cướp quyền thừa kế nếu hiệu ứng nổ ngay trên thân địch và không phải chiêu tầm xa
+                            if bestW and not bestW.isRemoteTarget and dOtherMin and dOtherMin <= 18 and dLocal and (dOtherMin + 4 < dLocal) then
+                                bestW = nil
                             end
                             if bestW then
                                 local newerForeign = false
@@ -6029,8 +6419,8 @@ do
                                 isMine = true
                             elseif fwNearB ~= nil then
                                 isForeign = true
-                            elseif recentTrigger and dLocal and dLocal <= 24 and (matchesMyEquipped or not dOtherMin or dLocal <= dOtherMin + 3) then
-                                -- Chính LocalPlayer vừa bấm M1/chiêu và hiệu ứng nổ ngay tại LocalPlayer -> không bao giờ gán nhầm isForeign chỉ vì có người đứng trong 32 studs!
+                            elseif recentTrigger and dLocal and dLocal <= 22 and (not dOtherMin or dLocal <= dOtherMin + 2) and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 2) then
+                                -- Chính LocalPlayer vừa bấm M1/chiêu và hiệu ứng nổ gần LocalPlayer hơn quái/địch
                                 isMine = true
                             elseif dOtherMin and (not dLocal or dOtherMin + 6 < dLocal) then
                                 isForeign = true
@@ -6228,6 +6618,7 @@ do
                     or effSeg1 == "dragontalon"
                     or effSeg1 == "dragonstorm"
                     or effSeg1 == "dragonheart"
+                    or effSeg1 == "foxlamp"
                     or effSeg1 == "darkdagger"
                     or effSeg1 == "spikeytrident2"
                     or effSeg1 == "doughtrident"
@@ -6244,7 +6635,7 @@ do
                     or effSeg1 == "sanguineart" or effWeaponKey == "sanguineart"
                     or hasProjFlight)
                 local lagExt = getLagGrace(now)
-                local winDur = ((effWeaponKey == "truetriplekatana" or isAnchorEff) and 9.0 or (isLongRangeEff and 8.0 or (isMultiPhaseEff and 7.2 or 6.0))) + lagExt
+                local winDur = ((effSeg1 == "dragonstorm" or effWeaponKey == "dragonstorm" or effSeg1 == "foxlamp" or effWeaponKey == "foxlamp") and 10.5 or ((effWeaponKey == "truetriplekatana" or isAnchorEff) and 9.0 or (isLongRangeEff and 8.0 or (isMultiPhaseEff and 7.2 or 6.0)))) + lagExt
                 local winRad = (effWeaponKey == "truetriplekatana") and 145 or (isLongRangeEff and 130 or (isAnchorEff and 130 or (isMultiPhaseEff and 115 or 105)))
                 -- Tính Ống Đường Bay (Ray/Capsule Window 0..400 studs, bán kính ống 60 studs) cho mọi chiêu của LocalPlayer
                 local rayOrigin, rayDir = nil, nil
@@ -6274,21 +6665,26 @@ do
                         end
                     end
                 end
-                local useLongTube = (cat == "Gun" or isLongRangeEff or hasProjFlight or secPos ~= nil)
-                pushWindow(localWindows, 64, {
+                local useLongTube = (cat == "Gun" or isLongRangeEff or isMultiPhaseEff or hasProjFlight or secPos ~= nil
+                    or effSeg1 == "pain" or effSeg1 == "kitsune" or effSeg1 == "gas" or effSeg1 == "fiendyeti" or effSeg1 == "yeti")
+                fxOwner.setSlotStream(cat, effWeaponKey, comp, pos, rayOrigin, rayDir, winDur, true)
+                pushSlotWindow({
                     cat = cat,
                     weaponKey = effWeaponKey,
+                    comp = comp,
                     off = (comp == nil),
                     pos = pos,
+                    lastPos = pos,
+                    isMovingProj = useLongTube,
                     rayOrigin = rayOrigin,
                     rayDir = rayDir,
-                    rayMaxDist = useLongTube and 380 or 140,
+                    rayMaxDist = useLongTube and 420 or 160,
                     tubeRadius = useLongTube and 56 or 38,
                     eff = lowEff,
                     createdAt = now,
                     expire = now + winDur,
                     radius = winRad,
-                    isRemoteTarget = primaryIsRemote or (useLongTube and rayDir ~= nil)
+                    isRemoteTarget = primaryIsRemote or cat == "Gun" or isLongRangeEff or secPos ~= nil
                 })
                 -- Chiêu phóng xa có origin + fireDir (26 kiếm rework như TTK X, Oroshi, Shizu, Saishi, Yama, Tushita, Saber...):
                 -- bơm thêm localWindow dọc đường bay để lốc xoáy / vụ nổ trễ xa LocalPlayer luôn ăn đúng màu
@@ -6298,8 +6694,8 @@ do
                     local origP = extractVecFromVal(params.origin) or extractVecFromVal(params.Origin) or pos
                     if fDir and fDir.Magnitude > 0.01 and origP then
                         local uDir = fDir.Unit
-                        pushWindow(localWindows, 64, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = origP + uDir * 85, eff = lowEff, createdAt = now, expire = now + winDur, radius = 120, isRemoteTarget = true })
-                        pushWindow(localWindows, 64, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = origP + uDir * 170, eff = lowEff, createdAt = now, expire = now + winDur, radius = 135, isRemoteTarget = true })
+                        pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = origP + uDir * 85, eff = lowEff, createdAt = now, expire = now + winDur, radius = 110, isRemoteTarget = true })
+                        pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = origP + uDir * 170, eff = lowEff, createdAt = now, expire = now + winDur, radius = 120, isRemoteTarget = true })
                         projectedForward = true
                     end
                 end
@@ -6311,19 +6707,27 @@ do
                         or nil
                     if pCF then
                         local fwdDur = math.max(winDur, 6.5)
-                        pushWindow(localWindows, 64, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = pCF.Position + pCF.LookVector * 75, eff = lowEff, createdAt = now, expire = now + fwdDur, radius = 120, isRemoteTarget = true })
+                        pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = pCF.Position + pCF.LookVector * 75, eff = lowEff, createdAt = now, expire = now + fwdDur, radius = 110, isRemoteTarget = true })
                     end
                 end
                 if secPos then
-                    pushWindow(localWindows, 64, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + ((isAnchorEff or isLongRangeEff) and 7.2 or 6.0), radius = isLongRangeEff and 115 or (isAnchorEff and 115 or 100), isRemoteTarget = true })
+                    pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + ((effSeg1 == "dragonstorm" or effWeaponKey == "dragonstorm") and 10.5 or ((isAnchorEff or isLongRangeEff) and 7.2 or 6.0)), radius = isLongRangeEff and 105 or (isAnchorEff and 105 or 90), isRemoteTarget = true })
+                end
+                if effSeg1 == "dragonstorm" and type(params) == "table" then
+                    for _, dsk in ipairs({ "origin", "FloorRay", "RayData", "EndPoint" }) do
+                        local dp = extractVecFromVal(params[dsk])
+                        if dp and (not pos or (dp - pos).Magnitude > 10) then
+                            pushSlotWindow({ cat = "Gun", weaponKey = "dragonstorm", comp = comp, off = (comp == nil), pos = dp, lastPos = dp, isMovingProj = true, eff = lowEff, createdAt = now, expire = now + 10.5 + lagExt, radius = 125, isRemoteTarget = true })
+                        end
+                    end
                 end
                 -- Anchor.Z ID==2 bay xa theo ProjDist (100-300+ studs): bơm sẵn localWindow tại đúng điểm rơi của AnchorGroundImpact và điểm nổ WaterExplosion/Bite
                 if lowEff == "anchor.z" and type(params) == "table" and typeof(params.CFrame) == "CFrame" and type(params.ProjDist) == "number" and params.ProjDist > 10 then
                     local pDist = params.ProjDist
                     local landPos = (params.CFrame * CFrame.new(0, 0, -pDist)).Position
                     local midPos = (params.CFrame * CFrame.new(0, 0, -pDist * 0.75)).Position
-                    pushWindow(localWindows, 64, { cat = "Sword", weaponKey = "sharkanchor", off = (comp == nil), pos = landPos, eff = lowEff, createdAt = now, expire = now + 8.5, radius = 135, isRemoteTarget = true })
-                    pushWindow(localWindows, 64, { cat = "Sword", weaponKey = "sharkanchor", off = (comp == nil), pos = midPos, eff = lowEff, createdAt = now, expire = now + 8.5, radius = 115, isRemoteTarget = true })
+                    pushSlotWindow({ cat = "Sword", weaponKey = "sharkanchor", comp = comp, off = (comp == nil), pos = landPos, eff = lowEff, createdAt = now, expire = now + 8.5, radius = 125, isRemoteTarget = true })
+                    pushSlotWindow({ cat = "Sword", weaponKey = "sharkanchor", comp = comp, off = (comp == nil), pos = midPos, eff = lowEff, createdAt = now, expire = now + 8.5, radius = 105, isRemoteTarget = true })
                 end
                 -- Theo dõi VFX gắn trực tiếp lên mục tiêu trúng đòn của LocalPlayer (vd: DarkDagger.X hitEffect trên kẻ địch)
                 if comp and type(params) == "table" then
@@ -6352,7 +6756,7 @@ do
                             end
                             if cfVal and cfVal.Value.Position.Magnitude > 0.01 then
                                 local tNow = os.clock()
-                                pushWindow(localWindows, 64, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = cfVal.Value.Position, eff = lowEff, createdAt = tNow, expire = tNow + 8.5, radius = 150 })
+                                pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = cfVal.Value.Position, eff = lowEff, createdAt = tNow, expire = tNow + 8.5, radius = 150 })
                                 break
                             end
                             task.wait(0.05)
@@ -6434,112 +6838,132 @@ do
         return nil
     end
 
-    local function findEphemeralCacheTop(inst, rootContainer)
+    findEphemeralCacheTop = function(inst, rootContainer)
         if not inst or not rootContainer then
             return nil
         end
-        local chain = table.create(10)
-        local n = 0
+        local top, sub = nil, nil
         local cur = inst
-        while cur and cur ~= rootContainer and cur ~= workspace and n < 10 do
-            n = n + 1
-            chain[n] = cur
+        local steps = 0
+        while cur and cur ~= rootContainer and cur ~= workspace and steps < 10 do
+            sub = top
+            top = cur
             cur = cur.Parent
+            steps = steps + 1
         end
-        if cur ~= rootContainer or n == 0 then
+        if cur ~= rootContainer or not top then
             return nil
         end
-        local top = chain[n]
         if PERSISTENT_ROOT_FOLDERS[top] or PERSISTENT_POOL_NAMES[top.Name] or (rootContainer == workspace.Terrain and top:FindFirstChild("AttachmentPairContainer") ~= nil) then
-            -- Nếu nằm trong thư mục dùng chung (vd: InteractiveEffects), lùi xuống 1 cấp lấy đối tượng riêng của chiêu đó (gồm cả Model/Part tái sử dụng từ Object Pool)
-            if n >= 2 then
-                local sub = chain[n - 1]
-                if not PERSISTENT_POOL_NAMES[sub.Name] and (sub:IsA("Folder") or sub:IsA("Model") or sub:IsA("BasePart")) then
-                    return sub
-                end
+            if sub and not PERSISTENT_POOL_NAMES[sub.Name] and (sub:IsA("Folder") or sub:IsA("Model") or sub:IsA("BasePart")) then
+                return sub
             end
             return nil
         end
         return top
     end
 
-    local function findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, allowCrossCat)
+    local function findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, allowCrossCat, eqCatHint)
         local now = os.clock()
         local bestMatch, bestMatchD = nil, 1e9
         local bestFallback, bestFallbackD = nil, 1e9
-        for i = #localWindows, 1, -1 do
-            local w = localWindows[i]
-            if now <= w.expire then
-                local rad = (w.cat == "Gun" and w.weaponKey == "skullguitar") and math.max(w.radius or 75, 220) or (w.radius or 75)
-                local d = nil
-                if w.pos and pos then
-                    local dist = (pos - w.pos).Magnitude
-                    if dist <= rad then
-                        d = dist
+        local function scanSlotBucket(bucket)
+            if not bucket then
+                return
+            end
+            for i = #bucket, 1, -1 do
+                local w = bucket[i]
+                if now <= w.expire then
+                    local rad = (w.cat == "Gun" and w.weaponKey == "skullguitar") and math.max(w.radius or 75, 220) or (w.radius or 75)
+                    local d = nil
+                    if w.pos and pos then
+                        local dist = (pos - w.pos).Magnitude
+                        if dist <= rad then
+                            d = dist
+                        end
                     end
-                end
-                if pos and w.rayOrigin and w.rayDir then
-                    local rel = pos - w.rayOrigin
-                    local maxD = w.rayMaxDist or 400
-                    local proj = rel:Dot(w.rayDir)
-                    if proj >= -18 and proj <= maxD + 18 then
-                        local t = math.clamp(proj, 0, maxD)
-                        local closest = w.rayOrigin + w.rayDir * t
-                        local tubeD = (pos - closest).Magnitude
-                        if tubeD <= (w.tubeRadius or 62) then
-                            if not d or tubeD < d then
-                                d = tubeD
+                    if w.lastPos and pos and w.lastPos ~= w.pos and w.isMovingProj and not w.isPreWarm then
+                        local distLast = (pos - w.lastPos).Magnitude
+                        local lastRad = math.min(rad, 52)
+                        if distLast <= lastRad and (not d or distLast < d) then
+                            d = distLast
+                        end
+                    end
+                    if pos and w.rayOrigin and w.rayDir then
+                        local rel = pos - w.rayOrigin
+                        local maxD = w.rayMaxDist or 400
+                        local proj = rel:Dot(w.rayDir)
+                        if proj >= -18 and proj <= maxD + 18 then
+                            local t = math.clamp(proj, 0, maxD)
+                            local closest = w.rayOrigin + w.rayDir * t
+                            local tubeD = (pos - closest).Magnitude
+                            if tubeD <= (w.tubeRadius or 56) then
+                                if not d or tubeD < d then
+                                    d = tubeD
+                                end
+                            end
+                        end
+                    end
+                    if d == nil and (not w.pos) and pos and dLocal and dLocal <= 65 and (not dOtherMin or dLocal <= dOtherMin + 2) and (now - (w.createdAt or 0)) <= 0.9 then
+                        d = dLocal
+                    end
+                    if d ~= nil then
+                        if preferredCat and w.cat == preferredCat then
+                            local better = false
+                            if not bestMatch then
+                                better = true
+                            elseif bestMatch.isPreWarm and not w.isPreWarm then
+                                better = true
+                            elseif w.isPreWarm and not bestMatch.isPreWarm then
+                                better = false
+                            elseif bestMatch.off and not w.off then
+                                better = true
+                            elseif w.off and not bestMatch.off then
+                                better = false
+                            elseif math.abs(d - bestMatchD) <= 6 then
+                                better = (w.createdAt or 0) > (bestMatch.createdAt or 0)
+                            else
+                                better = d < bestMatchD
+                            end
+                            if better then
+                                bestMatch, bestMatchD = w, d
+                            end
+                        elseif allowCrossCat or not preferredCat then
+                            local betterFb = false
+                            if not bestFallback then
+                                betterFb = true
+                            elseif bestFallback.isPreWarm and not w.isPreWarm then
+                                betterFb = true
+                            elseif w.isPreWarm and not bestFallback.isPreWarm then
+                                betterFb = false
+                            elseif bestFallback.off and not w.off then
+                                betterFb = true
+                            elseif w.off and not bestFallback.off then
+                                betterFb = false
+                            elseif math.abs(d - bestFallbackD) <= 4 then
+                                betterFb = (w.createdAt or 0) > (bestFallback.createdAt or 0)
+                            else
+                                betterFb = d < bestFallbackD
+                            end
+                            if betterFb then
+                                bestFallback, bestFallbackD = w, d
                             end
                         end
                     end
                 end
-                if d == nil and (not w.pos) and pos and dLocal and dLocal <= 65 and (not dOtherMin or dLocal <= dOtherMin + 2) and (now - (w.createdAt or 0)) <= 0.9 then
-                    d = dLocal
-                end
-                if d ~= nil then
-                    if preferredCat and w.cat == preferredCat then
-                        local better = false
-                        if not bestMatch then
-                            better = true
-                        elseif bestMatch.off and not w.off then
-                            better = true
-                        elseif w.off and not bestMatch.off then
-                            better = false
-                        elseif bestMatch.isPreWarm and not w.isPreWarm then
-                            better = true
-                        elseif w.isPreWarm and not bestMatch.isPreWarm then
-                            better = false
-                        elseif math.abs(d - bestMatchD) <= 12 then
-                            better = (w.createdAt or 0) > (bestMatch.createdAt or 0)
-                        else
-                            better = d < bestMatchD
-                        end
-                        if better then
-                            bestMatch, bestMatchD = w, d
-                        end
-                    elseif allowCrossCat or not preferredCat then
-                        local betterFb = false
-                        if not bestFallback then
-                            betterFb = true
-                        elseif bestFallback.off and not w.off then
-                            betterFb = true
-                        elseif w.off and not bestFallback.off then
-                            betterFb = false
-                        elseif bestFallback.isPreWarm and not w.isPreWarm then
-                            betterFb = true
-                        elseif w.isPreWarm and not bestFallback.isPreWarm then
-                            betterFb = false
-                        elseif math.abs(d - bestFallbackD) <= 12 then
-                            betterFb = (w.createdAt or 0) > (bestFallback.createdAt or 0)
-                        else
-                            betterFb = d < bestFallbackD
-                        end
-                        if betterFb then
-                            bestFallback, bestFallbackD = w, d
-                        end
-                    end
-                end
             end
+        end
+        -- Đa luồng độc lập tuyệt đối: khi đã biết chính xác slot (preferredCat) và không cho phép mượn chéo -> CHỈ quét duy nhất luồng slotWindows[preferredCat]!
+        if preferredCat and not allowCrossCat then
+            scanSlotBucket(slotWindows[preferredCat])
+        else
+            for ci = 1, #SLOT_CATS do
+                scanSlotBucket(slotWindows[SLOT_CATS[ci]])
+            end
+        end
+        -- Cửa sổ chiêu THẬT đang hoạt động (not isPreWarm) LUÔN thắng cửa sổ prewarm!
+        if bestMatch and bestFallback and bestMatch.isPreWarm and not bestFallback.isPreWarm then
+            return bestFallback, bestFallbackD
         end
         if bestMatch then
             return bestMatch, bestMatchD
@@ -6556,11 +6980,23 @@ do
 
     function fxOwner.getLocalWindowCat(pos, preferredCat)
         local dLocal, dOtherMin = getDistancesForPos(pos)
-        local w = findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin)
+        local w = findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, true)
         if w then
             return w.off and "OFF" or w.cat
         end
         return nil
+    end
+
+    function fxOwner.getLocalWindowComp(pos, preferredCat)
+        local dLocal, dOtherMin = getDistancesForPos(pos)
+        local w = findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, true)
+        if w then
+            if w.off then
+                return "OFF", w.cat
+            end
+            return w.comp or getCompiledFor(w.cat, w.weaponKey), w.cat
+        end
+        return nil, nil
     end
 
     function fxOwner.isForeignNearPos(pos)
@@ -6607,7 +7043,7 @@ do
         if (now - lastForeignPortalAt) <= 1.5 and lastForeignPortalAt > lastLocalPortalAt then
             return false
         end
-        if #localWindows > 0 then
+        if hasAnySlotWindow() then
             return true
         end
         local recentOwn = (now - math.max(lastOwnActionAt, state.lastSkillTriggerClock)) <= 1.6
@@ -6619,6 +7055,30 @@ do
             return false
         end
         return true
+    end
+
+    -- Tự sửa cache EffectsFolder nếu node đầu không định danh (Flame/Charge/Wave) nhưng node sau có alias độc quyền (StartShot/FloorShoot/FloorFlame/DragonExplode)
+    local function resolveExplicitFolderOverride(inst, cacheTop, currentCached)
+        if not (cacheTop and cacheTop.Name == "EffectsFolder" and classifier.isExplicitWeaponAlias(inst)) then
+            return currentCached, false
+        end
+        local expCat = classifier.inferCategoryFromInstance(inst)
+        if not expCat then
+            return currentCached, false
+        end
+        local expWKey = classifier.inferWeaponKeyFromInstance(inst, expCat)
+        local expStream = fxOwner.getSlotStream(expCat)
+        local expComp = nil
+        if expStream and (not expWKey or expStream.weaponKey == expWKey) then
+            expComp = expStream.off and "OFF" or expStream.comp
+        else
+            expComp = getCompiledFor(expCat, expWKey) or "OFF"
+        end
+        if expComp ~= currentCached then
+            ownedFolderComp[cacheTop] = expComp
+            return expComp, true
+        end
+        return currentCached, false
     end
 
     -- Tách bạch 2 bước: (1) Xác thực quyền sở hữu LocalPlayer chặt chẽ, (2) Phân loại vũ khí ưu tiên tên chiêu -> cửa sổ khớp -> vũ khí đang cầm
@@ -6642,10 +7102,16 @@ do
                 return false, nil, nil
             end
             local cached = ownedFolderComp[cacheTop]
-            if cached == "OFF" then
-                return false, nil, nil
-            elseif cached ~= nil then
-                return true, cached, cached.category
+            if cached ~= nil then
+                local fixedComp, changed = resolveExplicitFolderOverride(inst, cacheTop, cached)
+                if changed then
+                    cached = fixedComp
+                end
+                if cached == "OFF" then
+                    return false, nil, nil
+                else
+                    return true, cached, cached.category
+                end
             end
         end
 
@@ -6669,6 +7135,17 @@ do
             return false, nil, nil
         end
         if cacheTop then
+            local painPlr = cacheTop.Name:match("^PainCBeam_(.+)$")
+            if painPlr then
+                if painPlr == wsCache.myName then
+                    local pComp = getCompiledFor("Fruit", "pain")
+                    ownedFolderComp[cacheTop] = pComp or "OFF"
+                    return (pComp ~= nil), pComp, "Fruit"
+                else
+                    foreignFolders[cacheTop] = true
+                    return false, nil, nil
+                end
+            end
             local dgUid = cacheTop.Name:match("^DragonGatlingX_(%d+)")
             if dgUid then
                 if dgUid == tostring(LocalPlayer.UserId) then
@@ -6707,7 +7184,7 @@ do
         local _, eqCat = classifier.getEquippedWeaponAndCategory()
         local inferredCat = inferredCatOverride or classifier.inferCategoryFromInstance(inst)
         local ownedMatchCat = classifier.matchesOwnedToolName(inst)
-        local preferredCat = inferredCat or ownedMatchCat or eqCat
+        local strictPreferredCat = inferredCat or ownedMatchCat
         local foreignWObj, foreignDist = findBestForeignWindow(pos, inferredCat)
         local foreignW = (foreignWObj ~= nil)
         -- Weld gắn trực tiếp lên nhân vật mình: chỉ chặn nếu vừa bị đánh trúng hoặc có chiêu địch ngay sát mà mình không vừa tung chiêu
@@ -6758,8 +7235,9 @@ do
             or lowInstN == "meshshockwaves" or lowInstN == "groundwave" or lowInstN == "innerwind" or lowInstN == "outerwind"
             or lowInstN == "waves" or lowInstN == "explosionsource" or lowInstN == "boltpart"
             or (inst.Parent == worldOrigin and inst:IsA("MeshPart") and lowInstN:match("^[1-8]$") ~= nil)
-        local allowCrossCat = (inferredCat == nil) or isCrossWeaponSub
-        local localW, localDist = findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, allowCrossCat)
+        local isExplicitAliasPre = (inferredCat ~= nil) and classifier.isExplicitWeaponAlias(inst)
+        local allowCrossCat = (inferredCat == nil) or (isCrossWeaponSub and not isExplicitAliasPre)
+        local localW, localDist = findBestLocalWindow(pos, strictPreferredCat, dLocal, dOtherMin, allowCrossCat, eqCat)
 
         local eqToolNow = select(1, classifier.getEquippedWeaponAndCategory())
         local eqWKeyNow = eqToolNow and normalizeWeaponKey(eqToolNow.Name) or nil
@@ -6788,33 +7266,42 @@ do
                 fwWins = true
             elseif lCatMatches and not fCatMatches and (localW.isRemoteTarget or (dLocal and dLocal <= 45)) then
                 fwWins = false
-            elseif localW.isPreWarm and foreignWObj.isOtherPlayer then
-                -- Cửa sổ Effect.Bindable thật của người chơi khác thắng preWarm khi chiêu địch còn mới (<= 1.5s) hoặc VFX không nổ sát thân mình khi vừa bấm chiêu
+            elseif localW.isPreWarm then
+                -- Cửa sổ Effect.Bindable THẬT của quái hoặc người chơi khác LUÔN thắng preWarm (kể cả khi đứng sát quái!)
                 local fFreshPre = (now - (foreignWObj.createdAt or 0)) <= 1.5
-                local localJustPressedNear = (not justDamaged) and dLocal and dLocal <= 18
-                    and (now - (localW.createdAt or 0)) <= 0.35
-                    and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 3)
+                local localJustPressedNear = (not justDamaged) and dLocal and dLocal <= 14
+                    and (now - (localW.createdAt or 0)) <= 0.28
+                    and (not dOtherPlayerMin or dLocal + 3 < dOtherPlayerMin)
+                    and (not dOtherMin or dLocal + 3 < dOtherMin)
                 if fFreshPre or not localJustPressedNear then
                     fwWins = true
                 end
             elseif justDamaged and dLocal and dLocal <= 24 and not lWeaponMatch and not ownedMatchCat then
-                -- Địch vừa gây sát thương lên LocalPlayer -> hiệu ứng nổ ngay trên người mình là đòn địch trúng mình!
+                -- Địch/quái vừa gây sát thương lên LocalPlayer -> hiệu ứng nổ ngay trên người mình là đòn địch trúng mình!
                 fwWins = true
             elseif dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 3 < dLocal) and not lWeaponMatch then
                 fwWins = true
+            elseif dOtherMin and dOtherMin <= 24 and dLocal and (dOtherMin + 3 < dLocal) and not lWeaponMatch and not localW.isRemoteTarget then
+                -- Hiệu ứng nổ sát quái hơn sát LocalPlayer (không phải đòn tầm xa của mình) -> thuộc về quái!
+                fwWins = true
             elseif foreignWObj.cat == "Race" and inferredCat == nil and not ownedMatchCat and foreignDist and foreignDist <= 65 then
                 fwWins = true
-            elseif foreignWObj.isOtherPlayer and inferredCat == nil and not ownedMatchCat then
-                -- Nếu chiêu thật của LocalPlayer mới hơn cửa sổ cũ của địch > 0.85s (địch không tung chiêu cùng lúc) và VFX nổ gần mình -> giữ màu cho mình!
+            elseif inferredCat == nil and not ownedMatchCat then
+                -- Áp dụng cho CẢ người chơi khác lẫn quái: nếu chiêu địch/quái mới hơn chiêu mình và nổ gần tâm chiêu địch -> chặn tuyệt đối!
+                local foreignNewer = (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.05
                 local localClearlyNewer = (not localW.isPreWarm)
                     and (not justDamaged)
                     and ((localW.createdAt or 0) > (foreignWObj.createdAt or 0) + 0.85)
-                    and dLocal and dLocal <= 28
-                    and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 3)
-                if not localClearlyNewer then
+                    and dLocal and dLocal <= 26
+                    and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 2)
+                    and (not dOtherMin or dLocal <= dOtherMin + 2)
+                if foreignNewer and origFD and (not origLD or origFD <= origLD + 8) then
+                    fwWins = true
+                elseif not localClearlyNewer then
                     -- Cả 2 tung chiêu cùng lúc & VFX không mang tên riêng: so khoảng cách TỚI GỐC TUNG CHIÊU
                     local clearlyMine = (not justDamaged)
                         and dLocal and (not dOtherPlayerMin or dLocal + 5 < dOtherPlayerMin)
+                        and (not dOtherMin or dLocal + 4 < dOtherMin)
                         and origLD and (not origFD or origLD + 6 < origFD)
                     if not clearlyMine then
                         fwWins = true
@@ -6938,37 +7425,59 @@ do
         end
         local resolvedCat = inferredCat
         local preferLocalWinWeapon = false
-        -- CHỈ cho phép mượn nhóm khác với các sub-effect dùng chung đã xác minh (isCrossWeaponSub);
-        -- TUYỆT ĐỐI KHÔNG cướp hiệu ứng của nhóm khác (vd quái tung Fruit/Melee khi bạn cầm Sword) để tô theo màu vũ khí trên tay!
+        local isExplicitAlias = (resolvedCat ~= nil) and classifier.isExplicitWeaponAlias(inst)
+        local isGenericFxFolder = (cacheTop ~= nil and cacheTop.Name == "EffectsFolder")
+        local canCacheOff = (cacheTop ~= nil) and (not isGenericFxFolder or isExplicitAlias)
+        -- CHỈ cho phép mượn nhóm khác với sub-effect dùng chung THỰC SỰ (không ghi đè alias độc quyền như FloorFlame/DragonExplode của Dragonstorm);
+        -- TUYỆT ĐỐI KHÔNG cướp hiệu ứng của nhóm khác!
         if not isRaceFx and localW and localW.cat and localW.cat ~= "Race" then
-            if isCrossWeaponSub then
+            if isCrossWeaponSub and not isExplicitAlias then
                 if localW.off then
-                    if cacheTop then
+                    if canCacheOff then
                         ownedFolderComp[cacheTop] = "OFF"
                     end
                     return false, nil, nil
                 end
                 resolvedCat = localW.cat
                 preferLocalWinWeapon = true
-            elseif resolvedCat ~= nil and resolvedCat ~= localW.cat and not isExplicitLocal and not ownedMatchCat then
+            elseif resolvedCat ~= nil and resolvedCat ~= localW.cat and not isExplicitLocal and not ownedMatchCat and not isExplicitAlias then
                 return false, nil, nil
             end
         end
         if not resolvedCat then
-            if localW then
+            if localW and not localW.isPreWarm then
                 if localW.off then
-                    if cacheTop then
+                    if canCacheOff then
                         ownedFolderComp[cacheTop] = "OFF"
                     end
                     return false, nil, nil
                 end
                 resolvedCat = localW.cat
-            elseif eqCat then
-                resolvedCat = eqCat
-            elseif now <= state.activeUntil and state.lastCastCategory and (now - lastOwnActionAt) <= 2.5 then
-                resolvedCat = state.lastCastCategory
             else
-                resolvedCat = lastOwnActionCat
+                local bestRealStream = fxOwner.getBestActiveStream(pos)
+                if bestRealStream then
+                    if bestRealStream.off then
+                        if canCacheOff then
+                            ownedFolderComp[cacheTop] = "OFF"
+                        end
+                        return false, nil, nil
+                    end
+                    resolvedCat = bestRealStream.cat
+                elseif localW then
+                    if localW.off then
+                        if canCacheOff then
+                            ownedFolderComp[cacheTop] = "OFF"
+                        end
+                        return false, nil, nil
+                    end
+                    resolvedCat = localW.cat
+                elseif eqCat then
+                    resolvedCat = eqCat
+                elseif now <= state.activeUntil and state.lastCastCategory and (now - lastOwnActionAt) <= 2.5 then
+                    resolvedCat = state.lastCastCategory
+                else
+                    resolvedCat = lastOwnActionCat
+                end
             end
         end
 
@@ -6990,9 +7499,19 @@ do
             or instWKey
             or (localW and localW.cat == resolvedCat and localW.weaponKey)
             or nil
-        local comp = resolvedCat and getCompiledFor(resolvedCat, resolvedWKey) or nil
+        local slotStream = resolvedCat and fxOwner.getSlotStream(resolvedCat) or nil
+        if slotStream and slotStream.off and (not resolvedWKey or slotStream.weaponKey == resolvedWKey) then
+            if canCacheOff then
+                ownedFolderComp[cacheTop] = "OFF"
+            end
+            return false, nil, resolvedCat
+        end
+        local comp = (localW and localW.cat == resolvedCat and localW.comp)
+            or (slotStream and slotStream.comp and (not resolvedWKey or slotStream.weaponKey == resolvedWKey) and slotStream.comp)
+            or (resolvedCat and getCompiledFor(resolvedCat, resolvedWKey))
+            or nil
         if not comp then
-            if cacheTop and (resolvedCat ~= nil or localW ~= nil) then
+            if canCacheOff and (resolvedCat ~= nil or localW ~= nil) then
                 ownedFolderComp[cacheTop] = "OFF"
             end
             return false, nil, resolvedCat
@@ -7017,9 +7536,10 @@ do
                 if state.running and lastP and lastP.Magnitude > 2.5 then
                     local tNow = os.clock()
                     local liveComp = getCompiledFor("Sword", trackKey)
-                    pushWindow(localWindows, 64, {
+                    pushSlotWindow({
                         cat = "Sword",
                         weaponKey = trackKey,
+                        comp = liveComp,
                         off = (liveComp == nil),
                         pos = lastP,
                         eff = "anchor.z.waterexplosion",
@@ -7053,7 +7573,11 @@ do
         end
         -- KHÔNG xóa ownedFolderComp / preSyncedInst khi đổi vũ khí giữa combo để không làm mất màu pha nổ sau của chiêu trước (vd: Anchor Z -> Skull Guitar)
         local comp = getCompiledFor(cat, wKey)
-        if cat ~= "Race" then
+        if fxOwner.onWeaponSwitched then
+            fxOwner.onWeaponSwitched(cat, wKey)
+        end
+        -- Đa luồng: đổi slot KHÔNG được ghi đè state.lastCast khi slot khác vẫn đang có chiêu thật hoạt động!
+        if cat ~= "Race" and not fxOwner.hasActiveRealCast(cat) then
             state.lastCastCategory = cat
             state.lastCastCompiled = comp
         end
@@ -7065,15 +7589,18 @@ do
 
     -- Bơm sẵn Ống Đường Bay (0..400 studs) ngay tại frame 0 khi bấm phím Z/X/C/V/F hoặc M1
     -- giúp phát đánh ĐẦU TIÊN sau khi lấy vũ khí từ kho luôn ăn màu tức thì trước cả khi Effect.Bindable kịp về
-    function fxOwner.preWarmCastWindow()
+    function fxOwner.preWarmCastWindow(catOverride, toolOverride)
         if not state.running then
             return
         end
-        local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
-        if not eqTool or not eqCat or eqCat == "Race" then
+        local eqTool, eqCat = toolOverride, catOverride
+        if not eqCat then
+            eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
+        end
+        if not eqCat or eqCat == "Race" then
             return
         end
-        local wKey = registerWeaponDisplay(eqCat, eqTool.Name)
+        local wKey = (eqTool and registerWeaponDisplay(eqCat, eqTool.Name)) or resolveTargetWeaponKey(eqCat, nil)
         if wKey and wKey ~= "" then
             weaponCfg.activeKey[eqCat] = wKey
             weaponCfg.lastCastKey[eqCat] = wKey
@@ -7083,8 +7610,11 @@ do
         lastOwnActionAt = now
         lastOwnActionCat = eqCat
         state.lastSkillTriggerClock = now
-        state.lastCastCategory = eqCat
-        state.lastCastCompiled = comp
+        fxOwner.setSlotStream(eqCat, wKey, comp, nil, nil, nil, 1.2 + getLagGrace(now), false)
+        if not fxOwner.hasActiveRealCast(eqCat) then
+            state.lastCastCategory = eqCat
+            state.lastCastCompiled = comp
+        end
         state.activeUntil = math.max(state.activeUntil, now + 5.2)
         if comp then
             local _, lRoot = getCharRoot()
@@ -7092,9 +7622,10 @@ do
                 local pos = lRoot.Position
                 local dir = lRoot.CFrame.LookVector
                 local isGunPre = (eqCat == "Gun")
-                pushWindow(localWindows, 64, {
+                pushSlotWindow({
                     cat = eqCat,
                     weaponKey = wKey,
+                    comp = comp,
                     off = false,
                     pos = pos,
                     rayOrigin = pos,
@@ -7278,12 +7809,33 @@ do
             ownedFolderComp[inst] = nil
         end
         if not isTerrain and (isIgnoredOriginDescendant(inst) or isOtherPlayersGhostStorage(inst)) then
-            -- CHỈ đánh dấu foreignFolders nếu chính container gốc (ct) thực sự là cây gãy/vật thể map, TUYỆT ĐỐI KHÔNG đầu độc Folder chiêu thức chỉ vì 1 viên đá bay có Material=Grass rơi vào trong Folder (Dragonheart X, Dragonstorm Z/X, DragonTalon C)
+            -- CHỈ đánh dấu foreignFolders nếu chính container gốc (ct) thực sự là cây gãy/vật thể map (hoặc nhận đúng node 'leaves' của TreeBreak), TUYỆT ĐỐI KHÔNG đầu độc Folder chiêu thức đã xác thực (như FoxLamp X/Z gọi Rocks:ApplyCollision tạo Rock vật lý ở nửa sau!)
             local ct = findEphemeralCacheTop(inst, worldOrigin)
-            if ct and (BROKEN_TREE_NAMES[ct.Name] or ct:GetAttribute("TreeType") ~= nil or ct:GetAttribute("AlreadyDestroyedClient") ~= nil) then
-                foreignFolders[ct] = true
+            if ct then
+                local isTreeLeaves = (inst.Name == "leaves" and (inst:FindFirstChild("groundstuff") ~= nil or inst:FindFirstChild("wood") ~= nil))
+                local isTreeBreakFolder = BROKEN_TREE_NAMES[ct.Name]
+                    or ct:GetAttribute("TreeType") ~= nil
+                    or ct:GetAttribute("AlreadyDestroyedClient") ~= nil
+                    or (ct:IsA("Folder") and ct.Name == "Folder" and isTreeLeaves)
+                if isTreeBreakFolder then
+                    foreignFolders[ct] = true
+                    ownedFolderComp[ct] = nil
+                    restoreForeignSubtree(ct)
+                end
             end
             return "SKIP"
+        end
+        -- Chặn vật thể phá huỷ từ TreeBreak (cửa sổ/cây/thùng có vật liệu bất kỳ) CHỈ KHI nằm trong vùng TreeBreak vừa kích hoạt và Folder CHƯA thuộc chiêu thức nào
+        if not isTerrain and inst:IsA("BasePart") and inst.CanCollide and not inst.Anchored and inst.Name ~= "Rock" then
+            local ctTb = findEphemeralCacheTop(inst, worldOrigin)
+            if ctTb and ctTb:IsA("Folder") and ctTb.Name == "Folder" and ownedFolderComp[ctTb] == nil then
+                local pTb = getInstanceWorldPosition(inst)
+                if isNearTreeBreakZone(pTb) then
+                    foreignFolders[ctTb] = true
+                    restoreForeignSubtree(ctTb)
+                    return "SKIP"
+                end
+            end
         end
         if isMovementDashOrGeppo(inst) then
             return "SKIP"
@@ -7298,17 +7850,27 @@ do
                 return "SKIP"
             end
             local cachedComp = ownedFolderComp[cacheTop]
-            if cachedComp == "OFF" then
-                return "SKIP"
-            elseif cachedComp ~= nil then
-                -- Tầng 2 O(1): container đã xác thực -> tô thẳng đơn node hiện tại, chỉ duyệt con nếu thực sự là prefab có sẵn con
-                syncQuickVisualNode(inst, cachedComp)
-                if (inst:IsA("BasePart") or inst:IsA("Model") or inst:IsA("Folder")) and coloredSubtreeRoots[inst] ~= cachedComp and #inst:GetChildren() > 0 then
-                    pcall(syncQuickSubtreeIfNeeded, inst, cachedComp)
+            if cachedComp ~= nil then
+                local fixedComp, changed = resolveExplicitFolderOverride(inst, cacheTop, cachedComp)
+                if changed then
+                    cachedComp = fixedComp
+                    if cachedComp ~= "OFF" and cachedComp ~= nil then
+                        pcall(syncQuickSubtreeIfNeeded, cacheTop, cachedComp)
+                        return "DONE"
+                    end
                 end
-                return "DONE"
+                if cachedComp == "OFF" then
+                    return "SKIP"
+                else
+                    -- Tầng 2 O(1): container đã xác thực -> tô thẳng đơn node hiện tại, chỉ duyệt con nếu thực sự là prefab có sẵn con
+                    syncQuickVisualNode(inst, cachedComp)
+                    if (inst:IsA("BasePart") or inst:IsA("Model") or inst:IsA("Folder")) and coloredSubtreeRoots[inst] ~= cachedComp and #inst:GetChildren() > 0 then
+                        pcall(syncQuickSubtreeIfNeeded, inst, cachedComp)
+                    end
+                    return "DONE"
+                end
             end
-        elseif #localWindows == 0 and (os.clock() - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)) > 5.0 then
+        elseif not hasAnySlotWindow() and (os.clock() - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)) > 5.0 then
             -- Nhàn rỗi > 5s: chỉ bỏ qua nhanh nếu hiệu ứng ở xa LocalPlayer (> 65 studs), tránh bỏ lỡ chiêu đầu tiên vừa tung sau khi đứng yên
             local pIdle = getInstanceWorldPosition(inst)
             local _, lRootIdle = getCharRoot()
@@ -7343,6 +7905,27 @@ do
         if resolvedCat == nil and isMovementSuppressedForSpawn(inst, select(2, getCharRoot()), false, false, false, pos) then
             return "SKIP"
         end
+        if pos then
+            -- Cập nhật neo di động (Moving Projectile Anchor) cho cửa sổ chiêu thật gần nhất (vd: DragonTalon X bay xa rồi mới ra trail)
+            local nowUpd = os.clock()
+            local updBucket = comp and comp.category and slotWindows[comp.category] or nil
+            if updBucket then
+                for wi = #updBucket, 1, -1 do
+                    local w = updBucket[wi]
+                    if w.isMovingProj and not w.isPreWarm and nowUpd <= (w.expire or 0) and w.comp == comp then
+                        local refP = w.lastPos or w.pos
+                        if refP and (pos - refP).Magnitude <= 95 then
+                            w.lastPos = pos
+                            local capExp = (w.createdAt or nowUpd) + ((w.weaponKey == "dragonstorm") and 11.0 or 7.5)
+                            if (nowUpd + 1.2) > w.expire and w.expire < capExp then
+                                w.expire = math.min(capExp, nowUpd + 1.2)
+                            end
+                            break
+                        end
+                    end
+                end
+            end
+        end
         if cacheTop then
             ownedFolderComp[cacheTop] = comp
             pcall(syncQuickSubtreeIfNeeded, cacheTop, comp)
@@ -7376,14 +7959,25 @@ do
                     return
                 end
                 local cachedComp = ownedFolderComp[cacheTop]
-                if cachedComp == "OFF" then
-                    return
-                elseif cachedComp ~= nil then
-                    if preSyncedInst[pe] ~= cachedComp then
-                        syncQuickVisualNode(pe, cachedComp)
-                        preSyncedInst[pe] = cachedComp
+                if cachedComp ~= nil then
+                    local fixedComp, changed = resolveExplicitFolderOverride(pe, cacheTop, cachedComp)
+                    if changed then
+                        cachedComp = fixedComp
+                        if cachedComp ~= "OFF" and cachedComp ~= nil then
+                            pcall(syncQuickSubtreeIfNeeded, cacheTop, cachedComp)
+                            preSyncedInst[pe] = cachedComp
+                            return
+                        end
                     end
-                    return
+                    if cachedComp == "OFF" then
+                        return
+                    else
+                        if preSyncedInst[pe] ~= cachedComp then
+                            syncQuickVisualNode(pe, cachedComp)
+                            preSyncedInst[pe] = cachedComp
+                        end
+                        return
+                    end
                 end
             end
             local pos = getInstanceWorldPosition(pe)
@@ -7404,8 +7998,24 @@ do
                     if not hasRecentForeign then
                         local infCat = classifier.inferCategoryFromInstance(pe)
                         local infWKey = infCat and classifier.inferWeaponKeyFromInstance(pe, infCat) or nil
-                        local candComp = (infCat and getCompiledFor(infCat, infWKey)) or state.lastCastCompiled
-                        if not candComp then
+                        local candComp = nil
+                        local bestStream, realStreamCount = fxOwner.getBestActiveStream(nil)
+                        if infCat then
+                            local s = fxOwner.getSlotStream(infCat)
+                            if s and s.off then
+                                candComp = nil
+                            else
+                                candComp = (s and s.comp) or getCompiledFor(infCat, infWKey)
+                            end
+                        elseif realStreamCount >= 2 then
+                            -- Có 2+ chiêu thật thuộc các slot khác nhau đang chạy song song và hạt ở (0,0,0) chưa định danh -> KHÔNG đoán bừa để tránh ám màu chéo
+                            candComp = nil
+                        elseif bestStream then
+                            -- Nếu luồng thật duy nhất đang tắt màu (bestStream.off) -> giữ nil, tuyệt đối không rơi xuống state.lastCastCompiled của slot khác!
+                            candComp = (not bestStream.off) and bestStream.comp or nil
+                        elseif state.lastCastCompiled then
+                            candComp = state.lastCastCompiled
+                        else
                             local eqT, eqC = classifier.getEquippedWeaponAndCategory()
                             if eqC then
                                 candComp = getCompiledFor(eqC, eqT and normalizeWeaponKey(eqT.Name) or nil)
@@ -7414,6 +8024,10 @@ do
                         if candComp then
                             okOwn = true
                             comp = candComp
+                            -- Khi có 2+ luồng chiêu thật chạy song song và VFX chưa định danh + đang ở (0,0,0), chỉ tô hạt tức thì, KHÔNG khóa cứng ownedFolderComp sớm để tránh ám chéo
+                            if cacheTop and not infCat and realStreamCount >= 2 then
+                                cacheTop = nil
+                            end
                         end
                     end
                 end
@@ -7674,10 +8288,9 @@ do
                 ownedFolderComp[folder] = "OFF"
             end
         end
-        for i = #localWindows, 1, -1 do
-            if localWindows[i].cat == cat then
-                table.remove(localWindows, i)
-            end
+        if cat and slotWindows[cat] then
+            table.clear(slotWindows[cat])
+            castStreams[cat] = nil
         end
         for part, pCat in pairs(pooledPartOwnerCat) do
             if pCat == cat then
@@ -7694,7 +8307,10 @@ do
 
     function fxOwner.cleanup()
         fxOwner.clearAllLocks()
-        table.clear(localWindows)
+        for ci = 1, #SLOT_CATS do
+            table.clear(slotWindows[SLOT_CATS[ci]])
+        end
+        table.clear(castStreams)
         table.clear(foreignWindows)
         table.clear(cachedOtherHrps)
         cachedOtherHrpsAt = 0
@@ -7706,7 +8322,7 @@ do
             emberConn = nil
         end
     end
-end
+end)()
 
 -- ============================================================================
 -- KÍCH HOẠT KHI ĐÁNH / RA CHIÊU (PC + MOBILE UI SKILLS)
@@ -7885,11 +8501,26 @@ scanPooledPartsNearPlayer = function(cat, comp)
                     and not (fxOwner.isForeignNearPos and fxOwner.isForeignNearPos(pos))
                     and not (fxOwner.hasForeignWindowNear and fxOwner.hasForeignWindowNear(pos))
                 then
-                    local partCat = classifier.isRaceVfxInstance(part) and "Race" or (classifier.inferCategoryFromInstance(part) or cat)
-                    local partKey = classifier.inferWeaponKeyFromInstance(part, partCat)
-                    local partComp = getCompiledFor(partCat, partKey)
+                    local infPartCat = classifier.isRaceVfxInstance(part) and "Race" or classifier.inferCategoryFromInstance(part)
+                    local partCat = infPartCat
+                    local partComp = nil
+                    local skipOff = false
+                    if not partCat and fxOwner.getLocalWindowComp then
+                        local wComp, wCat = fxOwner.getLocalWindowComp(pos, nil)
+                        if wComp == "OFF" then
+                            skipOff = true
+                        elseif wCat then
+                            partCat = wCat
+                            partComp = wComp
+                        end
+                    end
+                    if not skipOff then
+                        partCat = partCat or cat
+                        local partKey = classifier.inferWeaponKeyFromInstance(part, partCat)
+                        partComp = partComp or getCompiledFor(partCat, partKey)
+                    end
                     local ownerCat = pooledPartOwnerCat[part]
-                    if partComp and (ownerCat == nil or ownerCat == partCat) then
+                    if not skipOff and partComp and (ownerCat == nil or ownerCat == partCat) then
                         if coloredObjects[part] ~= partComp or (part.Name == "BoltPart" and not fxOwner.attachColorLock(part, partComp)) then
                             clearColorSubtreeCache(part)
                             pooledPartOwnerCat[part] = partCat
@@ -7929,8 +8560,10 @@ local function activateCastForCategory(cat, tool, isRealTrigger)
 
     if (now - state.lastCastClock) >= CFG.CAST_COOLDOWN_SECONDS or state.lastCastCategory ~= cat or isRealTrigger then
         state.lastCastClock = now
-        state.lastCastCategory = cat
-        state.lastCastCompiled = comp
+        if not (fxOwner.hasActiveRealCast and fxOwner.hasActiveRealCast(cat)) then
+            state.lastCastCategory = cat
+            state.lastCastCompiled = comp
+        end
         if comp and tool then
             recolorToolVfx(tool, comp)
         end
@@ -7978,11 +8611,22 @@ local function resolveActiveCompiledForSpawn(inst, knownPos)
     end
     local eqTool, currentCat = classifier.getEquippedWeaponAndCategory()
     local pos = knownPos or getInstanceWorldPosition(inst)
-    local winCat = fxOwner.getLocalWindowCat and fxOwner.getLocalWindowCat(pos, currentCat) or nil
-    if winCat == "OFF" then
+    local winComp, winCat = fxOwner.getLocalWindowComp and fxOwner.getLocalWindowComp(pos, nil) or nil, nil
+    if winComp == "OFF" then
         return nil
+    elseif winComp ~= nil then
+        return winComp
     elseif winCat then
         return getCompiledFor(winCat, nil)
+    end
+    local bestRealS = fxOwner.getBestActiveStream and fxOwner.getBestActiveStream(pos) or nil
+    if bestRealS then
+        if bestRealS.off then
+            return nil
+        end
+        if bestRealS.comp then
+            return bestRealS.comp
+        end
     end
     if currentCat then
         return getCompiledFor(currentCat, eqTool and normalizeWeaponKey(eqTool.Name) or nil)
@@ -8018,12 +8662,14 @@ local function bindToolActivated(tool)
         weaponCfg.activeKey[cat] = wKey
     end
     local newComp = getCompiledFor(cat, wKey)
-    if state.lastCastCategory ~= cat or state.lastCastCompiled ~= newComp then
+    if fxOwner.onWeaponSwitched then
+        fxOwner.onWeaponSwitched(cat, wKey)
+    end
+    -- Chỉ cập nhật lastCast khi KHÔNG có chiêu thật của slot khác đang bay (tránh đổi Súng xanh -> Melee hồng làm ám màu hậu chiêu Súng)
+    local otherRealCastAlive = fxOwner.hasActiveRealCast and fxOwner.hasActiveRealCast(cat) or false
+    if not otherRealCastAlive and (state.lastCastCategory ~= cat or state.lastCastCompiled ~= newComp) then
         state.lastCastCategory = cat
         state.lastCastCompiled = newComp
-        if fxOwner.onWeaponSwitched then
-            fxOwner.onWeaponSwitched(cat, wKey)
-        end
     end
     connRefs.toolActivated = tool.Activated:Connect(function()
         if state.running then
@@ -8096,8 +8742,13 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gameProcessed)
         or input.KeyCode == Enum.KeyCode.F
         or input.UserInputType == Enum.UserInputType.MouseButton1
     ) then
+        local preTool, preCat = classifier.getEquippedWeaponAndCategory()
+        if preCat and SKILL_KEYS[input.KeyCode] then
+            uiHooks.skillKeyStream = uiHooks.skillKeyStream or {}
+            uiHooks.skillKeyStream[input.KeyCode] = { tool = preTool, cat = preCat, downAt = os.clock() }
+        end
         if fxOwner.preWarmCastWindow then
-            fxOwner.preWarmCastWindow()
+            fxOwner.preWarmCastWindow(preCat, preTool)
         end
     end
     if (input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.Y) and not gameProcessed and not UserInputService:GetFocusedTextBox() then
@@ -8124,11 +8775,21 @@ trackConn(UserInputService.InputEnded:Connect(function(input)
         return
     end
     if SKILL_KEYS[input.KeyCode] then
-        if fxOwner.preWarmCastWindow then
-            fxOwner.preWarmCastWindow()
+        -- Gắn luồng thả phím đúng với vũ khí lúc BẮT ĐẦU giữ phím (vd giữ Z Dragonstorm rồi đổi sang Dragon Talon mới thả Z -> vẫn là luồng Gun!)
+        local downInfo = uiHooks.skillKeyStream and uiHooks.skillKeyStream[input.KeyCode] or nil
+        if uiHooks.skillKeyStream then
+            uiHooks.skillKeyStream[input.KeyCode] = nil
         end
-        local tool, cat = classifier.getEquippedWeaponAndCategory()
+        local tool, cat = nil, nil
+        if downInfo and (os.clock() - (downInfo.downAt or 0)) <= 12.0 then
+            tool, cat = downInfo.tool, downInfo.cat
+        else
+            tool, cat = classifier.getEquippedWeaponAndCategory()
+        end
         if cat then
+            if fxOwner.preWarmCastWindow then
+                fxOwner.preWarmCastWindow(cat, tool)
+            end
             activateCastForCategory(cat, tool, true)
         end
     end
@@ -8447,33 +9108,7 @@ trackConn(workspace.Terrain.DescendantAdded:Connect(function(inst)
     end)
 end))
 
--- Hỗ trợ 11 chiêu gắn VFX trực tiếp lên workspace.CurrentCamera (Anchor.Z, Dragonheart.X, Gas.Transformed.C/Z, Kitsune.Red_Cutscene, Tiger.Wolf.*, TyrantCloudBreak)
-local function bindCameraVfx()
-    local cam = workspace.CurrentCamera
-    if not cam then
-        return
-    end
-    trackConn(cam.ChildAdded:Connect(function(child)
-        if not state.running or not child or child.Name:sub(1, 9) == "ModSkinFx" then
-            return
-        end
-        if not (child:IsA("BasePart") or child:IsA("Model") or child:IsA("Folder") or child:IsA("ParticleEmitter") or child:IsA("Beam") or child:IsA("BillboardGui")) then
-            return
-        end
-        local now = os.clock()
-        if (now - math.max(state.lastCastClock, state.lastSkillTriggerClock)) > 2.5 then
-            return
-        end
-        if fxOwner.isForeignNearPos(select(2, getCharRoot()) and select(2, getCharRoot()).Position or nil) then
-            return
-        end
-        local comp = resolveActiveCompiledForSpawn(child)
-        if comp then
-            colorSubtreeWith(child, comp, 4.5)
-        end
-    end))
-end
-bindCameraVfx()
+-- Camera VFX được gộp 1 listener duy nhất trong bindCamera() bên dưới (loại bỏ đăng ký trùng trên CurrentCamera)
 
 trackConn(Lighting.ChildAdded:Connect(function(child)
     if not state.running then
@@ -8529,7 +9164,7 @@ trackConn(workspace.ChildAdded:Connect(function(child)
         return
     end
     task.defer(function()
-        if not (state.running and child.Parent) or isMovementDashOrGeppo(child) then
+        if not (state.running and child.Parent) or isMovementDashOrGeppo(child) or isBlockedEnemyOrForeignChar(child) or isBrokenTreeOrMapDebris(child) then
             return
         end
         registerIfPooled(child)
@@ -8873,15 +9508,25 @@ local function bindCamera(cam)
         return
     end
     connRefs.cameraDesc = cam.DescendantAdded:Connect(function(inst)
-        if not state.running then
+        if not state.running or not inst or inst.Name:sub(1, 9) == "ModSkinFx" or not isVisualObject(inst) then
+            return
+        end
+        local now = os.clock()
+        local recentCast = (now - math.max(state.lastCastClock, state.lastSkillTriggerClock)) <= 2.5 or now <= state.activeUntil
+        if not recentCast and classifier.inferCategoryFromInstance(inst) == nil then
             return
         end
         task.defer(function()
-            if state.running and inst.Parent and (os.clock() <= state.activeUntil or classifier.inferCategoryFromInstance(inst) ~= nil) then
-                local comp = resolveActiveCompiledForSpawn(inst)
-                if comp then
-                    colorSingleWith(inst, comp, CFG.SWEEP_HOLD_SECONDS)
-                end
+            if not (state.running and inst.Parent) then
+                return
+            end
+            local _, rootPart = getCharRoot()
+            if rootPart and fxOwner.isForeignNearPos(rootPart.Position) then
+                return
+            end
+            local comp = resolveActiveCompiledForSpawn(inst)
+            if comp then
+                colorSingleWith(inst, comp, CFG.SWEEP_HOLD_SECONDS)
             end
         end)
     end)
@@ -10653,7 +11298,7 @@ local function createUI()
     trackConn(minBtn.MouseButton1Click:Connect(function()
         minimized = not minimized
         body.Visible = not minimized
-        mainFrame.Size = minimized and UDim2.fromOffset(430, 38) or UDim2.fromOffset(430, 758)
+        mainFrame.Size = minimized and UDim2.fromOffset(430, 38) or UDim2.fromOffset(430, 796)
         minBtn.Text = minimized and "+" or "-"
     end))
 
