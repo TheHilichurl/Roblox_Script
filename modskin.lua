@@ -335,10 +335,10 @@ local weaponCfg = {
         birdimpact = "kabucha", birdshoot = "kabucha", firebird = "kabucha", floormagma = "magmablaster",
         floorminimagma = "magmablaster", minifloormagma = "magmablaster", minimagma = "magmablaster", smallvolcanoe = "magmablaster",
         disapearkraken = "refinedslingshot", kraken = "refinedslingshot", minioctograb = "refinedslingshot", minioctopus = "refinedslingshot",
-        octopus = "slingshot", octopusholdeffect = "slingshot", refinedoctopusholdeffect = "refinedslingshot",
+        octopus = "slingshot",
         soulabsorb = "skullguitar", soulguitarz = "skullguitar", guitarm1impact = "skullguitar",
         meshshockwaves = "skullguitar", innerbeam = "skullguitar", outerbeam = "skullguitar",
-        beamspikes = "skullguitar", initspikes = "skullguitar", spiralinner = "skullguitar", spiralouter = "skullguitar",
+        beamspikes = "skullguitar", initspikes = "skullguitar",
         m1hydra = "venombow", hominghydra = "venombow",
         poisonstart = "venombow", shockwavepoison = "venombow", snakehead = "venombow", xsnakehead = "venombow",
         beamparticlesmodel = "dualflintlock", blackholeimpact = "sanguineart", ghoultentacle = "sanguineart", holdhandgrab = "sanguineart",
@@ -3806,12 +3806,12 @@ do
             end
 
             local now = os.clock()
-            if now <= state.pooledWatchUntil and state.lastCastCategory and state.lastCastCompiled and scanPooledPartsNearPlayer and (now - state.lastPooledScanClock) >= 0.05 then
+            if now <= state.pooledWatchUntil and state.lastCastCategory and state.lastCastCompiled and scanPooledPartsNearPlayer and (now - state.lastPooledScanClock) >= 0.10 then
                 state.lastPooledScanClock = now
                 scanPooledPartsNearPlayer(state.lastCastCategory, state.lastCastCompiled)
             end
 
-            if (now - lastSweepPassClock) >= 0.08 then
+            if (now - lastSweepPassClock) >= 0.15 then
                 lastSweepPassClock = now
 
                 -- Chỉ duyệt đúng tập pooledPartOwnerCat (O(số part đang hoạt động)) thay vì toàn bộ pooledParts
@@ -3856,7 +3856,8 @@ do
                     end
                 end
 
-                if fxOwner.pruneDeadLocks then
+                if fxOwner.pruneDeadLocks and (now - (state.lastLockPruneClock or 0)) >= 1.5 then
+                    state.lastLockPruneClock = now
                     fxOwner.pruneDeadLocks()
                 end
             end
@@ -5080,20 +5081,31 @@ do
     local function pushWindow(list, cap, entry)
         local now = os.clock()
         local writeIdx = 1
+        local merged = false
         for readIdx = 1, #list do
             local item = list[readIdx]
             if now <= item.expire then
-                list[writeIdx] = item
+                if not merged and item.eff == entry.eff and item.cat == entry.cat and item.weaponKey == entry.weaponKey
+                    and item.pos and entry.pos and (item.pos - entry.pos).Magnitude <= 14
+                    and (now - (item.createdAt or 0)) <= 0.35
+                then
+                    list[writeIdx] = entry
+                    merged = true
+                else
+                    list[writeIdx] = item
+                end
                 writeIdx = writeIdx + 1
             end
         end
         for k = writeIdx, #list do
             list[k] = nil
         end
-        if #list >= cap then
-            table.remove(list, 1)
+        if not merged then
+            if #list >= cap then
+                table.remove(list, 1)
+            end
+            list[#list + 1] = entry
         end
-        list[#list + 1] = entry
     end
 
     function fxOwner.warmStartTrigger(cat, weaponKey, comp)
@@ -5106,7 +5118,7 @@ do
         if p and not hasForeignWindowNear(p) then
             local _, _, dOtherPl = getDistancesForPos(p)
             local pvpTight = (dOtherPl ~= nil and dOtherPl <= 45)
-            pushWindow(localWindows, 160, {
+            pushWindow(localWindows, 64, {
                 cat = cat,
                 weaponKey = weaponKey,
                 off = (comp == nil),
@@ -5252,6 +5264,9 @@ do
             lockedCursor = lockedCursor + 1
         end
         local propName = isMesh and "VertexColor" or (isCC and "TintColor" or (isDecalOrTex and "Color3" or "Color"))
+        local cachedComp = comp
+        local okVal, cachedVal = pcall(function() return inst[propName] end)
+        if not okVal then cachedVal = nil end
         colorLockConns[inst] = inst:GetPropertyChangedSignal(propName):Connect(function()
             if not state.running or lockApplying[inst] then
                 return
@@ -5269,7 +5284,14 @@ do
                 end
             end
             lockApplying[inst] = true
-            pcall(applyCompiledColor, inst, lc)
+            if lc == cachedComp and cachedVal ~= nil then
+                pcall(function() inst[propName] = cachedVal end)
+            else
+                pcall(applyCompiledColor, inst, lc)
+                cachedComp = lc
+                local ok2, v2 = pcall(function() return inst[propName] end)
+                if ok2 then cachedVal = v2 end
+            end
             lockApplying[inst] = nil
         end)
         -- Khóa thêm TextureID cho MeshPart (chống xisd/ApplyMesh hoặc streaming ghi đè lại texture gốc sau frame 0, vd đầu rồng Dragon Talon X)
@@ -5541,7 +5563,7 @@ do
                     return
                 end
 
-                local isMine, isForeign = false, false
+                local isMine, isForeign, isForeignPlayer = false, false, false
                 if type(meta) == "table" then
                     local sender = meta.Sender or meta.Player
                     if typeof(sender) == "Instance" and sender:IsA("Player") then
@@ -5549,6 +5571,7 @@ do
                             isMine = true
                         else
                             isForeign = true
+                            isForeignPlayer = true
                         end
                     end
                 end
@@ -5560,6 +5583,7 @@ do
                             isMine = true
                         else
                             isForeign = true
+                            isForeignPlayer = true
                         end
                     end
                 end
@@ -5783,11 +5807,11 @@ do
                     end
                     local fCat = classifyEffectPath(effName, params, nil)
                     local fRad = isGenericHitEff and 22 or 95
-                    local fDur = isGenericHitEff and 1.2 or 6.5
-                    pushWindow(foreignWindows, 40, { pos = pos, eff = lowEff, cat = fCat, createdAt = now, expire = now + fDur, radius = fRad })
+                    local fDur = isGenericHitEff and 1.2 or (isForeignPlayer and 9.0 or 6.5)
+                    pushWindow(foreignWindows, 40, { pos = pos, eff = lowEff, cat = fCat, isOtherPlayer = isForeignPlayer, createdAt = now, expire = now + fDur, radius = fRad })
                     local fSecPos = (not isGenericHitEff) and extractParamSecondaryPos(params, pos) or nil
                     if fSecPos then
-                        pushWindow(foreignWindows, 40, { pos = fSecPos, eff = lowEff, cat = fCat, createdAt = now, expire = now + fDur, radius = fRad })
+                        pushWindow(foreignWindows, 40, { pos = fSecPos, eff = lowEff, cat = fCat, isOtherPlayer = isForeignPlayer, createdAt = now, expire = now + fDur, radius = fRad })
                     end
                     if lowEff == "portal.vloaddimension" or lowEff == "portal.x" or lowEff:sub(1, 7) == "portal." then
                         lastForeignPortalAt = now
@@ -5941,20 +5965,21 @@ do
                         end
                     end
                 end
-                pushWindow(localWindows, 160, {
+                local useLongTube = (cat == "Gun" or isLongRangeEff or hasProjFlight or secPos ~= nil)
+                pushWindow(localWindows, 64, {
                     cat = cat,
                     weaponKey = effWeaponKey,
                     off = (comp == nil),
                     pos = pos,
                     rayOrigin = rayOrigin,
                     rayDir = rayDir,
-                    rayMaxDist = 400,
-                    tubeRadius = 62,
+                    rayMaxDist = useLongTube and 360 or 65,
+                    tubeRadius = useLongTube and 52 or 26,
                     eff = lowEff,
                     createdAt = now,
                     expire = now + winDur,
                     radius = winRad,
-                    isRemoteTarget = primaryIsRemote or (rayDir ~= nil)
+                    isRemoteTarget = primaryIsRemote or (useLongTube and rayDir ~= nil)
                 })
                 -- Chiêu phóng xa có origin + fireDir (26 kiếm rework như TTK X, Oroshi, Shizu, Saishi, Yama, Tushita, Saber...):
                 -- bơm thêm localWindow dọc đường bay để lốc xoáy / vụ nổ trễ xa LocalPlayer luôn ăn đúng màu
@@ -5964,8 +5989,8 @@ do
                     local origP = extractVecFromVal(params.origin) or extractVecFromVal(params.Origin) or pos
                     if fDir and fDir.Magnitude > 0.01 and origP then
                         local uDir = fDir.Unit
-                        pushWindow(localWindows, 160, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = origP + uDir * 85, eff = lowEff, createdAt = now, expire = now + winDur, radius = 120, isRemoteTarget = true })
-                        pushWindow(localWindows, 160, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = origP + uDir * 170, eff = lowEff, createdAt = now, expire = now + winDur, radius = 135, isRemoteTarget = true })
+                        pushWindow(localWindows, 64, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = origP + uDir * 85, eff = lowEff, createdAt = now, expire = now + winDur, radius = 120, isRemoteTarget = true })
+                        pushWindow(localWindows, 64, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = origP + uDir * 170, eff = lowEff, createdAt = now, expire = now + winDur, radius = 135, isRemoteTarget = true })
                         projectedForward = true
                     end
                 end
@@ -5977,19 +6002,19 @@ do
                         or nil
                     if pCF then
                         local fwdDur = math.max(winDur, 6.5)
-                        pushWindow(localWindows, 160, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = pCF.Position + pCF.LookVector * 75, eff = lowEff, createdAt = now, expire = now + fwdDur, radius = 120, isRemoteTarget = true })
+                        pushWindow(localWindows, 64, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = pCF.Position + pCF.LookVector * 75, eff = lowEff, createdAt = now, expire = now + fwdDur, radius = 120, isRemoteTarget = true })
                     end
                 end
                 if secPos then
-                    pushWindow(localWindows, 160, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + ((isAnchorEff or isLongRangeEff) and 7.2 or 6.0), radius = isLongRangeEff and 115 or (isAnchorEff and 115 or 100), isRemoteTarget = true })
+                    pushWindow(localWindows, 64, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = secPos, eff = lowEff, createdAt = now, expire = now + ((isAnchorEff or isLongRangeEff) and 7.2 or 6.0), radius = isLongRangeEff and 115 or (isAnchorEff and 115 or 100), isRemoteTarget = true })
                 end
                 -- Anchor.Z ID==2 bay xa theo ProjDist (100-300+ studs): bơm sẵn localWindow tại đúng điểm rơi của AnchorGroundImpact và điểm nổ WaterExplosion/Bite
                 if lowEff == "anchor.z" and type(params) == "table" and typeof(params.CFrame) == "CFrame" and type(params.ProjDist) == "number" and params.ProjDist > 10 then
                     local pDist = params.ProjDist
                     local landPos = (params.CFrame * CFrame.new(0, 0, -pDist)).Position
                     local midPos = (params.CFrame * CFrame.new(0, 0, -pDist * 0.75)).Position
-                    pushWindow(localWindows, 160, { cat = "Sword", weaponKey = "sharkanchor", off = (comp == nil), pos = landPos, eff = lowEff, createdAt = now, expire = now + 8.5, radius = 135, isRemoteTarget = true })
-                    pushWindow(localWindows, 160, { cat = "Sword", weaponKey = "sharkanchor", off = (comp == nil), pos = midPos, eff = lowEff, createdAt = now, expire = now + 8.5, radius = 115, isRemoteTarget = true })
+                    pushWindow(localWindows, 64, { cat = "Sword", weaponKey = "sharkanchor", off = (comp == nil), pos = landPos, eff = lowEff, createdAt = now, expire = now + 8.5, radius = 135, isRemoteTarget = true })
+                    pushWindow(localWindows, 64, { cat = "Sword", weaponKey = "sharkanchor", off = (comp == nil), pos = midPos, eff = lowEff, createdAt = now, expire = now + 8.5, radius = 115, isRemoteTarget = true })
                 end
                 -- Theo dõi VFX gắn trực tiếp lên mục tiêu trúng đòn của LocalPlayer (vd: DarkDagger.X hitEffect trên kẻ địch)
                 if comp and type(params) == "table" then
@@ -6018,7 +6043,7 @@ do
                             end
                             if cfVal and cfVal.Value.Position.Magnitude > 0.01 then
                                 local tNow = os.clock()
-                                pushWindow(localWindows, 160, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = cfVal.Value.Position, eff = lowEff, createdAt = tNow, expire = tNow + 8.5, radius = 150 })
+                                pushWindow(localWindows, 64, { cat = cat, weaponKey = effWeaponKey, off = (comp == nil), pos = cfVal.Value.Position, eff = lowEff, createdAt = tNow, expire = tNow + 8.5, radius = 150 })
                                 break
                             end
                             task.wait(0.05)
@@ -6422,6 +6447,8 @@ do
             elseif dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 4 < dLocal) then
                 fwWins = true
 
+            elseif foreignWObj.isOtherPlayer and inferredCat == nil and not ownedMatchCat and foreignDist and foreignDist <= 55 and not (localDist and localDist + 14 < foreignDist) then
+                fwWins = true
             elseif (foreignWObj.cat ~= nil or localW.cat == nil) and (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.03 and not (localDist and foreignDist and localDist + 10 < foreignDist) then
                 fwWins = true
             end
@@ -6429,10 +6456,14 @@ do
                 localW = nil
             end
         end
-        -- Chặn mượn localW khi hiệu ứng sinh sát ngay người chơi khác (PvP); KHÔNG tự hủy chiêu của LocalPlayer chỉ vì điểm nổ nằm trên người quái (Enemies)
+        -- Chặn TUYỆT ĐỐI việc mượn localW khi hiệu ứng sinh sát người chơi khác (vd mình dùng Dragon Talon đen, người khác dùng Ice):
+        -- Chỉ cho phép vượt rào khi chính tên hiệu ứng chứng minh đúng nhóm + đúng vũ khí của mình!
         if localW and not isExplicitLocal then
-            if dOtherPlayerMin and dOtherPlayerMin <= 30 and dLocal and (dOtherPlayerMin + 5 < dLocal) then
-                if not localW.isRemoteTarget or not localDist or localDist > 28 then
+            if dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 4 < dLocal) then
+                local provenMine = (inferredCat ~= nil and inferredCat == localW.cat)
+                    and (ownedMatchCat == localW.cat or isCrossWeaponSub)
+                    and localW.isRemoteTarget and localDist and localDist <= 22
+                if not provenMine then
                     localW = nil
                 end
             end
@@ -6570,7 +6601,7 @@ do
                 if state.running and lastP and lastP.Magnitude > 2.5 then
                     local tNow = os.clock()
                     local liveComp = getCompiledFor("Sword", trackKey)
-                    pushWindow(localWindows, 160, {
+                    pushWindow(localWindows, 64, {
                         cat = "Sword",
                         weaponKey = trackKey,
                         off = (liveComp == nil),
@@ -6644,20 +6675,21 @@ do
             if lRoot then
                 local pos = lRoot.Position
                 local dir = lRoot.CFrame.LookVector
-                pushWindow(localWindows, 160, {
+                local isGunPre = (eqCat == "Gun")
+                pushWindow(localWindows, 64, {
                     cat = eqCat,
                     weaponKey = wKey,
                     off = false,
                     pos = pos,
                     rayOrigin = pos,
                     rayDir = dir,
-                    rayMaxDist = 400,
-                    tubeRadius = 62,
+                    rayMaxDist = isGunPre and 260 or 55,
+                    tubeRadius = isGunPre and 42 or 24,
                     eff = "prewarm." .. tostring(wKey or eqCat),
                     createdAt = now,
-                    expire = now + 5.0,
-                    radius = 95,
-                    isRemoteTarget = true
+                    expire = now + 3.2,
+                    radius = isGunPre and 85 or 55,
+                    isRemoteTarget = false
                 })
             end
         end
@@ -6736,6 +6768,9 @@ do
                 local pos = watchPart.Position
                 local okOwn, comp = fxOwner.checkSpawn(targetRoot, isTerrain, nil, pos)
                 if okOwn == true and comp then
+                    if targetRoot ~= worldOrigin and targetRoot ~= workspace.Terrain then
+                        ownedFolderComp[targetRoot] = comp
+                    end
                     if coloredSubtreeRoots[targetRoot] ~= comp then
                         coloredSubtreeRoots[targetRoot] = comp
                         colorSubtreeWith(targetRoot, comp, 6.5)
@@ -6755,7 +6790,7 @@ do
         if not (obj and obj.Parent and comp) then
             return
         end
-        if preSyncedInst[obj] == comp and (colorLockConns[obj] or not (obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("BasePart"))) then
+        if preSyncedInst[obj] == comp and colorLockConns[obj] then
             return
         end
         if obj:IsA("SurfaceAppearance") or isVisualObject(obj) then
@@ -7815,23 +7850,31 @@ local function handleSpawnedVfx(inst, isTerrain)
             pq = { list = {}, map = {}, running = false }
             state.pendingVfxQueue = pq
         end
-        if not pq.map[inst] and #pq.list < 12000 then
+        if not pq.map[inst] and #pq.list < 1500 then
             local entry = { inst = inst, isTerrain = isTerrain, isOwnGhost = isOwnGhost, tries = 0 }
             pq.map[inst] = true
             pq.list[#pq.list + 1] = entry
             if not pq.running then
                 pq.running = true
                 task.spawn(function()
+                    local cursor = 1
                     while state.running and #pq.list > 0 do
                         RunService.Heartbeat:Wait()
                         if not state.running then
                             break
                         end
-                        local i = 1
-                        while i <= #pq.list do
-                            local item = pq.list[i]
+                        local processed = 0
+                        if cursor > #pq.list then
+                            cursor = 1
+                        end
+                        while processed < 80 and #pq.list > 0 do
+                            if cursor > #pq.list then
+                                cursor = 1
+                            end
+                            local item = pq.list[cursor]
                             local obj = item.inst
                             item.tries = item.tries + 1
+                            processed = processed + 1
                             local done = false
                             if not (obj and obj.Parent) or isMovementDashOrGeppo(obj) then
                                 done = true
@@ -7848,19 +7891,19 @@ local function handleSpawnedVfx(inst, isTerrain)
                                         applySpawnedInstance(obj, item.isOwnGhost, 6.5, compP, item.isTerrain, pNow, catP)
                                     end
                                     done = true
-                                elseif okP == false or item.tries >= 18 then
+                                elseif okP == false or item.tries >= 8 then
                                     done = true
                                 end
                             end
                             if done then
                                 pq.map[obj] = nil
                                 local last = #pq.list
-                                if i ~= last then
-                                    pq.list[i] = pq.list[last]
+                                if cursor ~= last then
+                                    pq.list[cursor] = pq.list[last]
                                 end
                                 pq.list[last] = nil
                             else
-                                i = i + 1
+                                cursor = cursor + 1
                             end
                         end
                     end
