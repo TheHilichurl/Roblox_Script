@@ -1490,11 +1490,15 @@ do
         "wardenssword", "swordcane", "swordteleport", "weaponreworks", "cutlass", "katana"
     }
     local GUN_FOLDER_KEYS = {
-        "dragonstorm", "dragongatling", "skullguitar", "soulguitar", "kabuchaxdragon", "kabucha",
-        "guitarm", "guitarz", "guitarx", "skullx", "soulorb", "doubleswirlybeam1", "basicbeam1", "pulsingbeam",
-        "acidum", "acidprojectile", "acidriflex", "serpentbow", "venombow",
+        "dragonstorm", "dragongatling", "floorshoot", "floorshockwave", "floorshockwaveparticles",
+        "floorfirecharge", "floorglow", "beginingfloorflame", "floorcrack", "floorexplode", "floorflame",
+        "dragonexplode", "dragoncrackle", "dragonexplodefinale", "dragonexplodegrandfinale",
+        "skullguitar", "soulguitar", "kabuchaxdragon", "kabucha",
+        "guitarm", "guitarz", "guitarx", "guitarxlines", "skullx", "soulorb", "zexplosion", "explosionsource",
+        "soulguitarxflipbook", "skinnedcylindercastby", "doubleswirlybeam1", "basicbeam1", "pulsingbeam",
+        "acidum", "acidprojectile", "acidriflex", "serpentbow", "venombow", "shockwavepoison",
         "bizarrerifle", "bizarrerevolver", "bizarrezeffect", "bizarrezexplosion", "bizarreholdeffect", "bizarreprojectile",
-        "bazooka", "cannon", "dualflintlocks", "flintlock", "gunm1",
+        "bazooka", "cannon", "dualflintlocks", "flintlock", "bulletfolder", "gunm1", "gunm1effect",
         "magmablaster", "magmagun", "musket", "refinedslingshot", "slingshot", "octograb", "repeater"
     }
     local MELEE_FOLDER_KEYS = {
@@ -1508,7 +1512,7 @@ do
     local RACE_FOLDER_KEYS = {
         "raceaura", "racev3aura", "racev3", "racev4", "racetransform", "racetransformation",
         "raceawakening", "raceauraeffect", "raceauracd", "raceeffects", "raceenergy", "wingv2",
-        "dracorace", "dracotail", "dracoaura", "dracorb", "dracofield", "dracofieldcc", "dracotrial",
+        "dracorace", "dracotail", "dracoaura", "dracorb", "dracofield", "dracofieldcc", "dracotrial", "relicfire",
         "lifestealtrail", "cyborgdrone", "cyborgjump", "dronemodel", "momentumring",
         "leechvfx", "lightningring", "splashring", "sparksring", "skypiean", "raskypiean",
         "raskypieangliding", "glidefeathers", "glidewinds", "kneelaura", "kneelimpact", "kneelfx",
@@ -1525,7 +1529,12 @@ do
         "bomb2", "mochimochi", "terror", "love2", "spin2", "ice1", "sand1", "doghouse", "tyrantcloudbreak", "dragon2", "dragonfruit", "dragoneastern", "dragonwestern",
         "dragonflight", "dragonmover", "dragonhitbox", "dragonxeffect", "dragonxdash",
         "dragontrailingcylinder", "focustrailfolderdragon2", "projectilefolderdragon2", "flyrockfolderdragon2",
-        "screencolordtec", "m1weldfor", "dimensionslash"
+        "screencolordtec", "m1weldfor", "dimensionslash",
+        "opeglobe", "controldaggers", "armgrid", "cutrocks", "domerocks", "rockaura", "magicslice", "sliceglow",
+        "diamondzeffects", "diamondtapeffect", "diamondtaphiteffect", "diamondxhiteffect", "diamondblindeffect", "diamondblindhold",
+        "windspokes", "featherfolder", "shootingstarsspikytrail", "shootingstarstrail", "rockgravf", "birdiemodel",
+        "kitsudashstart", "darkbombcharge", "darkbomb", "fireflyball", "magmafisthold", "magmafistvhold",
+        "musicvchargefolder", "musiczchargefolder", "glacierball", "hellfireabysschain", "abysschain"
     }
 
     -- Memoization caches: biến ~160 string.find + gsub thành tra bảng O(1)
@@ -3035,9 +3044,13 @@ local function isBrokenTreeOrMapDebris(inst)
     if inst:GetAttribute("AlreadyDestroyedClient") ~= nil or inst:GetAttribute("TreeType") ~= nil or inst:GetAttribute("IsWindow") ~= nil then
         return true
     end
-    if inst:IsA("BasePart") and inst.CanCollide and not inst.Anchored then
+    if inst:IsA("BasePart") then
         local m = inst.Material
-        if m == Enum.Material.Wood or m == Enum.Material.WoodPlanks or m == Enum.Material.Grass or m == Enum.Material.LeafyGrass then
+        if inst.CanCollide and not inst.Anchored then
+            if m == Enum.Material.Wood or m == Enum.Material.WoodPlanks or m == Enum.Material.Grass or m == Enum.Material.LeafyGrass then
+                return true
+            end
+        elseif inst.Parent == worldOrigin and inst.Name == "Part" and (m == Enum.Material.Grass or m == Enum.Material.LeafyGrass) then
             return true
         end
     end
@@ -3384,7 +3397,11 @@ local function isSafeToStripMesh(inst)
     end
     if not state.stripPartTextures and inst:IsA("MeshPart") and inst.Transparency > 0.02 and inst.Material ~= Enum.Material.Neon then
         local nm = inst.Name
-        if nm ~= "SpiralInner" and nm ~= "SpiralOuter" and nm ~= "Groundwave" and nm ~= "InnerWind" and nm ~= "OuterWind" then
+        local isSgMesh = (nm == "SpiralInner" or nm == "SpiralOuter" or nm == "Groundwave" or nm == "InnerWind" or nm == "OuterWind"
+            or nm == "InnerBeam" or nm == "OuterBeam" or nm == "BeamSpikes" or nm == "InitSpikes" or nm == "InvertedBall" or nm == "Spiral"
+            or nm == "ExplosionSource" or nm == "Waves" or nm == "OuterShock" or nm == "Shock" or nm == "Shock2" or nm == "Shockwave"
+            or (inst.Parent == worldOrigin and nm:match("^[1-8]$") ~= nil))
+        if not isSgMesh then
             return false
         end
     end
@@ -3648,7 +3665,17 @@ local function applyCompiledColor(inst, comp)
             inst.Brightness = math.clamp(origLBr * (comp.lightMult or 1), 0.2, 12)
         end
     elseif inst:IsA("Decal") or inst:IsA("Texture") then
-        inst.Color3 = comp.slots[role]
+        local tgtDecalCol = comp.slots[role]
+        if inst:IsA("Decal") and inst.Parent and inst.Parent.Name == "Wind" and inst.Parent.Parent == worldOrigin and inst.Parent:FindFirstChild("Mesh") then
+            local isGreenTarget = (tgtDecalCol.G > tgtDecalCol.R + 0.15) and (tgtDecalCol.G > tgtDecalCol.B + 0.15)
+            if not isGreenTarget then
+                inst.Color3 = Color3.new(math.min(tgtDecalCol.R * 2.8, 3.0), tgtDecalCol.G * 0.18, math.min(tgtDecalCol.B * 2.8, 3.0))
+            else
+                inst.Color3 = tgtDecalCol
+            end
+        else
+            inst.Color3 = tgtDecalCol
+        end
     elseif inst:IsA("ImageLabel") or inst:IsA("ImageButton") then
         inst.ImageColor3 = comp.slots[role]
     elseif inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
@@ -3923,6 +3950,9 @@ local function colorSingleWith(inst, comp, holdSeconds)
     end
 
     pcall(applyCompiledColor, inst, comp)
+    if fxOwner and fxOwner.attachColorLock then
+        fxOwner.attachColorLock(inst, comp)
+    end
     sweepMgr.addSweepTarget(inst, comp, holdSeconds)
 end
 
@@ -4302,6 +4332,8 @@ do
     local PERSISTENT_POOL_NAMES = {
         Part_IclesPooled = true,
         LightningCache = true,
+        SkinnedCylinders = true,
+        AttachmentPairContainer = true,
         SubFolder = true,
         Debris = true,
         Effects = true,
@@ -5603,19 +5635,24 @@ do
                 local dLocal, dOtherMin, dOtherPlayerMin = getDistancesForPos(pos)
                 local nowChk = os.clock()
                 local justDamaged = (nowChk - state.lastDamagedAt) <= 0.30
-                local isGenericHitEff = (lowEff == "hit.combat" or lowEff == "hit.basic" or lowEff == "hit.weak" or lowEff == "hit.clash" or lowEff == "misc.damage")
+                -- Misc.Damage chỉ là số sát thương nổi khi đánh trúng quái/người: TUYỆT ĐỐI KHÔNG tạo foreignWindow đè lên localWindow của chính mình!
+                if lowEff == "misc.damage" then
+                    return
+                end
+                local isGenericHitEff = (lowEff == "hit.combat" or lowEff == "hit.basic" or lowEff == "hit.weak" or lowEff == "hit.clash")
                 local inheritedWin = nil
                 if not isMine and not isForeign then
                     if isGenericHitEff then
-                        -- Hit.Combat / Hit.Basic / Hit.Weak không có Character: nếu nổ ngay trên thân LocalPlayer (<= 7 studs) hoặc vừa mất máu -> là đòn địch đánh trúng mình
-                        if (dLocal and dLocal <= 7) or (justDamaged and dLocal and dLocal <= 15) then
+                        -- Hit.Combat / Hit.Basic / Hit.Weak: chỉ tính là đòn địch nếu nổ sát thân LocalPlayer (<= 8 studs) hoặc vừa mất máu;
+                        -- KHÔNG tạo foreignWindow 95 studs trên người quái đang bị chiêu mình đánh trúng!
+                        if (dLocal and dLocal <= 8) or (justDamaged and dLocal and dLocal <= 15) then
                             isForeign = true
-                        elseif (nowChk - lastOwnCombatAt) <= 1.25 and dLocal and dLocal > 6 and dLocal <= 90 and (not dOtherMin or dLocal <= dOtherMin + 8) then
+                        elseif (nowChk - math.max(lastOwnCombatAt, lastOwnActionAt, state.lastSkillTriggerClock)) <= 1.6 and dLocal and dLocal > 6 and dLocal <= 95 then
                             isMine = true
                         else
-                            isForeign = true
+                            return
                         end
-                    elseif lowEff ~= "" and (nowChk - (recentOwnEffClock[lowEff] or 0)) <= 5.0 and (nowChk - (recentForeignEffClock[lowEff] or 0)) > 7.5
+                    elseif lowEff ~= "" and (nowChk - (recentOwnEffClock[lowEff] or 0)) <= 8.5 and (nowChk - (recentForeignEffClock[lowEff] or 0)) > 7.5
                         and not (pos and hasForeignWindowNear(pos))
                         and not (dOtherPlayerMin and dOtherPlayerMin <= 24 and dLocal and dOtherPlayerMin + 6 < dLocal)
                     then
@@ -5703,10 +5740,12 @@ do
                     end
                     end
                     local fCat = classifyEffectPath(effName, params, nil)
-                    pushWindow(foreignWindows, 40, { pos = pos, eff = lowEff, cat = fCat, createdAt = now, expire = now + 6.5, radius = 95 })
-                    local fSecPos = extractParamSecondaryPos(params, pos)
+                    local fRad = isGenericHitEff and 22 or 95
+                    local fDur = isGenericHitEff and 1.2 or 6.5
+                    pushWindow(foreignWindows, 40, { pos = pos, eff = lowEff, cat = fCat, createdAt = now, expire = now + fDur, radius = fRad })
+                    local fSecPos = (not isGenericHitEff) and extractParamSecondaryPos(params, pos) or nil
                     if fSecPos then
-                        pushWindow(foreignWindows, 40, { pos = fSecPos, eff = lowEff, cat = fCat, createdAt = now, expire = now + 6.5, radius = 95 })
+                        pushWindow(foreignWindows, 40, { pos = fSecPos, eff = lowEff, cat = fCat, createdAt = now, expire = now + fDur, radius = fRad })
                     end
                     if lowEff == "portal.vloaddimension" or lowEff == "portal.x" or lowEff:sub(1, 7) == "portal." then
                         lastForeignPortalAt = now
@@ -6035,7 +6074,7 @@ do
             return nil
         end
         local top = chain[n]
-        if PERSISTENT_ROOT_FOLDERS[top] or PERSISTENT_POOL_NAMES[top.Name] then
+        if PERSISTENT_ROOT_FOLDERS[top] or PERSISTENT_POOL_NAMES[top.Name] or (rootContainer == workspace.Terrain and top:FindFirstChild("AttachmentPairContainer") ~= nil) then
             -- Nếu nằm trong thư mục dùng chung (vd: InteractiveEffects), lùi xuống 1 cấp lấy đối tượng riêng của chiêu đó (gồm cả Model/Part tái sử dụng từ Object Pool)
             if n >= 2 then
                 local sub = chain[n - 1]
@@ -6231,6 +6270,17 @@ do
                 end
             end
         end
+        local scOwnerName = (cacheTop and cacheTop.Name or inst.Name):match("^SkinnedCylinderCastBy(.+)$")
+        if scOwnerName then
+            if scOwnerName == LocalPlayer.Name then
+                folderUidMine = true
+            else
+                if cacheTop then
+                    foreignFolders[cacheTop] = true
+                end
+                return false, nil, nil
+            end
+        end
 
         local weldOwner = checkDirectWeldOwner(inst) or (cacheTop and cacheTop ~= inst and checkDirectWeldOwner(cacheTop) or nil)
         if weldOwner == "foreign" then
@@ -6287,6 +6337,8 @@ do
             or lowInstN:find("tornado", 1, true) ~= nil
             or lowInstN:find("groundburn", 1, true) ~= nil
             or lowInstN:find("slashprojectile", 1, true) ~= nil
+            or (lowInstN == "wind" and inst.Parent == worldOrigin and inst:FindFirstChild("Decal") ~= nil)
+            or (inst.Parent == worldOrigin and inst:IsA("MeshPart") and lowInstN:match("^[1-8]$") ~= nil)
         local allowCrossCat = (inferredCat == nil) or isCrossWeaponSub
         local localW, localDist = findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, allowCrossCat)
 
@@ -6302,7 +6354,7 @@ do
             elseif dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 4 < dLocal) then
                 fwWins = true
 
-            elseif (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.03 and not (localDist and foreignDist and localDist + 10 < foreignDist) then
+            elseif (foreignWObj.cat ~= nil or localW.cat == nil) and (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.03 and not (localDist and foreignDist and localDist + 10 < foreignDist) then
                 fwWins = true
             end
             if fwWins then
@@ -6318,16 +6370,23 @@ do
             end
         end
 
-        -- Nhận diện hiệu ứng hậu trúng đích của chính vũ khí/chiêu mình vừa tung
+        -- Nhận diện hiệu ứng hậu trúng đích của chính vũ khí/chiêu mình vừa tung (vd: DownSlamGroundHit, FloorShoot nổ trên người quái)
         local sinceOwnCast = now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)
-        local nearOtherPlayer = (dOtherPlayerMin ~= nil and (dOtherPlayerMin + 4 < (dLocal or 1e9)))
+        local nearRealOtherPlayer = (dOtherPlayerMin ~= nil and (dOtherPlayerMin + 4 < (dLocal or 1e9)))
+        local nearOtherPlayer = nearRealOtherPlayer
             or (dOtherMin ~= nil and (dOtherMin + 8 < (dLocal or 1e9)))
-        local isOwnPostHitMatch = (ownedMatchCat ~= nil)
-            and (ownedMatchCat == eqCat or ownedMatchCat == state.lastCastCategory)
-            and sinceOwnCast <= 5.5
+        local eqToolNow = select(1, classifier.getEquippedWeaponAndCategory())
+        local eqWKeyNow = eqToolNow and normalizeWeaponKey(eqToolNow.Name) or nil
+        local instWKeyPre = inferredCat and classifier.inferWeaponKeyFromInstance(inst, inferredCat) or nil
+        local ownWeaponKeyMatch = (instWKeyPre ~= nil) and (
+            instWKeyPre == eqWKeyNow
+            or (inferredCat and instWKeyPre == weaponCfg.lastCastKey[inferredCat])
+        )
+        local isOwnPostHitMatch = ((ownedMatchCat ~= nil and (ownedMatchCat == eqCat or ownedMatchCat == state.lastCastCategory)) or ownWeaponKeyMatch)
+            and sinceOwnCast <= 8.0
             and (dLocal == nil or dLocal <= 420)
-            and not foreignW
-            and not nearOtherPlayer
+            and not (foreignW and foreignWObj and foreignWObj.cat ~= nil)
+            and not nearRealOtherPlayer
 
         -- BƯỚC 1: CỔNG QUYỀN SỞ HỮU NGHIÊM NGẶT (ưu tiên bằng chứng Effect.Bindable, không đầu độc nhầm foreignFolders khi vừa tung chiêu)
         if not isExplicitLocal then
@@ -6540,14 +6599,49 @@ do
         if not (state.running and inst and inst.Parent) then
             return
         end
+        local now = os.clock()
+        if (now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)) > 2.2 then
+            return
+        end
+        -- Trường hợp đặc biệt Util.AttachmentPair (workspace.Terrain -> Model -> AttachmentPairContainer):
+        -- Part gốc luôn đứng yên tại (0,0,0), chỉ có Attachment.WorldCFrame di chuyển (SoulGuitar XSoulOrb, Dough C, Dragon2, Portal, Sound V, Leopard, Tiger...)
+        local watchAtt = inst:IsA("Attachment") and inst
+            or ((inst:IsA("Trail") or inst:IsA("Beam")) and inst.Attachment0)
+            or inst:FindFirstAncestorOfClass("Attachment")
+        if watchAtt and watchAtt.Parent and watchAtt.Parent.Name == "AttachmentPairContainer" then
+            if originWatchConns[watchAtt] then
+                return
+            end
+            local ca1, ca2
+            local function stopAttWatch()
+                if ca1 then pcall(function() ca1:Disconnect() end); ca1 = nil end
+                if ca2 then pcall(function() ca2:Disconnect() end); ca2 = nil end
+                originWatchConns[watchAtt] = nil
+            end
+            local function onAttMoved()
+                if not (state.running and watchAtt.Parent) then
+                    stopAttWatch()
+                    return
+                end
+                local wp = watchAtt.WorldPosition
+                if wp.Magnitude >= 2.5 then
+                    stopAttWatch()
+                    local okOwn, comp = fxOwner.checkSpawn(watchAtt, isTerrain, nil, wp)
+                    if okOwn == true and comp then
+                        colorSubtreeWith(watchAtt, comp, 6.5)
+                    end
+                end
+            end
+            ca1 = watchAtt:GetPropertyChangedSignal("WorldCFrame"):Connect(onAttMoved)
+            ca2 = watchAtt:GetPropertyChangedSignal("CFrame"):Connect(onAttMoved)
+            originWatchConns[watchAtt] = ca1
+            task.delay(1.4, stopAttWatch)
+            return
+        end
         local watchPart = inst:IsA("BasePart") and inst
             or ((inst:IsA("Model") or inst:IsA("Folder")) and ((inst:IsA("Model") and inst.PrimaryPart) or inst:FindFirstChildWhichIsA("BasePart", true)) or nil)
             or inst:FindFirstAncestorWhichIsA("BasePart")
-        if not watchPart or originWatchConns[watchPart] then
-            return
-        end
-        local now = os.clock()
-        if (now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)) > 2.2 then
+        if not watchPart or watchPart.Name == "AttachmentPairContainer" or originWatchConns[watchPart] then
             return
         end
         local rootCont = isTerrain and workspace.Terrain or worldOrigin
