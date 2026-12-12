@@ -100,7 +100,7 @@ local IGNORED_ORIGIN_FOLDERS = {
 
 local IGNORED_WORKSPACE_ROOTS = {
     Map = true, Characters = true, Enemies = true, NPCs = true,
-    Boats = true, _WorldOrigin = true, Terrain = true, Camera = true
+    Boats = true, ChestModels = true, _WorldOrigin = true, Terrain = true, Camera = true
 }
 
 local BODY_PART_NAMES = {
@@ -3537,9 +3537,32 @@ local function isNamedAfterEnemyOrForeignPlayer(inst, cacheTop)
     return false
 end
 
+local CHEST_FX_NAMES = {
+    BounceLoot = true, ChestEffects = true, LootParticle = true, LootBillboard = true,
+    LootTexture = true, IdleBeams = true, ChestOpen = true, ChestIdle = true,
+    GoldChest = true, SilverChest = true, DiamondChest = true, FragmentChest = true,
+    LeftSpillAt0 = true, RightSpillAt0 = true, FrontBeam = true, LeftBeam = true, RightBeam = true
+}
+
 local function isBlockedEnemyOrForeignChar(obj)
     if typeof(obj) ~= "Instance" then
         return false
+    end
+    local objN = obj.Name
+    if CHEST_FX_NAMES[objN] then
+        return true
+    end
+    local p1 = obj.Parent
+    if p1 and CHEST_FX_NAMES[p1.Name] then
+        return true
+    end
+    local p2 = p1 and p1.Parent or nil
+    if p2 and CHEST_FX_NAMES[p2.Name] then
+        return true
+    end
+    local chestModels = workspace:FindFirstChild("ChestModels")
+    if chestModels and (obj == chestModels or obj:IsDescendantOf(chestModels)) then
+        return true
     end
     local lChar = LocalPlayer.Character
     if lChar and (obj == lChar or obj:IsDescendantOf(lChar)) then
@@ -5161,6 +5184,9 @@ do
         return fw ~= nil
     end
     fxOwner.hasForeignWindowNear = hasForeignWindowNear
+    fxOwner.getLastRaceCastAt = function()
+        return lastRaceCastAt
+    end
 
     local function pushWindow(list, cap, entry)
         local now = os.clock()
@@ -5608,6 +5634,7 @@ do
                 -- Bỏ qua toàn bộ hiệu ứng UI / Camera / Cây gãy / Môi trường / Bơi / Thông báo:
                 -- TUYỆT ĐỐI KHÔNG tạo foreignWindow (tránh TreeBreak, Misc.Damage, ProKnockback... đầu độc chiêu AoE của chính mình!)
                 if lowEff == "treebreak"
+                    or lowEff:sub(1, 7) == "chests."
                     or lowEff == "misc.damage"
                     or lowEff == "misc.confetti"
                     or lowEff == "shakecam"
@@ -5892,12 +5919,21 @@ do
                             end
                         end
                         if not isMine then
+                            local recentTrigger = (nowChk - math.max(state.lastSkillTriggerClock, lastOwnActionAt, lastOwnCombatAt, lastHoldingTrueAt)) <= 0.55
+                            local eqToolNowB, eqCatNowB = classifier.getEquippedWeaponAndCategory()
+                            local effCatB = classifyEffectPath(effName, params, nil)
+                            local effDotB = lowEff:find(".", 1, true)
+                            local effWKeyB = normalizeWeaponKey(effDotB and lowEff:sub(1, effDotB - 1) or lowEff)
+                            local eqWKeyB = eqToolNowB and normalizeWeaponKey(eqToolNowB.Name) or nil
+                            local matchesMyEquipped = (effWKeyB ~= "" and eqWKeyB ~= nil and effWKeyB == eqWKeyB)
+                                or (effCatB ~= nil and eqCatNowB ~= nil and effCatB == eqCatNowB)
                             if justDamaged or hasForeignWindowNear(pos) then
                                 isForeign = true
-                            elseif dOtherMin and (not dLocal or dOtherMin <= 32 or dOtherMin + 8 < dLocal) then
-                                isForeign = true
-                            elseif dLocal and dLocal <= 18 and (nowChk - state.lastSkillTriggerClock) <= 0.45 then
+                            elseif recentTrigger and dLocal and dLocal <= 24 and (matchesMyEquipped or not dOtherMin or dLocal <= dOtherMin + 3) then
+                                -- Chính LocalPlayer vừa bấm M1/chiêu và hiệu ứng nổ ngay tại LocalPlayer -> không bao giờ gán nhầm isForeign chỉ vì có người đứng trong 32 studs!
                                 isMine = true
+                            elseif dOtherMin and (not dLocal or dOtherMin + 6 < dLocal) then
+                                isForeign = true
                             else
                                 isForeign = true
                             end
@@ -6411,10 +6447,11 @@ do
             return false
         end
         local dLocal, dOtherMin, dOtherPlayerMin = getDistancesForPos(pos)
-        if hasForeignWindowNear(pos) and not findBestLocalWindow(pos, nil, dLocal, dOtherMin) then
+        local hasLocalW = findBestLocalWindow(pos, nil, dLocal, dOtherMin) ~= nil
+        if hasForeignWindowNear(pos) and not hasLocalW then
             return true
         end
-        if dOtherPlayerMin and (not dLocal or dOtherPlayerMin + 8 < dLocal) then
+        if not hasLocalW and dOtherPlayerMin and (not dLocal or dOtherPlayerMin + 8 < dLocal) then
             return true
         end
         return false
@@ -6649,9 +6686,9 @@ do
                 localW = nil
             end
         end
-        -- Chặn TUYỆT ĐỐI việc mượn localW khi hiệu ứng sinh sát người chơi khác (vd đánh tầm gần hoặc tầm xa giao tranh):
-        -- Chỉ cho phép vượt rào khi chính tên vũ khí/nhóm chứng minh đó là chiêu của LocalPlayer!
-        if localW and not isExplicitLocal then
+        -- Chỉ siết rào dOtherPlayerMin khi CÓ cửa sổ chiêu địch thật (foreignW) hoặc localW chỉ là preWarm dự đoán;
+        -- KHÔNG xóa localW thật của LocalPlayer chỉ vì có người chơi khác đứng gần (không tung chiêu)!
+        if localW and not isExplicitLocal and (foreignW or localW.isPreWarm) then
             if dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 4 < dLocal) then
                 local lWMatch2 = (instWKeyPre ~= nil) and (instWKeyPre == localW.weaponKey or ownWeaponKeyMatch)
                 local provenMine = lWMatch2
@@ -6664,16 +6701,16 @@ do
             end
         end
 
-        -- Nhận diện hiệu ứng hậu trúng đích của chính vũ khí/chiêu mình vừa tung (vd: DownSlamGroundHit, FloorShoot nổ trên người quái)
+        -- Nhận diện hiệu ứng hậu trúng đích của chính vũ khí/chiêu mình vừa tung (vd: DownSlamGroundHit, FloorShoot nổ trên người quái/địch)
         local sinceOwnCast = now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)
         local nearRealOtherPlayer = (dOtherPlayerMin ~= nil and (dOtherPlayerMin + 4 < (dLocal or 1e9)))
-        local nearOtherPlayer = nearRealOtherPlayer
-            or (dOtherMin ~= nil and (dOtherMin + 8 < (dLocal or 1e9)))
+        local nearOtherPlayer = (foreignW and nearRealOtherPlayer)
+            or (not localW and nearRealOtherPlayer and sinceOwnCast > 1.2)
+            or (dOtherMin ~= nil and (dOtherMin + 8 < (dLocal or 1e9)) and sinceOwnCast > 1.2)
         local isOwnPostHitMatch = ((ownedMatchCat ~= nil and (ownedMatchCat == eqCat or ownedMatchCat == state.lastCastCategory)) or ownWeaponKeyMatch)
             and sinceOwnCast <= 8.0
             and (dLocal == nil or dLocal <= 420)
-            and not (foreignW and foreignWObj and foreignWObj.cat ~= nil)
-            and not nearRealOtherPlayer
+            and not (foreignW and foreignWObj and (foreignWObj.cat ~= nil or foreignWObj.isOtherPlayer))
 
         -- BƯỚC 1: CỔNG QUYỀN SỞ HỮU NGHIÊM NGẶT (ưu tiên bằng chứng Effect.Bindable, không đầu độc nhầm foreignFolders khi vừa tung chiêu)
         if not isExplicitLocal then
@@ -6698,14 +6735,14 @@ do
                 -- Hiệu ứng mồ côi (không có Effect.Bindable xác nhận LocalPlayer):
                 -- CHỈ nhận khi nổ ngay sát LocalPlayer (<= 18 studs), trong 0.45s sau khi chính bạn bấm chiêu,
                 -- KHÔNG có foreignWindow, và gần bạn hơn MỌI quái (Enemies) lẫn người chơi khác ít nhất 5 studs!
-                local recentOwn = dLocal ~= nil and dLocal <= 18
-                    and sinceOwnCast <= 0.45
+                local recentOwn = dLocal ~= nil and dLocal <= 22
+                    and sinceOwnCast <= 0.55
                     and not foreignW
                     and not justDamaged
-                    and (not dOtherPlayerMin or dLocal + 6 < dOtherPlayerMin)
-                    and (not dOtherMin or dLocal + 5 < dOtherMin)
+                    and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 2)
+                    and (not dOtherMin or dLocal <= dOtherMin + 2)
                 if not recentOwn then
-                    if isFrame0 and sinceOwnCast <= 0.90 and not foreignW and not justDamaged and (not dOtherPlayerMin or dOtherPlayerMin > 28) then
+                    if isFrame0 and sinceOwnCast <= 0.90 and not foreignW and not justDamaged then
                         return nil, nil, nil
                     end
                     return false, nil, nil
@@ -7360,9 +7397,8 @@ do
             local justDamaged = (now - state.lastDamagedAt) <= 0.45
             local ownedMatch = classifier.matchesOwnedToolName(inst)
             local charPos = getInstanceWorldPosition(inst)
-            local _, dOtherChar = getDistancesForPos(charPos)
-            -- Chặn tuyệt đối hiệu ứng bị người chơi khác / quái đánh trúng sinh trên nhân vật LocalPlayer
-            if not ownedMatch and (justDamaged or not ownRecent or hasForeignWindowNear(charPos) or (dOtherChar and dOtherChar <= 28)) then
+            -- Chỉ chặn hiệu ứng đánh trúng thật (justDamaged / hasForeignWindowNear / không vừa tung chiêu), KHÔNG chặn chỉ vì có người đứng gần!
+            if not ownedMatch and (justDamaged or not ownRecent or hasForeignWindowNear(charPos)) then
                 return
             end
             local infCat = classifier.inferCategoryFromInstance(inst)
@@ -8496,7 +8532,8 @@ local function bindCharacter(char)
                 if rKey and myRaceKey and rKey ~= myRaceKey then
                     return
                 end
-                if classifier.isRaceV4ExclusiveInstance(inst) and not isLocalRaceV4Active() and (os.clock() - lastRaceCastAt) > 8.5 then
+                local lastRaceAt = fxOwner.getLastRaceCastAt and fxOwner.getLastRaceCastAt() or 0
+                if classifier.isRaceV4ExclusiveInstance(inst) and not isLocalRaceV4Active() and (os.clock() - lastRaceAt) > 8.5 then
                     return
                 end
                 local rComp = getCompiledFor("Race", rKey or myRaceKey)
