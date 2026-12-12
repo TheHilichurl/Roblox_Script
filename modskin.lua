@@ -5230,9 +5230,10 @@ do
         local now = os.clock()
         local _, lRoot = getCharRoot()
         local p = lRoot and lRoot.Position or nil
-        if p and not hasForeignWindowNear(p) then
+        if p then
             local _, _, dOtherPl = getDistancesForPos(p)
-            local pvpTight = (dOtherPl ~= nil and dOtherPl <= 45)
+            local foreignNear = hasForeignWindowNear(p)
+            local pvpTight = foreignNear or (dOtherPl ~= nil and dOtherPl <= 45)
             pushWindow(localWindows, 64, {
                 cat = cat,
                 weaponKey = weaponKey,
@@ -5241,7 +5242,8 @@ do
                 eff = "__warm_trigger__",
                 createdAt = now,
                 expire = now + (pvpTight and 0.80 or 1.20),
-                radius = pvpTight and 28 or 48
+                radius = pvpTight and 26 or 48,
+                isPreWarm = foreignNear
             })
         end
     end
@@ -5861,7 +5863,7 @@ do
                             return
                         end
                     elseif lowEff ~= "" and (nowChk - (recentOwnEffClock[lowEff] or 0)) <= 8.5 and (nowChk - (recentForeignEffClock[lowEff] or 0)) > 7.5
-                        and not (pos and hasForeignWindowNear(pos))
+                        and not justDamaged
                         and not (dOtherPlayerMin and dOtherPlayerMin <= 24 and dLocal and dOtherPlayerMin + 6 < dLocal)
                     then
                         -- Pha nổ nối tiếp / hậu chiêu từ server không gửi Sender (Dragonstorm Z/X, SkullGuitar, Kabucha, DragonTalon, Dragonheart...)
@@ -5874,7 +5876,7 @@ do
                         return (_cat == "Gun" or _cat == "Sword" or _cat == "Melee" or _cat == "Fruit")
                             and (nowChk - (recentOwnWeaponClock[_wk] or 0)) <= 7.0
                             and (nowChk - (recentForeignWeaponClock[_wk] or 0)) > 7.5
-                            and not (pos and hasForeignWindowNear(pos, _cat))
+                            and not justDamaged
                             and not (dOtherPlayerMin and dOtherPlayerMin <= 22 and dLocal and dOtherPlayerMin + 6 < dLocal)
                     end)() then
                         -- Hậu chiêu / vụ nổ xa của tất cả chiêu Súng có tên sub-effect khác pha bắn đầu
@@ -5932,7 +5934,20 @@ do
                             local eqWKeyB = eqToolNowB and normalizeWeaponKey(eqToolNowB.Name) or nil
                             local matchesMyEquipped = (effWKeyB ~= "" and eqWKeyB ~= nil and effWKeyB == eqWKeyB)
                                 or (effCatB ~= nil and eqCatNowB ~= nil and effCatB == eqCatNowB)
-                            if justDamaged or hasForeignWindowNear(pos) then
+                            local fwNearB = findBestForeignWindow(pos, effCatB)
+                            local freshForeignNearB = fwNearB ~= nil and (
+                                (nowChk - (fwNearB.createdAt or 0)) <= 1.25
+                                or (effWKeyB ~= "" and fwNearB.weaponKey == effWKeyB)
+                                or (effCatB ~= nil and fwNearB.cat == effCatB and (nowChk - (fwNearB.createdAt or 0)) <= 2.5)
+                            )
+                            if justDamaged then
+                                isForeign = true
+                            elseif recentTrigger and dLocal and dLocal <= 24 and matchesMyEquipped and not freshForeignNearB
+                                and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 4)
+                            then
+                                -- Chính LocalPlayer vừa bấm M1/chiêu khớp vũ khí đang cầm và không có chiêu địch mới trùng loại -> không để foreignWindow cũ 9s cướp quyền!
+                                isMine = true
+                            elseif fwNearB ~= nil then
                                 isForeign = true
                             elseif recentTrigger and dLocal and dLocal <= 24 and (matchesMyEquipped or not dOtherMin or dLocal <= dOtherMin + 3) then
                                 -- Chính LocalPlayer vừa bấm M1/chiêu và hiệu ứng nổ ngay tại LocalPlayer -> không bao giờ gán nhầm isForeign chỉ vì có người đứng trong 32 studs!
@@ -6409,6 +6424,10 @@ do
                             better = true
                         elseif w.off and not bestMatch.off then
                             better = false
+                        elseif bestMatch.isPreWarm and not w.isPreWarm then
+                            better = true
+                        elseif w.isPreWarm and not bestMatch.isPreWarm then
+                            better = false
                         elseif math.abs(d - bestMatchD) <= 12 then
                             better = (w.createdAt or 0) > (bestMatch.createdAt or 0)
                         else
@@ -6424,6 +6443,10 @@ do
                         elseif bestFallback.off and not w.off then
                             betterFb = true
                         elseif w.off and not bestFallback.off then
+                            betterFb = false
+                        elseif bestFallback.isPreWarm and not w.isPreWarm then
+                            betterFb = true
+                        elseif w.isPreWarm and not bestFallback.isPreWarm then
                             betterFb = false
                         elseif math.abs(d - bestFallbackD) <= 12 then
                             betterFb = (w.createdAt or 0) > (bestFallback.createdAt or 0)
@@ -6677,8 +6700,14 @@ do
             elseif lCatMatches and not fCatMatches and (localW.isRemoteTarget or (dLocal and dLocal <= 45)) then
                 fwWins = false
             elseif localW.isPreWarm and foreignWObj.isOtherPlayer then
-                -- Cửa sổ Effect.Bindable thật của người chơi khác luôn thắng preWarm dự đoán
-                fwWins = true
+                -- Cửa sổ Effect.Bindable thật của người chơi khác thắng preWarm khi chiêu địch còn mới (<= 1.5s) hoặc VFX không nổ sát thân mình khi vừa bấm chiêu
+                local fFreshPre = (now - (foreignWObj.createdAt or 0)) <= 1.5
+                local localJustPressedNear = (not justDamaged) and dLocal and dLocal <= 18
+                    and (now - (localW.createdAt or 0)) <= 0.35
+                    and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 3)
+                if fFreshPre or not localJustPressedNear then
+                    fwWins = true
+                end
             elseif justDamaged and dLocal and dLocal <= 24 and not lWeaponMatch and not ownedMatchCat then
                 -- Địch vừa gây sát thương lên LocalPlayer -> hiệu ứng nổ ngay trên người mình là đòn địch trúng mình!
                 fwWins = true
@@ -6687,12 +6716,20 @@ do
             elseif foreignWObj.cat == "Race" and inferredCat == nil and not ownedMatchCat and foreignDist and foreignDist <= 65 then
                 fwWins = true
             elseif foreignWObj.isOtherPlayer and inferredCat == nil and not ownedMatchCat then
-                -- Cả 2 tung chiêu cùng lúc & VFX không mang tên riêng: so khoảng cách TỚI GỐC TUNG CHIÊU (không dùng tubeD=0 và không tung đồng xu theo createdAt!)
-                local clearlyMine = (not justDamaged)
-                    and dLocal and (not dOtherPlayerMin or dLocal + 5 < dOtherPlayerMin)
-                    and origLD and (not origFD or origLD + 6 < origFD)
-                if not clearlyMine then
-                    fwWins = true
+                -- Nếu chiêu thật của LocalPlayer mới hơn cửa sổ cũ của địch > 0.85s (địch không tung chiêu cùng lúc) và VFX nổ gần mình -> giữ màu cho mình!
+                local localClearlyNewer = (not localW.isPreWarm)
+                    and (not justDamaged)
+                    and ((localW.createdAt or 0) > (foreignWObj.createdAt or 0) + 0.85)
+                    and dLocal and dLocal <= 28
+                    and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 3)
+                if not localClearlyNewer then
+                    -- Cả 2 tung chiêu cùng lúc & VFX không mang tên riêng: so khoảng cách TỚI GỐC TUNG CHIÊU
+                    local clearlyMine = (not justDamaged)
+                        and dLocal and (not dOtherPlayerMin or dLocal + 5 < dOtherPlayerMin)
+                        and origLD and (not origFD or origLD + 6 < origFD)
+                    if not clearlyMine then
+                        fwWins = true
+                    end
                 end
             elseif origFD and origLD and (origFD + 4 < origLD) then
                 fwWins = true
@@ -6736,6 +6773,15 @@ do
                 return false, nil, nil
             end
             if foreignW and (not localW or fwWins) then
+                -- Frame 0 khi chính bạn vừa bấm chiêu (<= 0.45s) mà chỉ gặp foreignWindow cũ (> 1.0s) không khớp tên chiêu -> cho chờ 1-2 frame đợi Effect.Bindable về, KHÔNG đầu độc sớm foreignFolders!
+                if isFrame0 and sinceOwnCast <= 0.45 and not justDamaged
+                    and dLocal and dLocal <= 24
+                    and foreignWObj and (now - (foreignWObj.createdAt or 0)) > 1.0
+                    and (inferredCat == nil or foreignWObj.cat ~= inferredCat)
+                    and (instWKeyPre == nil or foreignWObj.weaponKey ~= instWKeyPre)
+                then
+                    return nil, nil, nil
+                end
                 if cacheTop then
                     foreignFolders[cacheTop] = true
                 end
@@ -6749,15 +6795,16 @@ do
                 return false, nil, nil
             end
             if not localW and not isOwnPostHitMatch then
-                -- Hiệu ứng mồ côi (không có Effect.Bindable xác nhận LocalPlayer):
-                -- CHỈ nhận khi nổ ngay sát LocalPlayer (<= 18 studs), trong 0.45s sau khi chính bạn bấm chiêu,
-                -- KHÔNG có foreignWindow, và gần bạn hơn MỌI quái (Enemies) lẫn người chơi khác ít nhất 5 studs!
+                -- Hiệu ứng mồ côi (chưa kịp có Effect.Bindable):
+                -- Nhận khi nổ sát LocalPlayer (<= 22 studs) trong 0.55s sau khi chính bạn bấm chiêu và KHÔNG có foreignWindow/justDamaged;
+                -- nếu nổ ngay phía trước bạn (<= 18 studs) lên người chơi/quái đang đứng yên không tung chiêu, nới biên khoảng cách +8 studs để không bị hoàn nguyên màu gốc!
+                local proximitySlack = (dLocal ~= nil and dLocal <= 18) and 8 or 2
                 local recentOwn = dLocal ~= nil and dLocal <= 22
                     and sinceOwnCast <= 0.55
                     and not foreignW
                     and not justDamaged
-                    and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 2)
-                    and (not dOtherMin or dLocal <= dOtherMin + 2)
+                    and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + proximitySlack)
+                    and (not dOtherMin or dLocal <= dOtherMin + proximitySlack)
                 if not recentOwn then
                     if isFrame0 and sinceOwnCast <= 0.90 and not foreignW and not justDamaged then
                         return nil, nil, nil
@@ -6836,8 +6883,9 @@ do
         end
 
         local instWKey = classifier.inferWeaponKeyFromInstance(inst, resolvedCat)
-        -- Chặn quái/boss/người chơi khác tung chiêu KHÁC tên vũ khí với vũ khí LocalPlayer đang sở hữu/cầm (kể cả khi đạn tầm xa bay trúng LocalPlayer)
-        if not isExplicitLocal and not preferLocalWinWeapon and instWKey and not ownedMatchCat then
+        -- Chặn quái/boss/người chơi khác tung chiêu KHÁC tên vũ khí với vũ khí LocalPlayer đang sở hữu/cầm (vẫn giữ màu hậu chiêu của vũ khí bạn vừa tung trong combo <= 6.5s)
+        local recentOwnComboWKey = (instWKey ~= nil) and ((now - (recentOwnWeaponClock[instWKey] or 0)) <= 6.5)
+        if not isExplicitLocal and not preferLocalWinWeapon and instWKey and not ownedMatchCat and not recentOwnComboWKey then
             if localW and localW.weaponKey and instWKey ~= localW.weaponKey then
                 return false, nil, nil
             end
@@ -8163,7 +8211,7 @@ local function handleSpawnedVfx(inst, isTerrain)
                         if cursor > #pq.list then
                             cursor = 1
                         end
-                        while processed < 80 and #pq.list > 0 do
+                        while processed < 160 and #pq.list > 0 do
                             if cursor > #pq.list then
                                 cursor = 1
                             end
@@ -8176,7 +8224,7 @@ local function handleSpawnedVfx(inst, isTerrain)
                                 done = true
                             else
                                 local pNow = getInstanceWorldPosition(obj)
-                                local okP, compP, catP = fxOwner.checkSpawn(obj, item.isTerrain, nil, pNow)
+                                local okP, compP, catP = fxOwner.checkSpawn(obj, item.isTerrain, nil, pNow, item.tries <= 5)
                                 if okP == true and compP then
                                     if obj:IsA("Model") or obj:IsA("Folder") or obj:IsA("BasePart") then
                                         colorSubtreeWith(obj, compP, 6.5)
@@ -8187,7 +8235,7 @@ local function handleSpawnedVfx(inst, isTerrain)
                                         applySpawnedInstance(obj, item.isOwnGhost, 6.5, compP, item.isTerrain, pNow, catP)
                                     end
                                     done = true
-                                elseif okP == false or item.tries >= 8 then
+                                elseif okP == false or item.tries >= 10 then
                                     done = true
                                 end
                             end
