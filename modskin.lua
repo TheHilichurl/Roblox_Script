@@ -335,7 +335,11 @@ local weaponCfg = {
         birdimpact = "kabucha", birdshoot = "kabucha", firebird = "kabucha", floormagma = "magmablaster",
         floorminimagma = "magmablaster", minifloormagma = "magmablaster", minimagma = "magmablaster", smallvolcanoe = "magmablaster",
         disapearkraken = "refinedslingshot", kraken = "refinedslingshot", minioctograb = "refinedslingshot", minioctopus = "refinedslingshot",
-        octopus = "slingshot", soulabsorb = "skullguitar", soulguitarz = "skullguitar", hominghydra = "venombow",
+        octopus = "slingshot", octopusholdeffect = "slingshot", refinedoctopusholdeffect = "refinedslingshot",
+        soulabsorb = "skullguitar", soulguitarz = "skullguitar", guitarm1impact = "skullguitar",
+        meshshockwaves = "skullguitar", innerbeam = "skullguitar", outerbeam = "skullguitar",
+        beamspikes = "skullguitar", initspikes = "skullguitar", spiralinner = "skullguitar", spiralouter = "skullguitar",
+        m1hydra = "venombow", hominghydra = "venombow",
         poisonstart = "venombow", shockwavepoison = "venombow", snakehead = "venombow", xsnakehead = "venombow",
         beamparticlesmodel = "dualflintlock", blackholeimpact = "sanguineart", ghoultentacle = "sanguineart", holdhandgrab = "sanguineart",
         smalltentacleimpact = "sanguineart", startgrabimpact = "sanguineart", tentacleaura = "sanguineart", tentacleportal = "sanguineart",
@@ -1494,8 +1498,10 @@ do
         "floorfirecharge", "floorglow", "beginingfloorflame", "floorcrack", "floorexplode", "floorflame",
         "dragonexplode", "dragoncrackle", "dragonexplodefinale", "dragonexplodegrandfinale",
         "skullguitar", "soulguitar", "kabuchaxdragon", "kabucha",
-        "guitarm", "guitarz", "guitarx", "guitarxlines", "skullx", "soulorb", "zexplosion", "explosionsource",
+        "guitarm", "guitarm1impact", "guitarz", "guitarx", "guitarxlines", "skullx", "soulorb", "zexplosion", "explosionsource",
         "soulguitarxflipbook", "skinnedcylindercastby", "doubleswirlybeam1", "basicbeam1", "pulsingbeam",
+        "meshshockwaves", "innerbeam", "outerbeam", "beamspikes", "initspikes", "spiralinner", "spiralouter",
+        "refinedoctopusholdeffect", "octopusholdeffect", "m1hydra", "hominghydra", "poisonstart", "xsnakehead", "snakehead",
         "acidum", "acidprojectile", "acidriflex", "serpentbow", "venombow", "shockwavepoison",
         "bizarrerifle", "bizarrerevolver", "bizarrezeffect", "bizarrezexplosion", "bizarreholdeffect", "bizarreprojectile",
         "bazooka", "cannon", "dualflintlocks", "flintlock", "bulletfolder", "gunm1", "gunm1effect",
@@ -5207,7 +5213,8 @@ do
     end
 
     function fxOwner.attachColorLock(inst, comp)
-        if not (state.running and inst and inst.Parent and comp) or isPooledReusableObj(inst) then
+        local isBoltPart = (inst and inst.Name == "BoltPart" and inst:IsA("BasePart") and inst:FindFirstAncestor("LightningCache") ~= nil)
+        if not (state.running and inst and inst.Parent and comp) or (isPooledReusableObj(inst) and not isBoltPart) then
             return false
         end
         local isSeqOrPart = inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("BasePart")
@@ -5253,6 +5260,13 @@ do
             if not (lc and inst.Parent) then
                 fxOwner.detachColorLock(inst)
                 return
+            end
+            if isBoltPart then
+                local bp = inst.Position
+                if math.abs(bp.Y) >= 5e4 or math.abs(bp.X) >= 5e4 or math.abs(bp.Z) >= 5e4 then
+                    fxOwner.detachColorLock(inst)
+                    return
+                end
             end
             lockApplying[inst] = true
             pcall(applyCompiledColor, inst, lc)
@@ -6390,6 +6404,8 @@ do
             or lowInstN:find("groundburn", 1, true) ~= nil
             or lowInstN:find("slashprojectile", 1, true) ~= nil
             or (lowInstN == "wind" and inst.Parent == worldOrigin and inst:FindFirstChild("Decal") ~= nil)
+            or lowInstN == "meshshockwaves" or lowInstN == "groundwave" or lowInstN == "innerwind" or lowInstN == "outerwind"
+            or lowInstN == "waves" or lowInstN == "explosionsource" or lowInstN == "boltpart"
             or (inst.Parent == worldOrigin and inst:IsA("MeshPart") and lowInstN:match("^[1-8]$") ~= nil)
         local allowCrossCat = (inferredCat == nil) or isCrossWeaponSub
         local localW, localDist = findBestLocalWindow(pos, preferredCat, dLocal, dOtherMin, allowCrossCat)
@@ -6824,6 +6840,10 @@ do
             return nil
         end
         if not (okOwn and comp) then
+            if not isTerrain and inst.Parent == worldOrigin and inst:IsA("MeshPart") and inst.Name:match("^[1-8]$") ~= nil then
+                watchStudioOriginMove(inst, false)
+                return nil
+            end
             return "SKIP"
         end
         if isMovementSuppressedForSpawn(inst, select(2, getCharRoot()), false, false, resolvedCat ~= nil, pos) then
@@ -7332,6 +7352,9 @@ scanPooledPartsNearPlayer = function(cat, comp)
             local pos = part.Position
             if math.abs(pos.Y) >= 5e4 or math.abs(pos.X) >= 5e4 or math.abs(pos.Z) >= 5e4 then
                 if pooledPartOwnerCat[part] ~= nil then
+                    if fxOwner.detachColorLock then
+                        fxOwner.detachColorLock(part)
+                    end
                     clearColorSubtreeCache(part)
                     pooledPartOwnerCat[part] = nil
                 end
@@ -7342,11 +7365,13 @@ scanPooledPartsNearPlayer = function(cat, comp)
                     local partComp = getCompiledFor(partCat, partKey)
                     local ownerCat = pooledPartOwnerCat[part]
                     if partComp and (ownerCat == nil or ownerCat == partCat) then
-                        if coloredObjects[part] ~= partComp then
+                        if coloredObjects[part] ~= partComp or (part.Name == "BoltPart" and not fxOwner.attachColorLock(part, partComp)) then
                             clearColorSubtreeCache(part)
                             pooledPartOwnerCat[part] = partCat
                             colorSubtreeWith(part, partComp, 6.5)
                             enhanceSkillSpawnPart(part, partComp)
+                        elseif part.Name == "BoltPart" then
+                            pcall(applyCompiledColor, part, partComp)
                         end
                     end
                 end
