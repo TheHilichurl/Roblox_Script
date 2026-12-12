@@ -6840,9 +6840,20 @@ do
             return nil
         end
         if not (okOwn and comp) then
-            if not isTerrain and inst.Parent == worldOrigin and inst:IsA("MeshPart") and inst.Name:match("^[1-8]$") ~= nil then
-                watchStudioOriginMove(inst, false)
-                return nil
+            -- Các mesh của Skull Guitar (Spikes "1".."8", DoubleSwirlyBeam1 SpiralInner/SpiralOuter, BasicBeam1)
+            -- được game set Parent TRƯỚC khi dịch CFrame từ vị trí gốc Studio (nên frame 0 ở rất xa LocalPlayer -> không được SKIP sớm!)
+            if not isTerrain and inst:IsA("BasePart") then
+                local nm = inst.Name
+                local pName = inst.Parent and inst.Parent.Name or ""
+                if (inst.Parent == worldOrigin and inst:IsA("MeshPart") and nm:match("^[1-8]$") ~= nil)
+                    or pName == "DoubleSwirlyBeam1"
+                    or pName == "BasicBeam1"
+                    or nm == "SpiralInner"
+                    or nm == "SpiralOuter"
+                then
+                    watchStudioOriginMove(inst, false)
+                    return nil
+                end
             end
             return "SKIP"
         end
