@@ -346,6 +346,7 @@ local weaponCfg = {
         m1hydra = "venombow", hominghydra = "venombow",
         poisonstart = "venombow", shockwavepoison = "venombow", snakehead = "venombow", xsnakehead = "venombow",
         beamparticlesmodel = "dualflintlock", blackholeimpact = "sanguineart", ghoultentacle = "sanguineart", holdhandgrab = "sanguineart",
+        texturedshockwave1 = "midnightblade", texturedshockwave2 = "midnightblade", trailteleport = "midnightblade", trapslash = "midnightblade", clonee = "midnightblade", clawslash = "sanguineart", groundslash = "sanguineart", holdhand = "sanguineart", finaltrail = "sanguineart",
         smalltentacleimpact = "sanguineart", startgrabimpact = "sanguineart", tentacleaura = "sanguineart", tentacleportal = "sanguineart",
         tentacleportalimpact = "sanguineart", clonehitimpact = "sharkmankarate", clonehitimpact2 = "sharkmankarate", clonetrail = "sharkmankarate",
         fishmanc = "sharkmankarate", fishmanz = "sharkmankarate", groundwater = "sharkmankarate", screencolorsfc = "sharkmankarate",
@@ -1525,7 +1526,7 @@ do
     }
     local MELEE_FOLDER_KEYS = {
         "dragontalon", "dragonheadtween", "dragonclaw", "dragonbreath",
-        "sanguineart", "godhuman", "superhumanv2", "superhuman", "shv2", "divineart",
+        "sanguineart", "ghoultentacle", "tentacleportal", "tentacleportalimpact", "smalltentacleimpact", "holdhandgrab", "holdhand", "clawslash", "groundslash", "godhuman", "superhumanv2", "superhuman", "shv2", "divineart",
         "electricclaw", "electrov2", "electro",
         "sharkman", "deathstep", "darkstep", "blackleg", "blegtrail",
         "waterkungfu", "wkffistfx", "fishmankarate", "karatez",
@@ -1780,7 +1781,11 @@ do
         if key ~= "" and not GENERIC_EFFECT_PREFIXES[key] and not (isVisualLeaf and VISUAL_LEAF_IGNORED_KEYS[key]) then
             res = classifier.matchExplicitWeaponKey(key) or effectPrefixToCategory[key]
             if not res then
-                if instName:sub(1, 18) == "GhostProxyStorage_" or instName == "PainScreen" or instName == "SpaceAtmosphere" or instName:sub(1, 6) == "Portal" or key:find("dragon2", 1, true) then
+                if key:sub(1, 13) == "midnightblade" then
+                    res = "Sword"
+                elseif key:find("tentacleportal", 1, true) or key:find("ghoultentacle", 1, true) then
+                    res = "Melee"
+                elseif instName:sub(1, 18) == "GhostProxyStorage_" or instName == "PainScreen" or instName == "SpaceAtmosphere" or instName:sub(1, 6) == "Portal" or key:find("dragon2", 1, true) then
                     res = "Fruit"
                 else
                     for i = 1, #FRUIT_ANCHOR_PREFIXES do
@@ -4939,7 +4944,7 @@ do
             "ExplosionCFrame", "TeleportStart", "FirePosition", "TargetPos", "targetPos", "TopCFrame",
             "TargetPosition", "targetPosition", "TargetCFrame", "RayData", "FloorRay",
             "hitPos", "impactPos", "ImpactPos", "HitPos", "HitPosition", "EndCF", "EndCFrame", "SlashCF", "StartCF", "CF1",
-            "EndPosition", "endPoint", "goalPos", "goalCF", "SlashCFrame", "MousePos",
+            "EndPosition", "endPoint", "spherePosition", "dragStartPoint", "goalPos", "goalCF", "SlashCFrame", "MousePos",
             "VictimCF", "UserCF", "StartPos", "Origin", "origin", "originPos",
             "Position", "StartCFrame", "CFrameGoal", "CFrame", "cframe", "Start", "PositionObject"
         }) do
@@ -4967,7 +4972,7 @@ do
         for _, k in ipairs({
             "TargetPos", "targetPos", "TopCFrame", "TargetPosition", "TargetCFrame", "RayData", "FloorRay",
             "FirePosition", "TeleportStart", "VictimCF", "VictimRoot", "victimRoot",
-            "MousePos", "EndCFrame", "EndCF", "SlashCF", "StartCF", "CF1", "EndPosition", "endPoint", "hitPos", "impactPos", "ImpactPos",
+            "MousePos", "EndCFrame", "EndCF", "SlashCF", "StartCF", "CF1", "EndPosition", "endPoint", "spherePosition", "dragStartPoint", "hitPos", "impactPos", "ImpactPos",
             "goalPos", "goalCF", "SlashCFrame", "StartPos", "Origin", "origin", "originPos",
             "StartCFrame", "CFrame", "cframe", "UserCF", "CFrameGoal", "Position", "PositionObject"
         }) do
@@ -6042,7 +6047,14 @@ do
                     or lowEff == "groundsmash"
                     or (inheritedWin.cat ~= nil and inheritedWin.cat ~= "Race" and cat ~= inheritedWin.cat)
                 )
-                if isBorrowedSubEff and inheritedWin and inheritedWin.cat then
+                local isMidnightPortal = (lowEff == "portal.createportal") and (
+                    (now - (recentOwnWeaponClock["midnightblade"] or 0)) <= 6.5
+                    or (now - (recentOwnWeaponClock["midnightblade2"] or 0)) <= 6.5
+                    or (lastOwnActionCat == "Sword" and weaponCfg.lastCastKey.Sword == "midnightblade" and (now - lastOwnActionAt) <= 5.0)
+                )
+                if isMidnightPortal then
+                    cat = "Sword"
+                elseif isBorrowedSubEff and inheritedWin and inheritedWin.cat then
                     cat = inheritedWin.cat
                 end
                 if not cat then
@@ -6051,7 +6063,7 @@ do
                 if cat == "Race" then
                     lastRaceCastAt = now
                 end
-                if lowEff:sub(1, 7) == "portal." then
+                if lowEff:sub(1, 7) == "portal." and not isMidnightPortal then
                     lastLocalPortalAt = now
                 end
                 lastOwnActionAt = now
@@ -6086,7 +6098,9 @@ do
                     end
                 end
                 local effWeaponKey = nil
-                if isBorrowedSubEff and inheritedWin and inheritedWin.weaponKey then
+                if isMidnightPortal then
+                    effWeaponKey = "midnightblade"
+                elseif isBorrowedSubEff and inheritedWin and inheritedWin.weaponKey then
                     effWeaponKey = inheritedWin.weaponKey
                 else
                     effWeaponKey = (paramToolName and registerWeaponDisplay(cat, paramToolName))
@@ -6123,6 +6137,7 @@ do
                     or effSeg1 == "spikeytrident2"
                     or effSeg1 == "doughtrident"
                     or effSeg1 == "sanguineart"
+                    or effSeg1 == "midnightblade2" or effWeaponKey == "midnightblade"
                     or effSeg1 == "curseddualkatana"
                     or effSeg1 == "truetriplekatana"
                     or effSeg1 == "soulguitar"
@@ -6130,6 +6145,8 @@ do
                 local isLongRangeEff = (effSeg1 == "dragonstorm" or effWeaponKey == "dragonstorm"
                     or effSeg1 == "soulguitar" or effSeg1 == "skullguitar"
                     or effSeg1 == "truetriplekatana" or effWeaponKey == "truetriplekatana"
+                    or effSeg1 == "midnightblade2" or effWeaponKey == "midnightblade"
+                    or effSeg1 == "sanguineart" or effWeaponKey == "sanguineart"
                     or hasProjFlight)
                 local winDur = (effWeaponKey == "truetriplekatana" or isAnchorEff) and 9.0 or (isLongRangeEff and 7.8 or (isMultiPhaseEff and 6.8 or 5.2))
                 local winRad = (effWeaponKey == "truetriplekatana") and 140 or (isLongRangeEff and 125 or (isAnchorEff and 125 or (isMultiPhaseEff and 105 or 95)))
@@ -6686,9 +6703,9 @@ do
                 localW = nil
             end
         end
-        -- Chỉ siết rào dOtherPlayerMin khi CÓ cửa sổ chiêu địch thật (foreignW) hoặc localW chỉ là preWarm dự đoán;
-        -- KHÔNG xóa localW thật của LocalPlayer chỉ vì có người chơi khác đứng gần (không tung chiêu)!
-        if localW and not isExplicitLocal and (foreignW or localW.isPreWarm) then
+        -- Chỉ siết rào dOtherPlayerMin khi CÓ cửa sổ chiêu địch thật (foreignW);
+        -- KHÔNG xóa localW (kể cả Frame-0 preWarm) chỉ vì có người chơi khác đứng gần phía trước mặt khi họ không tung chiêu!
+        if localW and not isExplicitLocal and foreignW then
             if dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 4 < dLocal) then
                 local lWMatch2 = (instWKeyPre ~= nil) and (instWKeyPre == localW.weaponKey or ownWeaponKeyMatch)
                 local provenMine = lWMatch2
@@ -7233,6 +7250,9 @@ do
                 end
             end
             if okOwn == true and comp then
+                if cacheTop and not ownedFolderComp[cacheTop] then
+                    ownedFolderComp[cacheTop] = comp
+                end
                 if preSyncedInst[pe] ~= comp then
                     syncQuickVisualNode(pe, comp)
                     preSyncedInst[pe] = comp
