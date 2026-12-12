@@ -169,8 +169,18 @@ local state = {
     pendingDeferChecks = 0,
     lightingMode = "auto",
     lightingClockTime = Lighting.ClockTime,
-    alwaysBrightLighting = false
+    alwaysBrightLighting = false,
+    lagGraceSec = 0,
+    lagGraceUntil = 0
 }
+
+local function getLagGrace(now)
+    local t = now or os.clock()
+    if t <= state.lagGraceUntil and state.lagGraceSec > 0 then
+        return state.lagGraceSec
+    end
+    return 0
+end
 
 local selectedSkins = {
     Sword = nil,
@@ -3649,15 +3659,27 @@ local function restoreForeignSubtree(rootObj)
     end
 end
 
-local function applyCompiledColor(inst, comp)
+local function applyCompiledColor(inst, comp, allowMobHitFx)
     if not (inst and inst.Parent and comp) then
         return
     end
     if isBlockedEnemyOrForeignChar(inst) then
-        if origVisualProps[inst] ~= nil or coloredObjects[inst] ~= nil then
-            restoreOriginalVisualColor(inst)
+        local isAllowedMobParticle = allowMobHitFx == true
+            and (inst:IsA("ParticleEmitter") or inst:IsA("Fire"))
+            and not inst:FindFirstAncestorOfClass("Tool")
+            and not inst:FindFirstAncestorOfClass("Accessory")
+        if isAllowedMobParticle then
+            local enemiesF = workspace:FindFirstChild("Enemies")
+            if not (enemiesF and inst:IsDescendantOf(enemiesF)) then
+                isAllowedMobParticle = false
+            end
         end
-        return
+        if not isAllowedMobParticle then
+            if origVisualProps[inst] ~= nil or coloredObjects[inst] ~= nil then
+                restoreOriginalVisualColor(inst)
+            end
+            return
+        end
     end
     snapshotOriginalVisualColor(inst)
     local role = getInstanceRole(inst)
@@ -4024,7 +4046,7 @@ do
     end
 end
 
-local function colorSingleWith(inst, comp, holdSeconds)
+local function colorSingleWith(inst, comp, holdSeconds, allowMobHitFx)
     if not comp or inst.Name:sub(1, 9) == "ModSkinFx" then
         return
     end
@@ -4046,7 +4068,7 @@ local function colorSingleWith(inst, comp, holdSeconds)
         return
     end
 
-    pcall(applyCompiledColor, inst, comp)
+    pcall(applyCompiledColor, inst, comp, allowMobHitFx)
     if fxOwner and fxOwner.attachColorLock then
         fxOwner.attachColorLock(inst, comp)
     end
@@ -4946,7 +4968,7 @@ do
             "hitPos", "impactPos", "ImpactPos", "HitPos", "HitPosition", "EndCF", "EndCFrame", "SlashCF", "StartCF", "CF1",
             "EndPosition", "endPoint", "spherePosition", "dragStartPoint", "goalPos", "goalCF", "SlashCFrame", "MousePos",
             "VictimCF", "UserCF", "StartPos", "Origin", "origin", "originPos",
-            "Position", "StartCFrame", "CFrameGoal", "CFrame", "cframe", "Start", "PositionObject"
+            "Position", "StartCFrame", "CFrameGoal", "CFrame", "cframe", "CF", "Start", "PositionObject"
         }) do
             local p = extractVecFromVal(params[k])
             if p then
@@ -4974,7 +4996,7 @@ do
             "FirePosition", "TeleportStart", "VictimCF", "VictimRoot", "victimRoot",
             "MousePos", "EndCFrame", "EndCF", "SlashCF", "StartCF", "CF1", "EndPosition", "endPoint", "spherePosition", "dragStartPoint", "hitPos", "impactPos", "ImpactPos",
             "goalPos", "goalCF", "SlashCFrame", "StartPos", "Origin", "origin", "originPos",
-            "StartCFrame", "CFrame", "cframe", "UserCF", "CFrameGoal", "Position", "PositionObject"
+            "StartCFrame", "CFrame", "cframe", "CF", "UserCF", "CFrameGoal", "Position", "PositionObject"
         }) do
             local p = extractVecFromVal(params[k])
             if p and (not primaryPos or (p - primaryPos).Magnitude > 14) then
@@ -5018,7 +5040,7 @@ do
     end
 
     local function refreshOtherHrps(now)
-        if (now - cachedOtherHrpsAt) <= 0.15 then
+        if (now - cachedOtherHrpsAt) <= 0.20 then
             return cachedOtherHrps, cachedOtherPlayerHrps
         end
         cachedOtherHrpsAt = now
@@ -5031,7 +5053,6 @@ do
                 local ch = pl.Character
                 local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
                 if hrp then
-                    cachedOtherHrps[#cachedOtherHrps + 1] = hrp
                     cachedOtherPlayerHrps[#cachedOtherPlayerHrps + 1] = hrp
                 end
             end
@@ -5040,8 +5061,15 @@ do
         if enemiesFolder then
             for _, mob in ipairs(enemiesFolder:GetChildren()) do
                 local hrp = mob:FindFirstChild("HumanoidRootPart")
-                if hrp and (not lPos or (hrp.Position - lPos).Magnitude <= 420) then
-                    cachedOtherHrps[#cachedOtherHrps + 1] = hrp
+                if hrp then
+                    if not lPos then
+                        cachedOtherHrps[#cachedOtherHrps + 1] = hrp
+                    else
+                        local diff = hrp.Position - lPos
+                        if diff:Dot(diff) <= 176400 then
+                            cachedOtherHrps[#cachedOtherHrps + 1] = hrp
+                        end
+                    end
                 end
             end
         end
@@ -5049,33 +5077,37 @@ do
     end
 
     local function getDistancesForPos(pos)
-        local dLocal, dOtherMin, dOtherPlayerMin = nil, nil, nil
+        if not pos then
+            return nil, nil, nil
+        end
+        local dLocal, dOtherSq, dOtherPlayerSq = nil, nil, nil
         local _, lRoot = getCharRoot()
-        if pos and lRoot then
+        if lRoot then
             dLocal = (pos - lRoot.Position).Magnitude
         end
-        if pos then
-            local hrps, pHrps = refreshOtherHrps(os.clock())
-            for i = 1, #hrps do
-                local hrp = hrps[i]
-                if hrp.Parent then
-                    local d = (pos - hrp.Position).Magnitude
-                    if not dOtherMin or d < dOtherMin then
-                        dOtherMin = d
-                    end
-                end
-            end
-            for i = 1, #pHrps do
-                local hrp = pHrps[i]
-                if hrp.Parent then
-                    local d = (pos - hrp.Position).Magnitude
-                    if not dOtherPlayerMin or d < dOtherPlayerMin then
-                        dOtherPlayerMin = d
-                    end
+        local mobHrps, pHrps = refreshOtherHrps(os.clock())
+        for i = 1, #pHrps do
+            local hrp = pHrps[i]
+            if hrp.Parent then
+                local diff = pos - hrp.Position
+                local sq = diff:Dot(diff)
+                if not dOtherPlayerSq or sq < dOtherPlayerSq then
+                    dOtherPlayerSq = sq
                 end
             end
         end
-        return dLocal, dOtherMin, dOtherPlayerMin
+        dOtherSq = dOtherPlayerSq
+        for i = 1, #mobHrps do
+            local hrp = mobHrps[i]
+            if hrp.Parent then
+                local diff = pos - hrp.Position
+                local sq = diff:Dot(diff)
+                if not dOtherSq or sq < dOtherSq then
+                    dOtherSq = sq
+                end
+            end
+        end
+        return dLocal, (dOtherSq and math.sqrt(dOtherSq) or nil), (dOtherPlayerSq and math.sqrt(dOtherPlayerSq) or nil)
     end
 
     local function classifyEffectPath(effName, params, fallbackCat)
@@ -5241,7 +5273,7 @@ do
                 pos = p,
                 eff = "__warm_trigger__",
                 createdAt = now,
-                expire = now + (pvpTight and 0.80 or 1.20),
+                expire = now + (pvpTight and 0.80 or 1.20) + getLagGrace(now),
                 radius = pvpTight and 26 or 48,
                 isPreWarm = foreignNear
             })
@@ -5337,6 +5369,13 @@ do
         return false
     end
 
+    local function readInstProp(o, p)
+        return o[p]
+    end
+    local function writeInstProp(o, p, v)
+        o[p] = v
+    end
+
     function fxOwner.getLockedCount()
         return #lockedInstList
     end
@@ -5382,7 +5421,7 @@ do
         end
         local propName = isMesh and "VertexColor" or (isCC and "TintColor" or (isDecalOrTex and "Color3" or "Color"))
         local cachedComp = comp
-        local okVal, cachedVal = pcall(function() return inst[propName] end)
+        local okVal, cachedVal = pcall(readInstProp, inst, propName)
         if not okVal then cachedVal = nil end
         colorLockConns[inst] = inst:GetPropertyChangedSignal(propName):Connect(function()
             if not state.running or lockApplying[inst] then
@@ -5402,11 +5441,11 @@ do
             end
             lockApplying[inst] = true
             if lc == cachedComp and cachedVal ~= nil then
-                pcall(function() inst[propName] = cachedVal end)
+                pcall(writeInstProp, inst, propName, cachedVal)
             else
                 pcall(applyCompiledColor, inst, lc)
                 cachedComp = lc
-                local ok2, v2 = pcall(function() return inst[propName] end)
+                local ok2, v2 = pcall(readInstProp, inst, propName)
                 if ok2 then cachedVal = v2 end
             end
             lockApplying[inst] = nil
@@ -5608,9 +5647,9 @@ do
                     pcall(applyCompiledColor, d, comp)
                     colorSingleWith(d, comp, 1.5)
                 end
-            elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") then
-                pcall(applyCompiledColor, d, comp)
-                colorSingleWith(d, comp, 2.5)
+            elseif d:IsA("ParticleEmitter") or d:IsA("Fire") then
+                pcall(applyCompiledColor, d, comp, true)
+                colorSingleWith(d, comp, 2.8, true)
             end
         end)
         grabWatchConns[watchRoot] = conn
@@ -5749,6 +5788,17 @@ do
                         HitTarget = true, GrabTarget = true, Enemy = true, EnemyRoot = true,
                         Hit = true, HitRoot = true, HitLimb = true, Victims = true, Chars = true, Char2 = true
                     }
+                    local isVictimSubEff = lowEff:find("ignite", 1, true) ~= nil
+                        or lowEff:find("victimburn", 1, true) ~= nil
+                        or lowEff:find("victimhit", 1, true) ~= nil
+                        or lowEff:find("zvictim", 1, true) ~= nil
+                        or lowEff:find("_victim", 1, true) ~= nil
+                    if isVictimSubEff and not localIsVictim then
+                        local vHrp = params.hrp or params.HRP or params.Root or params.root
+                        if typeof(vHrp) == "Instance" and getInstPlayer(vHrp) == LocalPlayer then
+                            localIsVictim = true
+                        end
+                    end
                     for _, k in ipairs({
                         "player", "Player", "plr", "User", "UserRoot", "Caster", "Owner", "Source",
                         "Shooter", "Attacker", "AttackerHum", "Me", "Character", "character", "Char", "char", "Char1",
@@ -5757,6 +5807,9 @@ do
                     }) do
                         if isMine or isForeign then
                             break
+                        end
+                        if isVictimSubEff and (k == "hrp" or k == "HRP" or k == "Root" or k == "root" or k == "RootPart") then
+                            continue
                         end
                         local val = params[k]
                         if val == LocalPlayer or isFakeLocalProxy(val) then
@@ -5788,7 +5841,7 @@ do
                     end
                     if not isMine and not isForeign then
                         for k, val in pairs(params) do
-                            if not VICTIM_KEYS[k] then
+                            if not VICTIM_KEYS[k] and not (isVictimSubEff and (k == "hrp" or k == "HRP" or k == "Root" or k == "root" or k == "RootPart")) then
                                 if val == LocalPlayer or isFakeLocalProxy(val) then
                                     if not localIsVictim then
                                         isMine = true
@@ -5853,11 +5906,12 @@ do
                 local inheritedWin = nil
                 if not isMine and not isForeign then
                     if isGenericHitEff then
-                        -- Hit.Combat / Hit.Basic / Hit.Weak: chỉ tính là đòn địch nếu nổ sát thân LocalPlayer (<= 8 studs) hoặc vừa mất máu;
-                        -- KHÔNG tạo foreignWindow 95 studs trên người quái đang bị chiêu mình đánh trúng!
-                        if (dLocal and dLocal <= 8) or (justDamaged and dLocal and dLocal <= 15) then
+                        -- Hit.Combat / Hit.Basic / Hit.Weak: chỉ tính là đòn địch nếu vừa mất máu hoặc nổ sát thân khi mình KHÔNG vừa tấn công;
+                        -- cho phép đánh cận chiến sát mặt (0..8 studs) vẫn ăn màu bình thường!
+                        local ownAttackFresh = (nowChk - math.max(lastOwnCombatAt, lastOwnActionAt, state.lastSkillTriggerClock)) <= (1.6 + getLagGrace(nowChk))
+                        if (justDamaged and dLocal and dLocal <= 15) or (dLocal and dLocal <= 6 and not ownAttackFresh) then
                             isForeign = true
-                        elseif (nowChk - math.max(lastOwnCombatAt, lastOwnActionAt, state.lastSkillTriggerClock)) <= 1.6 and dLocal and dLocal > 6 and dLocal <= 95 then
+                        elseif ownAttackFresh and dLocal and dLocal <= 115 then
                             isMine = true
                         else
                             return
@@ -5891,18 +5945,44 @@ do
                             end
                         end
                     else
-                        -- CHỈ cho phép thừa kế cửa sổ LocalPlayer với các hiệu ứng phụ dùng chung (SHARED_CROSS_EFFECTS / Dough drip-scatter / Portal.CreatePortal), KHÔNG bao giờ thừa kế cho chiêu vũ khí của người chơi khác
+                        -- Cho phép thừa kế cửa sổ LocalPlayer với các hiệu ứng phụ dùng chung + hiệu ứng nổ/lửa/cháy xuất hiện sau (cả theo cầu bán kính lẫn ống đường bay)
                         local canInheritSub = SHARED_CROSS_EFFECTS[lowEff]
                             or lowEff:sub(1, 16) == "dough.explosions"
                             or lowEff:sub(1, 10) == "dough.misc"
                             or lowEff:sub(1, 16) == "dough.shockwaves"
+                            or lowEff:find("explosion", 1, true) ~= nil
+                            or lowEff:find("fire", 1, true) ~= nil
+                            or lowEff:find("burn", 1, true) ~= nil
+                            or lowEff:find("ember", 1, true) ~= nil
+                            or lowEff:find("flame", 1, true) ~= nil
+                            or lowEff:find("shockwave", 1, true) ~= nil
+                            or lowEff:find("impact", 1, true) ~= nil
                         if canInheritSub and not justDamaged and pos then
                             local bestW = nil
+                            local maxAge = 6.5 + getLagGrace(nowChk)
                             for i = #localWindows, 1, -1 do
                                 local w = localWindows[i]
-                                if nowChk <= w.expire and (nowChk - (w.createdAt or 0)) <= 5.0 and w.pos then
-                                    local maxR = math.min(math.max(w.radius or 95, 115), 140)
-                                    if (pos - w.pos).Magnitude <= maxR then
+                                if nowChk <= w.expire and (nowChk - (w.createdAt or 0)) <= maxAge then
+                                    local matchedPos = false
+                                    if w.pos then
+                                        local maxR = math.min(math.max(w.radius or 105, 125), 165)
+                                        if (pos - w.pos).Magnitude <= maxR then
+                                            matchedPos = true
+                                        end
+                                    end
+                                    if not matchedPos and w.rayOrigin and w.rayDir then
+                                        local rel = pos - w.rayOrigin
+                                        local maxD = w.rayMaxDist or 380
+                                        local proj = rel:Dot(w.rayDir)
+                                        if proj >= -18 and proj <= maxD + 24 then
+                                            local t = math.clamp(proj, 0, maxD)
+                                            local closest = w.rayOrigin + w.rayDir * t
+                                            if (pos - closest).Magnitude <= (w.tubeRadius or 56) + 12 then
+                                                matchedPos = true
+                                            end
+                                        end
+                                    end
+                                    if matchedPos then
                                         bestW = w
                                         break
                                     end
@@ -6163,8 +6243,9 @@ do
                     or effSeg1 == "midnightblade2" or effWeaponKey == "midnightblade"
                     or effSeg1 == "sanguineart" or effWeaponKey == "sanguineart"
                     or hasProjFlight)
-                local winDur = (effWeaponKey == "truetriplekatana" or isAnchorEff) and 9.0 or (isLongRangeEff and 7.8 or (isMultiPhaseEff and 6.8 or 5.2))
-                local winRad = (effWeaponKey == "truetriplekatana") and 140 or (isLongRangeEff and 125 or (isAnchorEff and 125 or (isMultiPhaseEff and 105 or 95)))
+                local lagExt = getLagGrace(now)
+                local winDur = ((effWeaponKey == "truetriplekatana" or isAnchorEff) and 9.0 or (isLongRangeEff and 8.0 or (isMultiPhaseEff and 7.2 or 6.0))) + lagExt
+                local winRad = (effWeaponKey == "truetriplekatana") and 145 or (isLongRangeEff and 130 or (isAnchorEff and 130 or (isMultiPhaseEff and 115 or 105)))
                 -- Tính Ống Đường Bay (Ray/Capsule Window 0..400 studs, bán kính ống 60 studs) cho mọi chiêu của LocalPlayer
                 local rayOrigin, rayDir = nil, nil
                 if cat ~= "Race" then
@@ -6201,8 +6282,8 @@ do
                     pos = pos,
                     rayOrigin = rayOrigin,
                     rayDir = rayDir,
-                    rayMaxDist = useLongTube and 360 or 65,
-                    tubeRadius = useLongTube and 52 or 26,
+                    rayMaxDist = useLongTube and 380 or 140,
+                    tubeRadius = useLongTube and 56 or 38,
                     eff = lowEff,
                     createdAt = now,
                     expire = now + winDur,
@@ -6246,7 +6327,7 @@ do
                 end
                 -- Theo dõi VFX gắn trực tiếp lên mục tiêu trúng đòn của LocalPlayer (vd: DarkDagger.X hitEffect trên kẻ địch)
                 if comp and type(params) == "table" then
-                    for _, vk in ipairs({ "VictimRoot", "victimRoot", "HitRoot", "EnemyRoot", "VictimChar", "PositionObject" }) do
+                    for _, vk in ipairs({ "VictimRoot", "victimRoot", "HitRoot", "EnemyRoot", "VictimChar", "PositionObject", "hrp", "HRP" }) do
                         local vObj = params[vk]
                         if typeof(vObj) == "Instance" then
                             watchGrabTarget(vObj, comp)
@@ -6664,6 +6745,14 @@ do
             or lowInstN:find("explosionimpact", 1, true) ~= nil
             or lowInstN:find("tornado", 1, true) ~= nil
             or lowInstN:find("groundburn", 1, true) ~= nil
+            or lowInstN:find("burn", 1, true) ~= nil
+            or lowInstN:find("fire", 1, true) ~= nil
+            or lowInstN:find("flame", 1, true) ~= nil
+            or lowInstN:find("ember", 1, true) ~= nil
+            or lowInstN:find("explosion", 1, true) ~= nil
+            or lowInstN:find("shockwave", 1, true) ~= nil
+            or lowInstN:find("crater", 1, true) ~= nil
+            or lowInstN:find("impact", 1, true) ~= nil
             or lowInstN:find("slashprojectile", 1, true) ~= nil
             or (lowInstN == "wind" and inst.Parent == worldOrigin and inst:FindFirstChild("Decal") ~= nil)
             or lowInstN == "meshshockwaves" or lowInstN == "groundwave" or lowInstN == "innerwind" or lowInstN == "outerwind"
@@ -6772,10 +6861,11 @@ do
             if justDamaged and dLocal and dLocal <= 20 and inferredCat == nil and not ownedMatchCat and (foreignW or not ownRecentCast) then
                 return false, nil, nil
             end
+            local lagG = getLagGrace(now)
             if foreignW and (not localW or fwWins) then
-                -- Frame 0 khi chính bạn vừa bấm chiêu (<= 0.45s) mà chỉ gặp foreignWindow cũ (> 1.0s) không khớp tên chiêu -> cho chờ 1-2 frame đợi Effect.Bindable về, KHÔNG đầu độc sớm foreignFolders!
-                if isFrame0 and sinceOwnCast <= 0.45 and not justDamaged
-                    and dLocal and dLocal <= 24
+                -- Frame 0 khi chính bạn vừa bấm chiêu (<= 0.45s + lagG) mà chỉ gặp foreignWindow cũ (> 1.0s) không khớp tên chiêu -> cho chờ 1-2 frame đợi Effect.Bindable về, KHÔNG đầu độc sớm foreignFolders!
+                if isFrame0 and sinceOwnCast <= (0.45 + lagG) and not justDamaged
+                    and dLocal and dLocal <= 26
                     and foreignWObj and (now - (foreignWObj.createdAt or 0)) > 1.0
                     and (inferredCat == nil or foreignWObj.cat ~= inferredCat)
                     and (instWKeyPre == nil or foreignWObj.weaponKey ~= instWKeyPre)
@@ -6789,24 +6879,24 @@ do
             end
             -- Nếu không có localW hợp lệ mà hiệu ứng sinh gần người chơi/quái khác hơn LocalPlayer -> chặn ngay
             if not localW and not isOwnPostHitMatch and nearOtherPlayer then
-                if cacheTop and (dOtherPlayerMin ~= nil or sinceOwnCast > 4.5) then
+                if cacheTop and (dOtherPlayerMin ~= nil or sinceOwnCast > (4.5 + lagG)) then
                     foreignFolders[cacheTop] = true
                 end
                 return false, nil, nil
             end
             if not localW and not isOwnPostHitMatch then
                 -- Hiệu ứng mồ côi (chưa kịp có Effect.Bindable):
-                -- Nhận khi nổ sát LocalPlayer (<= 22 studs) trong 0.55s sau khi chính bạn bấm chiêu và KHÔNG có foreignWindow/justDamaged;
+                -- Nhận khi nổ sát LocalPlayer (<= 24 studs) trong 0.55s (+ lagG khi giật lag) sau khi chính bạn bấm chiêu và KHÔNG có foreignWindow/justDamaged;
                 -- nếu nổ ngay phía trước bạn (<= 18 studs) lên người chơi/quái đang đứng yên không tung chiêu, nới biên khoảng cách +8 studs để không bị hoàn nguyên màu gốc!
                 local proximitySlack = (dLocal ~= nil and dLocal <= 18) and 8 or 2
-                local recentOwn = dLocal ~= nil and dLocal <= 22
-                    and sinceOwnCast <= 0.55
+                local recentOwn = dLocal ~= nil and dLocal <= 24
+                    and sinceOwnCast <= (0.55 + lagG)
                     and not foreignW
                     and not justDamaged
                     and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + proximitySlack)
                     and (not dOtherMin or dLocal <= dOtherMin + proximitySlack)
                 if not recentOwn then
-                    if isFrame0 and sinceOwnCast <= 0.90 and not foreignW and not justDamaged then
+                    if isFrame0 and sinceOwnCast <= (0.90 + lagG) and not foreignW and not justDamaged then
                         return nil, nil, nil
                     end
                     return false, nil, nil
@@ -7013,7 +7103,7 @@ do
                     tubeRadius = isGunPre and 36 or 20,
                     eff = "prewarm." .. tostring(wKey or eqCat),
                     createdAt = now,
-                    expire = now + 1.2,
+                    expire = now + 1.2 + getLagGrace(now),
                     radius = isGunPre and 60 or 42,
                     isRemoteTarget = false,
                     isPreWarm = true
@@ -7133,12 +7223,45 @@ do
         syncQuickVisualNode(rootObj, comp)
         if (rootObj:IsA("BasePart") or rootObj:IsA("Model") or rootObj:IsA("Folder")) and coloredSubtreeRoots[rootObj] ~= comp then
             coloredSubtreeRoots[rootObj] = comp
+            if #rootObj:GetChildren() == 0 then
+                return
+            end
             local desc = rootObj:GetDescendants()
-            for i = 1, #desc do
+            local total = #desc
+            local lockCap = 24
+            local deferredLocks = nil
+            for i = 1, total do
                 local d = desc[i]
                 if d.Name:sub(1, 9) ~= "ModSkinFx" and (d:IsA("SurfaceAppearance") or isVisualObject(d)) then
-                    syncQuickVisualNode(d, comp)
+                    if i <= lockCap then
+                        syncQuickVisualNode(d, comp)
+                    else
+                        -- Tô màu NGAY Ở FRAME 0 (0 nháy màu gốc), chỉ defer việc tạo kết nối ColorLock để không khựng FPS!
+                        if preSyncedInst[d] ~= comp then
+                            preSyncedInst[d] = comp
+                            coloredObjects[d] = comp
+                            pcall(applyCompiledColor, d, comp)
+                        end
+                        if not deferredLocks then
+                            deferredLocks = {}
+                        end
+                        deferredLocks[#deferredLocks + 1] = d
+                    end
                 end
+            end
+            if deferredLocks then
+                task.defer(function()
+                    if not state.running then
+                        return
+                    end
+                    for i = 1, #deferredLocks do
+                        local d = deferredLocks[i]
+                        if d and d.Parent and coloredObjects[d] == comp then
+                            fxOwner.attachColorLock(d, comp)
+                            sweepMgr.addSweepTarget(d, comp, CFG.SWEEP_HOLD_SECONDS)
+                        end
+                    end
+                end)
             end
         end
     end
@@ -7178,12 +7301,10 @@ do
             if cachedComp == "OFF" then
                 return "SKIP"
             elseif cachedComp ~= nil then
-                -- Tầng 2 O(1): container đã xác thực -> tô thẳng đơn node hiện tại, KHÔNG lặp GetDescendants()
+                -- Tầng 2 O(1): container đã xác thực -> tô thẳng đơn node hiện tại, chỉ duyệt con nếu thực sự là prefab có sẵn con
                 syncQuickVisualNode(inst, cachedComp)
-                if inst:IsA("BasePart") or inst:IsA("Model") or inst:IsA("Folder") then
-                    if coloredSubtreeRoots[inst] ~= cachedComp then
-                        pcall(syncQuickSubtreeIfNeeded, inst, cachedComp)
-                    end
+                if (inst:IsA("BasePart") or inst:IsA("Model") or inst:IsA("Folder")) and coloredSubtreeRoots[inst] ~= cachedComp and #inst:GetChildren() > 0 then
+                    pcall(syncQuickSubtreeIfNeeded, inst, cachedComp)
                 end
                 return "DONE"
             end
@@ -7219,7 +7340,7 @@ do
             end
             return "SKIP"
         end
-        if isMovementSuppressedForSpawn(inst, select(2, getCharRoot()), false, false, resolvedCat ~= nil, pos) then
+        if resolvedCat == nil and isMovementSuppressedForSpawn(inst, select(2, getCharRoot()), false, false, false, pos) then
             return "SKIP"
         end
         if cacheTop then
@@ -7266,12 +7387,12 @@ do
                 end
             end
             local pos = getInstanceWorldPosition(pe)
-            local okOwn, comp = fxOwner.checkSpawn(pe, inTerrain, nil, pos, false)
+            local okOwn, comp = fxOwner.checkSpawn(pe, inTerrain, nil, pos, true)
             if okOwn == nil and (not pos or pos.Magnitude < 2.5) then
                 local nowEmit = os.clock()
                 local sinceOwn = nowEmit - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)
                 local justDmg = (nowEmit - state.lastDamagedAt) <= 0.25
-                if sinceOwn <= 0.45 and not justDmg and not isNamedAfterEnemyOrForeignPlayer(pe, cacheTop) then
+                if sinceOwn <= (0.45 + getLagGrace(nowEmit)) and not justDmg and not isNamedAfterEnemyOrForeignPlayer(pe, cacheTop) then
                     local hasRecentForeign = false
                     for fi = #foreignWindows, 1, -1 do
                         local fw = foreignWindows[fi]
@@ -7521,7 +7642,8 @@ do
                 return
             end
             local cat = (localW and localW.cat) or ((os.clock() - lastOwnActionAt <= 2.5) and lastOwnActionCat or nil)
-            local comp = cat and getCompiledFor(cat, nil) or nil
+            local wKey = (localW and localW.weaponKey) or nil
+            local comp = cat and getCompiledFor(cat, wKey) or nil
             if comp then
                 colorSubtreeWith(ch, comp, 6.0)
             end
@@ -7589,9 +7711,20 @@ end
 -- ============================================================================
 -- KÍCH HOẠT KHI ĐÁNH / RA CHIÊU (PC + MOBILE UI SKILLS)
 -- ============================================================================
+local recoloredToolComp = setmetatable({}, { __mode = "k" })
+local recoloredToolAt = setmetatable({}, { __mode = "k" })
+
 local function recolorToolVfx(tool, comp)
     if not comp then
         return
+    end
+    local nowT = os.clock()
+    if tool and recoloredToolComp[tool] == comp and (nowT - (recoloredToolAt[tool] or 0)) < 2.0 then
+        return
+    end
+    if tool then
+        recoloredToolComp[tool] = comp
+        recoloredToolAt[tool] = nowT
     end
     local function sweepObjVfx(rootObj)
         if not rootObj then
@@ -7744,7 +7877,9 @@ scanPooledPartsNearPlayer = function(cat, comp)
                     clearColorSubtreeCache(part)
                     pooledPartOwnerCat[part] = nil
                 end
-            elseif (pos - rootPos).Magnitude <= 65 or (fxOwner.hasRecentBindableForInst and fxOwner.hasRecentBindableForInst(part, pos)) then
+            else
+                local dRoot = (pos - rootPos).Magnitude
+                if dRoot <= 65 or (dRoot <= 420 and fxOwner.hasRecentBindableForInst and fxOwner.hasRecentBindableForInst(part, pos)) then
                 if not isMovementDashOrGeppo(part)
                     and (os.clock() - state.lastDamagedAt) > 0.35
                     and not (fxOwner.isForeignNearPos and fxOwner.isForeignNearPos(pos))
@@ -7764,6 +7899,7 @@ scanPooledPartsNearPlayer = function(cat, comp)
                             pcall(applyCompiledColor, part, partComp)
                         end
                     end
+                end
                 end
             end
         end
@@ -7802,12 +7938,8 @@ local function activateCastForCategory(cat, tool, isRealTrigger)
     state.activeUntil = comp and (now + CFG.ACTIVE_WINDOW_SECONDS) or 0
 
     if comp then
-        state.pooledWatchUntil = math.max(state.pooledWatchUntil, now + 2.4)
+        state.pooledWatchUntil = math.max(state.pooledWatchUntil, now + 2.6)
         sweepMgr.ensureSweepLoop()
-        if (now - state.lastPooledScanClock) >= 0.04 then
-            state.lastPooledScanClock = now
-            scanPooledPartsNearPlayer(cat, comp)
-        end
     end
     return comp
 end
@@ -7904,6 +8036,21 @@ local uiHooks = {
     eyedropHandler = nil,
     onUiToggleHidden = nil
 }
+
+trackConn(RunService.Heartbeat:Connect(function(dt)
+    if not state.running then
+        return
+    end
+    if dt and dt > 0.075 then
+        local bonus = math.min(2.5, dt * 2.2)
+        if bonus > state.lagGraceSec or os.clock() > state.lagGraceUntil then
+            state.lagGraceSec = bonus
+        end
+        state.lagGraceUntil = os.clock() + 3.5
+    elseif state.lagGraceSec > 0 and os.clock() > state.lagGraceUntil then
+        state.lagGraceSec = 0
+    end
+end))
 
 trackConn(UserInputService.JumpRequest:Connect(function()
     if not state.running then
@@ -8224,7 +8371,10 @@ local function handleSpawnedVfx(inst, isTerrain)
                                 done = true
                             else
                                 local pNow = getInstanceWorldPosition(obj)
-                                local okP, compP, catP = fxOwner.checkSpawn(obj, item.isTerrain, nil, pNow, item.tries <= 5)
+                                local lagPending = getLagGrace() > 0
+                                local graceTries = lagPending and 12 or 5
+                                local maxTries = lagPending and 22 or 10
+                                local okP, compP, catP = fxOwner.checkSpawn(obj, item.isTerrain, nil, pNow, item.tries <= graceTries)
                                 if okP == true and compP then
                                     if obj:IsA("Model") or obj:IsA("Folder") or obj:IsA("BasePart") then
                                         colorSubtreeWith(obj, compP, 6.5)
@@ -8235,7 +8385,7 @@ local function handleSpawnedVfx(inst, isTerrain)
                                         applySpawnedInstance(obj, item.isOwnGhost, 6.5, compP, item.isTerrain, pNow, catP)
                                     end
                                     done = true
-                                elseif okP == false or item.tries >= 10 then
+                                elseif okP == false or item.tries >= maxTries then
                                     done = true
                                 end
                             end
