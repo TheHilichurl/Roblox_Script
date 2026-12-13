@@ -246,8 +246,7 @@ local weaponCfg = {
         upperslash = "sharkanchor", upperslashimpact = "sharkanchor", upperslashimpact2 = "sharkanchor",
         downslashimpact = "sharkanchor", downslashimpact2 = "sharkanchor",
         groundimpactspark = "sharkanchor", groundcut = "sharkanchor",
-        explosionstartimpact = "sharkanchor", explosionstartimpact2 = "sharkanchor", explosionimpact = "sharkanchor",
-        -- Swords (full dump mapping including renamed Shizu/Saishi/Oroshi/Flail/Gravity Blade)
+        explosionstartimpact2 = "sharkanchor", -- Swords (full dump mapping including renamed Shizu/Saishi/Oroshi/Flail/Gravity Blade)
         cdk = "curseddualkatana", cdkzrelease = "curseddualkatana",
         ttk = "truetriplekatana",
         yoru = "darkblade", yoru2 = "darkblade", yoruslice = "darkblade",
@@ -335,8 +334,7 @@ local weaponCfg = {
         finalimpactstart = "tushita", redtornado = "yama", hallowslash = "hallowscythe", scytherings = "hallowscythe",
         scytherings2 = "hallowscythe", darkdaggerprojectile = "darkdagger", darkdaggerthrust = "darkdagger", trislash = "darkdagger",
         bigmidcast = "dragontrident", shootexplosion = "dragontrident", whirpool = "dragontrident", orbhit = "foxlamp",
-        stafforb = "foxlamp", orbmain = "foxlamp", hitflame = "foxlamp", tornadoslash = "foxlamp",
-        doughrope = "spikeytrident", mochiswirl = "spikeytrident", dashmesh1 = "spikeytrident",
+        stafforb = "foxlamp", orbmain = "foxlamp", doughrope = "spikeytrident", mochiswirl = "spikeytrident", dashmesh1 = "spikeytrident",
         dashmesh2 = "spikeytrident", heatslash2 = "buddysword", purpleslash = "canvander", bladeflame2 = "rengoku",
         slasheshrp = "saishi", ringhalf1 = "shizu", multitargetslashvfx = "wardenssword", slashgroundvfx = "wardenssword",
         tornadowind = "wardenssword", beforerocks = "truetriplekatana", startbefore = "truetriplekatana", tornadobefore = "truetriplekatana",
@@ -456,191 +454,348 @@ local weaponCfg = {
         underwaterbubbles = "shark", venombolt = "venom", venomwind = "venom", venomwind2 = "venom", venomxbezier = "venom",
         venomxblast = "venom", venomxshotgun = "venom", venomzblast = "venom", venomzstart = "venom", wallspawn = "gravity",
         worldofdarkness = "dark", xportalsurround = "portal", xspikes = "portal", yetiflooreffects = "yeti",
-        -- [Auto-mined 100%-unique 1-to-1 prefab aliases from ReplicatedStorage.FX & EffectContainer]
-        absorbimpact = "magnet", afterextra = "dragon", agonyblast = "pain", airquake = "quake", airquakeinner = "quake",
-        airslash = "deathstep", airspin = "magnet", akumaenergy = "yeti", akumayeti = "yeti", angryeffect = "pain",
-        arcsteelcoga = "magnet", arcsteelcogc = "magnet", arcsteelcube = "magnet", arcsteelpassivescraps = "magnet", arcsteelscrapmodela = "magnet",
-        arcsteelscrapmodelb = "magnet", arcsteelscrapmodelscene = "magnet", armaura = "magnet", armjointaura = "magnet", armreplace = "rubber",
+        -- [Cross-script verified 100%-exclusive 1-to-1 aliases from game_dump.json]
+        a001motor6d = "flail", absorbimpact = "magnet", abysschain = "gas", accelerationscheme = "phoenix", afterextra = "dragon",
+        afterslash = "ironmace", agonyblast = "pain", aimbeam = "longsword", aimparticle = "longsword", airlines = "dragonbreath",
+        airquake = "quake", airquakeinner = "quake", airshot = "deathstep", airspin = "magnet", airswirls = "godhuman",
+        airwaves = "curseddualkatana", akumaenergy = "yeti", akumayeti = "yeti", aligncamera = "control", angleddark = "dragon",
+        angryeffect = "pain", animatedshockwave = "dough", animatedshockwave2 = "dough", animateisland = "control", animationlogic = "venom",
+        apexpoint = "dough", arcsteelcoga = "magnet", arcsteelcogc = "magnet", arcsteelcube = "magnet", arcsteelpassivescraps = "magnet",
+        arcsteelscrapmodela = "magnet", arcsteelscrapmodelb = "magnet", arcsteelscrapmodelscene = "magnet", armjointaura = "magnet", armreplace = "rubber",
         armsideaura = "magnet", arrowblast = "light", arrowbreak = "musket", arrowmodel = "musket", arrowtravel = "light",
-        assetsc = "pain", attract = "magnet", attractimpact = "magnet", aura2old = "pain", aurabox = "dragon",
-        auraorbmodel = "pain", aurasphere = "magnet", auraspheremodel = "magnet", auratrail = "pain", awakened = "tiger",
-        backflame = "dragontalon", ballfire = "dragon", ballsmall = "flame", barriertrail = "longsword", barriertrailno = "longsword",
-        bazookax = "bazooka", bazookaz = "bazooka", beamexplosion = "lightning", beamfire = "dragon", beamimpact = "magnet",
-        beamingtackle = "diamond", beaminner = "portal", beaminnerdark = "portal", beampillarpart = "lightning", beamprojectile = "dragon",
-        beamray = "dragon", beamring = "portal", beamroot = "dragon", beamslashlow = "dragon", beamspark = "lightning",
-        beamstartmodel = "dragon", beamtemplates = "yeti", beamwind = "blizzard", beforeexplosionsmall = "dragon", beforeextra = "dragon",
-        beziercurve = "longsword", beziercurve001 = "longsword", bigaura = "magnet", bigauramodel = "magnet", bigcharge = "pain",
-        bigexplode = "dualflintlock", bisentox = "bisento", bisentoz = "bisento", blackpart = "sand", bladeendimpact = "blade",
-        bladeflame = "rengoku", bladeinside = "gas", bladeoutside = "gas", blastmodel = "dragon", blastparticles = "dragon",
-        blastup = "gravity", blastup2 = "gravity", blastupfloor = "gravity", blazestart = "magmablaster", blindscreen = "refinedslingshot",
-        blizznadobase = "blizzard", blobhit = "dough", blueslash = "gas", bodyeffects = "rubber", bodylow001 = "trex",
-        bodyparticles = "pain", boneboulder = "gravity", bonemodel = "lightning", bonusphase1 = "lightning", boostimpact = "magnet",
-        bottomflame = "gas", bowfire = "light", btornado = "phoenix", bullethit = "flintlock", bulletimpact = "dualflintlock",
-        burnmodel = "dragontalon", burstfloor = "gravity", buzzcut = "dough", camerafocus2 = "dragon", camerastarimpact = "dragon",
-        cannonarcsteel = "magnet", carveddough = "dough", cattract = "magnet", cattractheld = "magnet", cchargeaura = "godhuman",
-        ccharged = "lightning", chainwrapmodel = "portal", changeimpact = "magnet", characteraura = "pain", chargeaura = "pain",
-        chargeemit = "pain", chargeorbmodel = "pain", chargetrails = "venombow", circlechain2 = "portal", circlechain3 = "portal",
-        circledeform = "kabucha", circleinner = "phoenix", circleinner001 = "phoenix", circlemodel = "pain", circleouter = "phoenix",
-        circleouter001 = "phoenix", circlepart2 = "portal", circular = "pain", closingembers = "portal", cloudcore = "dragon",
-        cloudholder = "lightning", cloudmiddle = "dragon", cloudspin = "lightning", cogball = "magnet", cogspark = "magnet",
-        controllers = "dragon", cportal = "portal", crackbeam = "magnet", crackedwall = "gravity", createblade = "blade",
-        crevamp = "pain", crosshorizontal = "spider", crossvertical = "spider", crystal = "diamond", crystalburst = "diamond",
-        ctornado = "phoenix", cutburn = "gas", cutpart = "gas", cylinderbroken = "magnet", cylindershockwave = "pain",
-        cylindervisual = "dough", darkshadeflame = "phoenix", dashemit = "pain", dashflipbook = "dragon", dashgroundburn = "dragon",
-        dashmodel = "shadow", dashslashes = "trex", dashstart = "godhuman", dashtornadomodel = "blade", dashwind = "dragon",
-        decalfirering = "dragon", deformwind = "kabucha", delaystartimpact = "tiger", deprecated = "dough", detransform = "gas",
-        diamondv = "diamond", disapearoctopus = "refinedslingshot", disappearimpact = "magnet", disappearmodel = "pain", dizzyhandle = "pain",
-        doorborder = "portal", doorfill = "portal", doorwall = "portal", doublesidedhack = "flame", dougharm = "dough",
-        doughnut = "dough", downimpact = "magnet", downpour = "blizzard", downslash = "rengoku", dragonaura = "lightning",
-        dragonbasicattack = "dragon", dragonbasicattackbig = "dragon", dragongrow = "lightning", dragontest = "dragontalon", dualflintlocksz = "dualflintlock",
-        dualwind = "dough", dustbrick = "dough", dustparticle = "sand", dusttrail = "gas", electricbeam = "pain",
-        emitedisapear = "dragonstorm", encrust = "diamond", endimpactmodel = "magnet", endslash = "truetriplekatana", enemyaura = "pain",
-        enemyrootattach = "diamond", enemyscreen = "refinedslingshot", energybeams = "skullguitar", enhancedash = "gas", eruption = "magma",
-        eventskyportal = "portal", expandingpart = "skullguitar", expandingpart2 = "skullguitar", expandmodel = "lightning", explodefloor = "gravity",
-        explosio = "sand", explosion1 = "dragonstorm", explosionbig = "pain", explosionfinal = "magnet", explosionfinalmodel = "magnet",
-        explosionfinalmodelold = "magnet", explosionphase = "pain", explosions = "dough", explosionsetmodel = "lightning", explosionsource = "skullguitar",
-        explosionsphere = "dragon", explosionstars = "dragon", explosionstart1 = "magnet", explosionstart2 = "magnet", explosionstartmodel = "lightning",
-        explosionstartold = "pain", explosiontest = "dough", explosiontrail2 = "dragon", exstartimpact = "magnet", exstartimpact2 = "magnet",
-        extended = "dough", exterior = "portal", extraeffects = "rubber", extraflamemodel = "dragontalon", eyelines001 = "phoenix",
-        facecamerapart = "buddha", fallauraflame = "magnet", fallimpact = "lightning", fan1lp001 = "magnet", fan2lp001 = "magnet",
-        fangurs = "magnet", fboulder = "gravity", fieldaura = "magnet", finalaura = "pain", finalaura2 = "pain",
-        finalauraface = "pain", finalexplosioncharge = "dragon", finalswipe = "phoenix", fingers = "magnet", finguhs = "magnet",
-        finisherphase = "dragontalon", firearrow = "musket", fireaura = "dragontalon", fireboom = "dragontalon", fireboom2 = "dragontalon",
-        firecone = "dragontalon", firecracker = "dragon", fireexplosion1 = "dragonbreath", firefist = "flame", firefistcharge = "flame",
-        fireflies = "flame", firefliescharge = "flame", fireorb = "dragontalon", fireorbmodel = "dragon", fireorbmodelmain = "dragon",
-        firepillar = "flame", firepillarcharge = "flame", fireprojectile = "dragon", fireprojectile2 = "dragon", firerings = "dragontalon",
-        firerootpart = "magmablaster", firetrail = "dragonstorm", firetrailpart = "dragonstorm", firetrails = "gravity", firetrailwindup = "musket",
-        fistextend = "dough", fistlayer = "dough", flameaura = "dragon", flameback = "phoenix", flamekickspin2 = "blizzard",
-        flamewings = "phoenix", flashboom = "dragontalon", flashfreeze = "ice", fleckwind = "blizzard", flight3 = "gas",
-        flighttransitionwind = "dragon", flintlockx = "flintlock", flintlockz = "flintlock", floorcharge = "gravity", floorhand = "dough",
-        floorhit = "flintlock", floorlines = "rubber", floormark = "dragon", floorrelease = "gravity", floorshockwave = "dragonstorm",
-        floorshockwaves = "dough", floorspawn = "dough", floorwindup = "pain", flowera = "longsword", flowerb = "longsword",
-        flowerc = "longsword", flowers = "longsword", flyingtridentpull = "spikeytrident", foamemitter = "dragon", focustrail = "dragon",
-        footspike = "ice", footsteps = "magnet", forearm = "dough", frontwave = "combat", ftrailpart = "phoenix",
-        ftrailshockwave = "phoenix", funnelwind = "blizzard", gammaknife = "control", garbage = "pain", gasblade = "gas",
-        gasdomain2 = "gas", gasskillc = "gas", gasskillz = "gas", generalarea = "dualflintlock", generichit = "shadow",
-        giantstringbeam = "spider", glarepart = "light", glidemodel = "dragon", glowpart = "darkdagger", grabbeamclouds = "gas",
-        grabdrag = "dragon", graborbitclouds = "gas", grabprime = "dragon", grabslam = "dragon", grabtrail = "gas",
-        grabtrailstartimpact = "gas", grassimpact = "longsword", grassimpact2 = "longsword", grassout = "longsword", gravity1ballshockwave = "gravity",
-        gravity2ballshockwave = "gravity", gravity3ballshockwave = "gravity", gravity4ballshockwave = "gravity", gravitypush = "gravity", gravityzfloor = "gravity",
-        gravprticle = "gravity", gravxfloor = "gravity", groundauramodel = "magnet", groundboulder = "gravity", groundburn1 = "lightning",
-        groundburnt = "waterkungfu", groundcrack1 = "magnet", groundcrack2 = "magnet", groundcrack3 = "magnet", groundcutblue = "gas",
-        groundcutblue2 = "gas", grounddust = "godhuman", groundflametrail = "magnet", groundgas1 = "magnet", groundgas2 = "magnet",
-        groundgasold = "magnet", groundgrass = "longsword", groundimpact2 = "rocket", groundimpact3 = "rocket", groundimpact5 = "rocket",
-        groundportal = "portal", groundring = "magnet", groundrocks2 = "dragon", groundrocksmodel = "dragon", groundslamimpact = "magnet",
-        groundslashblue = "gas", groundslashes = "truetriplekatana", groundslashpurple = "gas", groundsparks = "yama", groundtoucher = "gravity",
-        groundwind = "bisento", growmodel = "pain", guitarm1 = "skullguitar", halfwindsphere = "quake", hammerarcsteel = "magnet",
-        hammerendimpact = "magnet", handlebig = "gas", handpart = "gravity", handpart2 = "gravity", handparticles = "shadow",
-        handthroweffect = "dragon", headbox = "dragon", headbut3windup = "pain", headcharge = "pain", headimpact = "pain",
-        headimpact2 = "pain", headimpact3 = "pain", headpart = "shadow", heartpart = "love", heatwave = "gravity",
-        heatwavecharge = "dragon", heatwavemouthfx = "phoenix", heldaura = "magnet", heldendimpact = "magnet", heldstartimpact = "magnet",
-        hitauram = "lightning", hiteffects = "darkdagger", hitimpactmodel = "magnet", hitmodel = "pain", hitpassive = "magnet",
-        hitslash = "yama", holdaura2 = "magnet", holdaura2model = "magnet", holdaurah = "dragon", holdball = "pain",
-        holdbeam = "lightning", holdbeam1 = "lightning", holdbeam2 = "lightning", holdcloud = "lightning", holdcloudold = "lightning",
-        holdeffects = "gravity", holdslashes = "trex", holdstart = "yama", holdxeffect = "shadow", holdzeffect = "shadow",
-        hollowcylinder = "rubber", hollowcylinder1 = "rubber", hollowcylinder2 = "rubber", hrppush = "gravity", hybridboxes = "dragon",
-        hybridphoenixbf = "phoenix", iceagecharge = "ice", icebird = "ice", icebirdcharge = "ice", icecrystal = "ice",
-        icedebris1 = "ice", icedebris2 = "ice", iceshard = "blizzard", icestomp = "ice", icestompcharge = "ice",
-        icestorm = "ice", icestormcharge = "ice", impact1 = "magnet", impactair = "gravity", impactburst = "curseddualkatana",
-        impactfloor = "gravity", impactline1 = "magnet", impactparticles = "darkdagger", impacttrail = "magnet", inkdrop1 = "refinedslingshot",
-        inkdrop2 = "refinedslingshot", innerswirls = "spider", insidered = "pain", invertedball = "skullguitar", inviswall = "portal",
-        jaggedcylinder = "gravity", jetpack = "magnet", jetpack001 = "magnet", jetpackarcsteel = "magnet", jewelsoflight = "light",
-        jewelsoflightcharge = "light", jumpstartimpact = "magnet", kabuchax = "kabucha", kabuchaz = "kabucha", kickimpact = "darkstep",
-        landimpactold = "magnet", landmine = "magnet", launchmodel = "pain", launchparticles = "pain", lavagradient = "portal",
-        layer014 = "gravity", lazarmodel = "diamond", lazerhit = "diamond", leaptrail = "longsword", leftarm001 = "magnet",
-        leftclickdash = "phoenix", leftclickwind = "phoenix", leftenabled = "dragonstorm", leftpart = "smoke", leftphoenixfoot = "phoenix",
-        leftrocket = "magnet", leftshockwave = "godhuman", legmesh = "deathstep", lepoard = "flail", lightbow = "light",
-        lightkick = "light", lightkickcharge = "light", lightning3 = "dough", lightning4 = "dough", lightning5 = "dough",
-        lightningbolt = "lightning", lightningbolt0 = "lightning", lightningbolt1 = "lightning", lightningbolt2 = "lightning", lightningbolt3 = "lightning",
-        lightningexplosion = "lightning", lightsword = "light", linedebris = "dough", linedisapear = "dualflintlock", lineseff = "longsword",
-        longsmokepart1 = "dragonbreath", longsmokepart2 = "dragonbreath", lowerjaw = "dragonstorm", lpcog1001 = "magnet", lpcog2001 = "magnet",
-        lpcube001 = "magnet", lpcurvedpipe001 = "magnet", lpcurvedpipetall001 = "magnet", lplong001 = "magnet", lpmisc2001 = "magnet",
-        lpmisc2b001 = "magnet", lpmisc3001 = "magnet", lpmisc4001 = "magnet", lpnail001 = "magnet", lpnaildamaged001 = "magnet",
-        lppipe001 = "magnet", lppipe1v2001 = "magnet", lppipe2v2001 = "magnet", lppipe3v2001 = "magnet", lppipecurvedv2001 = "magnet",
-        lppipev2001 = "magnet", lpsaw001 = "magnet", lpsawdamaged001 = "magnet", lpscrew001 = "magnet", lpscrewdamaged001 = "magnet",
-        m1awakened = "pain", magmagunx = "magmablaster", magmagunz = "magmablaster", magmam1 = "magmablaster", magnetaura1 = "magnet",
-        magnetaura2 = "magnet", magnetaura3 = "magnet", magnetmodelo = "magnet", magnetmodelold = "magnet", mainexplosion = "magnet",
-        mainprojectile = "magnet", mainprojectile1 = "magnet", mainscale = "lightning", mainwindup = "musket", meshesmagufloorcircle0021 = "magma",
-        meshesmagufloorcircle0041 = "magma", meshestest2icosphere001 = "dragonbreath", meshestridentcircle0011 = "spikeytrident", meshestridentcircle0021 = "spikeytrident", meshtornados = "phoenix",
-        meshwind = "kabucha", meteo3rout = "gravity", meteorbampremains = "gravity", meteorexplode = "gravity", metoerin = "gravity",
-        middleflame = "gas", miniexplosions = "magmablaster", minionspin = "pain", minionstartimpact = "gas", modeblue = "deathstep",
-        motionlines = "dough", mousebampdicator = "gravity", movement = "control", multicutspart = "gas", musicnote = "skullguitar",
-        musictrails = "sound", musketx = "musket", musketz = "musket", neonbig = "magnet", neonsmal = "magnet",
-        notesbeam = "sound", obisencelines = "gravity", octoarm1 = "refinedslingshot", octoarm2 = "refinedslingshot", octoarm3 = "refinedslingshot",
-        octoarm4 = "refinedslingshot", octoarm5 = "refinedslingshot", octoarm6 = "refinedslingshot", octoarm7 = "refinedslingshot", octoarm8 = "refinedslingshot",
-        octohead = "refinedslingshot", octowrap = "refinedslingshot", orangepart = "sand", orbhelda1 = "lightning", orbhelda1olddd = "lightning",
-        orbmodel = "dragonstorm", orbshoot = "dragon", orbtrailmodel = "dragon", original = "dough", originalshoot = "dragontrident",
-        outershock = "skullguitar", outerswirls = "spider", outside038 = "gravity", outwind = "combat", outwind2 = "combat",
-        overimpact = "lightning", painscreen = "pain", paintrail = "pain", paraboloid = "yeti", partfly2 = "gravity",
-        partflybamp = "gravity", particle4 = "darkstep", particlebox = "curseddualkatana", particlecontainer = "blizzard", particlefolder = "skullguitar",
-        particlepart = "darkstep", particlesdash = "combat", passiveaura = "magnet", passivescraps = "magnet", phase1old = "magnet",
-        phase2b = "magnet", phase3b = "magnet", phasehold = "pain", phoenixbf = "phoenix", phoenixboxfire = "phoenix",
-        phoenixcirclefire = "phoenix", phoenixexplosion = "phoenix", phoenixexplosion2 = "phoenix", phoenixflamedrip = "phoenix", phoenixv = "phoenix",
-        phoenixx = "phoenix", phoenixz = "phoenix", physicalfruitmodules = "control", piercecone = "curseddualkatana", pipeaura = "magnet",
-        playerchargeup = "kabucha", playerhit = "diamond", playerwrapchain = "portal", poleexplosivecloud = "pole1stform", polelightningrain = "pole1stform",
-        portaleye = "portal", portaljumptrail = "portal", portalmodel = "portal", portaltemplatec = "portal", positionpart = "magnet",
-        postexplosionfire = "kabucha", powerup = "pain", preasure = "dragonstorm", prechargeaura = "pain", preexplosion = "pain",
-        projectile3 = "rocket", projectilearcsteel = "magnet", projectilebig = "bisento", projectilebreak = "musket", projectileburn = "rengoku",
-        projectileexplosion = "dragon", projectilemodel = "lightning", projectileold = "magnet", projectilering = "spikeytrident", projectilestart = "yama",
-        pullaura = "magnet", pulldown = "gravity", pullimpact = "magnet", pullradius = "portal", pulsedistortbig = "gravity",
-        quakesphere = "quake", radialdebris = "dough", radioknife = "control", rainorigin = "light", rayfinal = "magnet",
-        raysmall = "magnet", readysignal = "diamond", reference2 = "dough", referenceog = "dough", refinedslingshotx = "refinedslingshot",
-        refinedslingshotz = "refinedslingshot", rengokuskill1 = "rengoku", resizingtornado = "phoenix", returnaura = "blade", returnn = "rubber",
-        ribbonfire2 = "gravity", rightarm001 = "magnet", rightenable = "dragonstorm", rightpart = "smoke", rightphoenixfoot = "phoenix",
-        rightrocket = "magnet", rightshockwave = "godhuman", ring1fat = "spikeytrident", ring2fat = "spikeytrident", ringbeamimpact = "dragon",
-        ringbeammodelo = "dragon", ringbeammodelo2 = "dragon", ringdash = "combat", riseaura = "dragontalon", risingtrail = "dragon",
-        rngrocks = "gravity", rockdebris = "longsword", rockets = "magnet", rocketsarcsteel = "magnet", rockpoint = "dragontalon",
-        rocksinner = "portal", rocksouter = "portal", rockspinner = "lightning", rootattach = "diamond", rotatepart = "lightning",
-        roundwind = "blizzard", sandball = "sand", sandcircle = "sand", sandexplosion = "sand", sandflighteff = "sand",
-        sandhand = "sand", sandhandleft = "sand", sandhandright = "sand", sandhold = "sand", sandrelease = "sand",
-        sandspikes = "sand", scalemodel = "dragon", scrapaura = "magnet", scrapmodela = "magnet", scrapmodela2 = "magnet",
-        scrapmodela3 = "magnet", scratch = "phoenix", screeneffect = "pain", seadragonfury = "dragontrident", secondfinalswipe = "phoenix",
-        segments = "magnet", shambles = "control", shapeshift = "dough", shifted = "tiger", shinepartawaken = "light",
-        shocklines = "combat", shockpillar = "lightning", shockwave3 = "dough", shockwaveemit = "pain", shockwavefull = "dough",
-        shockwavemesh = "dragon", shockwaveold = "magnet", shockwaveparticles = "shadow", shockwavetransparent = "triplekatana", shockwavewind = "quake",
-        shockyeah = "combat", shootcast = "dragontrident", shootimpactold = "magnet", shoteffect = "pain", shotmodel = "dualflintlock",
-        sideimpact = "magnet", sidesshockwave = "dough", singularbeam = "pain", singularity = "portal", skulljaw = "skullguitar",
-        skulltop = "skullguitar", slamimpact = "magnet", slash2wind = "truetriplekatana", slashexplosion = "godhuman", slashforwarrd = "longsword",
-        slashlong = "dragon", slashmodel2 = "dragon", slashpart = "phoenix", slashpartdark = "godhuman", slashparticlepart = "shadow",
-        slashpartleft = "godhuman", slashvictim = "longsword", smallerimpact = "flintlock", smallerprojectile = "flintlock", smallfiretrail = "flintlock",
-        smallgrabtrail = "gas", smallorb = "dragonstorm", smallspintrail = "dragon", smokepath = "dough", smokestart = "gravity",
-        sniperparticle = "spider", snowcloud = "blizzard", snowdustwave = "blizzard", snowspin = "blizzard", snowtrailpart = "blizzard",
-        soulguitarxflipbook = "skullguitar", soundcskill = "sound", soundcskillv2 = "sound", sparkpart = "phoenix", sparksimpact = "dragon",
-        spawnparticles = "spider", spherecrack = "dragon", sphereexplosion = "dragon", sphereexplosion2 = "dragon", spheremodel = "lightning",
-        spherering = "dragon", spikedball = "ice", spikeytridentgrip = "spikeytrident", spikywave = "dough", spinaura = "magnet",
-        spinmesh = "tushita", spinmesh1 = "yama", spinmesh2 = "yama", spinmodel = "blade", spinpart = "spike",
-        spinrock = "lightning", spinslash1old = "magnet", spinslash2 = "magnet", spinslashmodel = "magnet", spinslashmodel2 = "magnet",
-        spinsmoke = "flail", spinwind2 = "gravity", spiralbeams = "yeti", spiralbeams2 = "yeti", spiraldash = "combat",
-        spirals = "phoenix", splashvfx = "venombow", stage1swipe = "gravity", stageeffects = "portal", stagefloor1 = "gravity",
-        stagefloor2 = "gravity", stagefloor3 = "gravity", stagepart = "portal", standard = "dough", standard2 = "dough",
-        staraura = "dragontalon", stardust = "dragonstorm", staremit = "dragonstorm", starexplosion = "dragon", starexplosionbig = "dragon",
-        starexplosionsmall = "dragon", starimpact = "magnet", starorb = "dragon", starorbmodel = "dragon", starssplit = "dragonstorm",
-        starstartimpact = "dragon", starstartimpactsmall = "dragon", startbeammodel = "pain", startemit = "pain", startexplosion = "lightning",
-        startimpact0 = "lightning", startimpact1 = "lightning", startimpacth = "dragon", startparticles = "magmablaster", startrail = "dragon",
-        startstar = "dragonstorm", startstars1 = "magnet", startstartimpact = "dragon", stepimpact = "magnet", stringflightgroundparticles = "spider",
-        stringflighthand = "spider", strinhold = "spider", stronghit = "dough", suctionwave = "shadow", summonheart = "love",
-        sunlightburst = "dragon", supercharge = "dragon", surfaces = "portal", swipesignal1 = "gravity", swordfx = "gravityblade",
-        swordoutput = "longsword", tallspoke = "dough", talonscube = "phoenix", teleport = "flail", teleporttrail = "darkdagger",
-        tentacles = "dough", thinblue = "godhuman", thinwind = "dough", threadcrosseffect = "spider", threadhiteffect = "spider",
-        threadultexplosion = "spider", threadultimpact = "spider", threadultmodel = "spider", threadultshockwave = "spider", threadultspinner = "spider",
-        threadultstart = "spider", threadulttrail = "spider", throwcones = "dragon", throwimpactmodel = "pain", thrownbodyparticles = "dragon",
-        thunder = "lightning", thunderimpact = "lightning", thunderspike = "buddha", tier1arcsteel = "magnet", tier1aura = "magnet",
-        tier1auraold = "magnet", tier2arcsteel = "magnet", tier2aura = "magnet", tier3arcsteel = "magnet", tier3aura = "magnet",
-        tier3auraside = "magnet", tornadotrails = "truetriplekatana", tornadotrails2 = "truetriplekatana", torturingpulse = "pain", trailbody = "darkstep",
-        traileffect = "pain", traileffectbig = "pain", trailog = "dough", transformedeastern = "dragon", travelshockwave = "pain",
-        travelslash = "phoenix", unpackasdirectory = "advancedcombat", untrans = "tiger", upperjaw = "dragonstorm", upslash = "rengoku",
-        varenadimension = "portal", vfxcolor = "tiger", vfxhandle = "spikeytrident", vialsmall = "magnet", vialtall = "magnet",
-        vineexplosion = "longsword", vortexmesh = "spider", vportal = "portal", vworldstorm = "portal", waterball = "waterkungfu",
-        waterbullet = "waterkungfu", waterfallbasin3123 = "darkstep", waterfallbasinstuff = "darkstep", waveleft = "spikeytrident", waveright = "spikeytrident",
-        weightplayer = "longsword", widefire = "gas", widnpartic = "spider", windaura = "dragon", windauramodel = "dragon",
-        windcylinder = "quake", windeffect = "quake", windfragment = "dragon", windparts = "buddha", windribbons = "gravity",
-        windsaucer = "shadow", windshockwave = "quake", windslash = "godhuman", windstuff = "longsword", windtrail = "dragon",
-        windtrail1 = "pain", windtrail2 = "pain", windupexplosion = "musket", winduptrail = "pain", windwave = "phoenix",
-        wings004 = "phoenix", wings005 = "phoenix", wtornado = "phoenix", xattract = "magnet", xattractheld = "magnet",
-        xcharged = "lightning", xrockrise = "gravity", xworldchain = "portal", xworldparticles = "portal", yamaskill1 = "yama",
-        yamaskill2 = "yama", yatamirror = "light", yatamirrorcharge = "light", yellowflames = "phoenix", zattract = "magnet",
-        zattractheld = "magnet", zcharge = "godhuman", zcharged = "lightning", zchargeparticles = "shadow", zexplosion = "skullguitar",
-        zground = "dragonstorm", zimpact = "portal", zpossess = "shadow", zpossesserupt = "shadow", zpunchhit = "portal",
+        assetsc = "pain", attachment6 = "magnet", attachmentc = "yama", attachmentc1 = "yama", attachmentd = "yama",
+        attachmentd1 = "yama", attachmentfar = "gravityblade", attachmenthigh = "gravity", attachmentlow = "gravity", attachmentlow2 = "gravity",
+        attachmentset = "dough", attachmentt1 = "gravity", attch1 = "dough", attractimpact = "magnet", aura2old = "pain",
+        auraattachment = "portal", auraflare = "shadow", auraorbmodel = "pain", awfloorfire = "tiger", backattachment = "dough",
+        backbeam = "dragon", backflames = "dragon", backflamesloose = "dragon", backheelikl = "flail", backheelikr = "flail",
+        backroundlava = "magmablaster", backroundwind = "kabucha", backspike = "blizzard", backspiked = "blizzard", backstar = "dragon",
+        backwave = "dragon", balllocked = "smoke", bampgodahrgahrg = "dragon", bampimpact = "gravity", barriertrail = "longsword",
+        barriertrailno = "longsword", bazookax = "bazooka", bazookaz = "bazooka", beakmotor6d = "phoenix", beamattachment0 = "gravity",
+        beamattachment1 = "gravity", beamdetail = "gravity", beamdetail2 = "gravity", beamindicator = "gravity", beamindicator2 = "gravity",
+        beaming1 = "diamond", beaming10 = "diamond", beaming1022 = "diamond", beaming118 = "diamond", beaming127 = "diamond",
+        beaming1310 = "diamond", beaming1410 = "diamond", beaming158 = "diamond", beaming16 = "diamond", beaming1627 = "diamond",
+        beaming2 = "diamond", beaming38 = "diamond", beaming41 = "diamond", beaming52 = "diamond", beaming632 = "diamond",
+        beaming78 = "diamond", beaming81 = "diamond", beaming91 = "diamond", beamingtackle = "diamond", beaminnerdark = "portal",
+        beamlow = "gravity", beams0 = "portal", beamslashlow = "dragon", beamsound = "skullguitar", beamtemplates = "yeti",
+        beamwhite = "gravity", becomehuman = "phoenix", beforeexplosionsmall = "dragon", beforeextra = "dragon", behindclouds = "pain",
+        beziercurve001 = "longsword", bigauramodel = "magnet", bigbolt = "dough", bigcircle = "flintlock", bigpointlight = "kabucha",
+        bigrain = "light", bigspark = "buddha", bigwind = "rubber", bigwind2 = "rubber", bigwindreg = "gas",
+        birdie = "ice", bisentox = "bisento", bisentoz = "bisento", blackaura = "pain", blackbeam = "curseddualkatana",
+        blackcracks = "gravity", blackcrescents = "longsword", blackfiresharp = "dragonstorm", blackhighlight = "lightning", blackimpact = "dualflintlock",
+        blackseep = "magmablaster", blackshards = "longsword", blackshine = "curseddualkatana", blackslash2 = "ironmace", blacksolid = "magmablaster",
+        blackswirlingwind = "smoke", blackwaves = "skullguitar", blackwind = "curseddualkatana", bladeat = "darkdagger", bladeendimpact = "blade",
+        bladeflame = "rengoku", bladeinside = "gas", bladeoutside = "gas", blades2 = "flame", blastcore = "dragon",
+        blasth = "dragon", blastup = "gravity", blastup2 = "gravity", blastupfloor = "gravity", blazestart = "magmablaster",
+        blindscreen = "refinedslingshot", blizznadobase = "blizzard", blobhit = "dough", blueimpact = "dualflintlock", blueinner = "gravity",
+        bluepaint = "refinedslingshot", bluering = "gravityblade", blurcrescents1 = "spikeytrident", blurcrescents2 = "spikeytrident", blurcrescents3 = "spikeytrident",
+        blurlines = "ironmace", blurshockwave1 = "spikeytrident", blurshockwave2 = "spikeytrident", bodyhighlight = "magnet", bodylow001 = "trex",
+        bodymotor6d = "phoenix", bodyring = "blizzard", bodyweld = "blizzard", bombleap = "bomb", bombshot = "bomb",
+        bondage = "dough", bone004 = "dragontrident", boneboulder = "gravity", bonusphase1 = "lightning", boostimpact = "magnet",
+        bossdashgrab = "yeti", bossgrabhold = "yeti", bottomb = "dragon", bottomleftcorner = "spider", bowandarrow = "light",
+        bowfire = "light", brightdisolve = "flintlock", btornado = "phoenix", btrail = "spider", bubble1 = "dragontrident",
+        bubble2 = "dragontrident", bubbles2 = "dragontrident", buddhabillboard = "buddha", buildingproxy = "control", buildup = "longsword",
+        burningpart = "flame", burnog = "rengoku", burnparticle1 = "truetriplekatana", burnparticle2 = "truetriplekatana", burstlines = "blizzard",
+        burstmist = "blizzard", burstring = "dragon", burstrings = "dragon", buzzcut = "dough", camerastarimpact = "dragon",
+        camshake = "control", cannonarcsteel = "magnet", castflames = "dragon", cattract = "magnet", cattractheld = "magnet",
+        cchains = "portal", cchargeaura = "godhuman", ccharged = "lightning", centerdownleft = "spider", centerdownright = "spider",
+        centerupleft = "spider", centerupright = "spider", centralattachment = "skullguitar", centrallight = "skullguitar", centrallight2 = "skullguitar",
+        centralspark = "phoenix", cexecute = "tiger", chainsawflame = "gas", chaintemplatec = "portal", chainwrapmodel = "portal",
+        characterhighlight = "pain", charactertrail = "control", chargeattachment = "portal", chargepart = "bisento", chargerays = "dragon",
+        chargetrails = "venombow", charmloop = "love", chromablack = "gravity", chromalines = "gravity", circlechain2 = "portal",
+        circlechain3 = "portal", circleee = "gravity", circleinner001 = "phoenix", circleinner001motor6d = "phoenix", circleinnermotor6d = "phoenix",
+        circleouter001 = "phoenix", circleouter001motor6d = "phoenix", circleoutermotor6d = "phoenix", clashes = "dualflintlock", clawsmotor6d = "phoenix",
+        clientdash = "kitsune", clonetrap = "midnightblade", clonetrapexplosion = "midnightblade", closingembers = "portal", cloudcore = "dragon",
+        clouddisappear = "pain", clouddisappear1 = "pain", cloudholder = "lightning", cloudmiddle = "dragon", cloudp22 = "gravity",
+        cloudspin = "lightning", cogball = "magnet", cogspark = "magnet", colorbackround = "kabucha", colorcircles = "dough",
+        coloring = "buddha", colorspokes = "dough", colorwind = "blizzard", compute2jointikposition = "dragon", contrastshard = "dualflintlock",
+        contrastshards = "pain", copyingthe = "dragon", coutside = "control", coutsideprojectiledrag = "control", cportal = "portal",
+        crack116 = "diamond", crack21 = "diamond", crack34 = "diamond", crack46 = "diamond", crack56 = "diamond",
+        crack610 = "diamond", crack715 = "diamond", crack815 = "diamond", crackedfloor = "dough", crackedwall = "gravity",
+        crackstrail = "dough", cratermodes = "dragontrident", createblade = "blade", crecenst = "flame", crescent8 = "longsword",
+        crescentblack4 = "longsword", crescentdash = "midnightblade", crescents3 = "spikeytrident", crescents4 = "spikeytrident", crescents5 = "spikeytrident",
+        crescents6 = "spikeytrident", crescentsdark = "spikeytrident", crescentsloose = "dragon", cresent = "bazooka", cresent2 = "bazooka",
+        cresentpre = "spikeytrident", crevamp = "pain", crust1 = "diamond", crust1010 = "diamond", crust111 = "diamond",
+        crust121 = "diamond", crust133 = "diamond", crust137 = "diamond", crust314 = "diamond", crust414 = "diamond",
+        crust520 = "diamond", crust54 = "diamond", crust620 = "diamond", crust66 = "diamond", crust714 = "diamond",
+        crust75 = "diamond", crust812 = "diamond", crust9 = "diamond", crystalburst = "diamond", cshockwave = "love",
+        cstartupcharge = "tiger", ctornado = "phoenix", ctrail = "portal", cubes1 = "magnet", cubes3 = "magnet",
+        curst2 = "diamond", curvyring = "ironmace", cutburn = "gas", cutpart = "gas", cutsbig = "smoke",
+        cutshock = "love", cutshockblue = "love", cwerewolfexecute = "tiger", cylinder020motor6d = "magnet", cylinder021motor6d = "magnet",
+        cylinderbroken = "magnet", cylindershockwave = "pain", cylindervisual = "dough", daggerinside = "control", daggeroutside = "control",
+        darkdisolve = "kabucha", darkdust = "shadow", darkerfireshards = "flintlock", darkfireshape = "dragon", darkred = "dragonstorm",
+        darkred2 = "dragonstorm", darkring = "spider", darkrocks = "dark", darkroughshard = "kabucha", darkshadeflame = "phoenix",
+        darkshadeflamemotor6d = "phoenix", darkshard = "pain", darkslashline = "curseddualkatana", darktrail = "dragon", dashandslash = "tushita",
+        dashemit = "pain", dashflipbook = "dragon", dashmodel = "shadow", dashslashes = "trex", dashsound = "phoenix",
+        dashtornadomodel = "blade", deadlyrush = "saber", debrislines = "spring", decalfirering = "dragon", defaultc1 = "spikeytrident",
+        deformwind = "kabucha", defspine = "ice", deftail = "ice", defwingl = "ice", defwingr = "ice",
+        delayedexplosion = "rumble", delaystartimpact = "tiger", demonxheld = "yeti", devilangel = "spirit", dialoguelayout = "gas",
+        diamondv = "diamond", disappearimpact = "magnet", disappearmodel = "pain", disassemblebody = "control", disolveinner = "dualflintlock",
+        disperseaura = "pain", distortion2 = "gravity", distortionweld = "gravity", dizzyhandle = "pain", dlines1 = "gravityblade",
+        dlines2 = "gravityblade", donuts = "dough", donuttween = "dough", doorborder = "portal", doorcc = "portal",
+        doorfill = "portal", doorwall = "portal", dotsupper = "magma", dougharm = "dough", doughattachment = "spikeytrident",
+        douplosion = "dough", downimpact = "magnet", downleft = "kabucha", downmiddle = "kabucha", downslash = "rengoku",
+        dragonaura = "lightning", dragonbasicattack = "dragon", dragonbasicattackbig = "dragon", dragongrow = "lightning", dragonmoverclass = "dragon",
+        dragontest = "dragontalon", drawtriangle = "portal", dualbladex = "dualheadedblade", dualbladez = "dualheadedblade", dualbladezhit = "dualheadedblade",
+        dualflintlocksz = "dualflintlock", dualwind = "dough", dustbrick = "dough", dustparticle = "sand", dustspike = "control",
+        dustspots = "spikeytrident", dusttris = "dragon", dynamicdebris = "tiger", earl001 = "dragontrident", earr001 = "dragontrident",
+        electricityaura = "dragon", electricprison = "pole2ndform", emberrings = "flame", embersdough = "spikeytrident", emitdarkattachment = "portal",
+        emitedisapear = "dragonstorm", emitlightattachment = "portal", emitonpulse = "love", emitpop = "gravity", emitthese = "light",
+        endimpactmodel = "magnet", ending118 = "diamond", ending218 = "diamond", ending321 = "diamond", ending4 = "diamond",
+        ending512 = "diamond", ending61 = "diamond", endslash = "truetriplekatana", enemyaura = "pain", enemyhighlight = "pain",
+        enemyhit = "koko", enemyrootattach = "diamond", enemyscreen = "refinedslingshot", energybeams = "skullguitar", energychargeinit = "phoenix",
+        energychargeloop = "phoenix", energyclouds = "godhuman", energyexplosion = "deathstep", energyripple = "dragon", energysparkles = "skullguitar",
+        enhancedash = "gas", expandingpart = "skullguitar", expandingpart2 = "skullguitar", expandmodel = "lightning", explodefloor = "gravity",
+        explosio = "sand", explosionbig = "pain", explosionfinal = "magnet", explosionfinalmodel = "magnet", explosionfinalmodelold = "magnet",
+        explosionfire = "dough", explosionphase = "pain", explosionsetmodel = "lightning", explosionsmoke = "magma", explosionsource = "skullguitar",
+        explosionstars = "dragon", explosionstart1 = "magnet", explosionstart2 = "magnet", explosionstartmodel = "lightning", explosionstartold = "pain",
+        explosiontest = "dough", exstartimpact = "magnet", exstartimpact2 = "magnet", extraeffects = "rubber", extraflamemodel = "dragontalon",
+        extrasmotor6d = "magnet", eye001motor6d = "flail", eye002 = "flail", eye002motor6d = "flail", eyelines001 = "phoenix",
+        eyelines001motor6d = "phoenix", eyesmotor6d = "phoenix", facecamerapart = "buddha", faintlight = "skullguitar", fallauraflame = "magnet",
+        fallimpact = "lightning", fan1lp001 = "magnet", fan2lp001 = "magnet", fangurs = "magnet", fastcrescent = "spikeytrident",
+        fatspec = "gas", fboulder = "gravity", fbsmoke = "flail", fieldaura = "magnet", fimpact = "dragon",
+        finalaura = "pain", finalaura2 = "pain", finalauraface = "pain", finalexplosioncharge = "dragon", finalswipe = "phoenix",
+        fingers = "magnet", finguhs = "magnet", finisherphase = "dragontalon", firearrow = "musket", fireaura = "dragontalon",
+        firebeamcharge = "flame", fireboom = "dragontalon", fireboom2 = "dragontalon", firebullet = "flame", firecone = "dragontalon",
+        firedisapear = "dragonstorm", fireelec = "dragonstorm", fireexplosion1 = "dragonbreath", firefist = "flame", firefistcharge = "flame",
+        firefistchargeeffect = "flame", firefliescharge = "flame", firegroundspikeyfire2 = "kabucha", fireline = "dragonstorm", fireorbmodel = "dragon",
+        fireorbmodelmain = "dragon", firepillar = "flame", firepillarcharge = "flame", fireprojectile2 = "dragon", firerings = "dragontalon",
+        firerise = "dragon", firerootpart = "magmablaster", fireround = "dragonstorm", firesblue = "dragon", fireshapeloose = "dragon",
+        firesparks = "phoenix", firesstretch = "dragon", firetrailpart = "dragonstorm", firetrailwindup = "musket", fireyshards = "kabucha",
+        fireysmoke = "dragonstorm", fistattachment = "dough", fistextend = "dough", fistlayer = "dough", fistlayerattachment = "dough",
+        flake1 = "blizzard", flake2 = "blizzard", flake3 = "blizzard", flameback = "phoenix", flamebackmotor6d = "phoenix",
+        flameembers1 = "phoenix", flameembers2 = "phoenix", flamehair2 = "phoenix", flamehair3 = "phoenix", flamekickspin2 = "blizzard",
+        flames1 = "phoenix", flamesloose = "dragon", flamewings = "phoenix", flamingoride = "love", flashblue = "pole1stform",
+        flashboom = "dragontalon", flashingcircles = "dualflintlock", flashstar = "curseddualkatana", flashstarrays = "curseddualkatana", fleckwind = "blizzard",
+        flickout = "yeti", flight3 = "gas", flighttransitionwind = "dragon", flighttransitionwind2 = "dragon", flintlockx = "flintlock",
+        flintlockz = "flintlock", flipdust = "gas", floatsparks = "godhuman", floorbasering = "blizzard", floorburst = "dragon",
+        floorend = "love", floorexpand = "dough", floorfrost = "yeti", floorhand = "dough", floorlines = "rubber",
+        floormark = "dragon", floorrelease = "gravity", floorripple = "gravity", floorripple2 = "gravity", floorshockwaves = "dough",
+        floorwindup = "pain", flowera = "longsword", flowerb = "longsword", flowerc = "longsword", fluidlightning = "pole1stform",
+        fluidlightningmini = "pole1stform", flyingflames = "phoenix", flyingflames2 = "phoenix", flyingkick = "phoenix", flyingpaint = "refinedslingshot",
+        flyingpaintgreen = "refinedslingshot", flyingtridenthit = "spikeytrident", flyingtridentpull = "spikeytrident", foamemitter = "dragon", fogspray = "shadow",
+        footspike = "ice", forcefieldparticle = "skullguitar", forearm = "dough", forearmattachment = "dough", forwardlines = "dough",
+        fportalteleport = "portal", fracturerings = "dragon", freedust = "blizzard", frepel = "magnet", frontattachment = "dough",
+        frontb = "dragon", frontlight = "blizzard", frontstar = "dragon", frontt = "dragon", fshockwave = "phoenix",
+        fslashes = "kitsune", fslashestransformed = "kitsune", ftalon = "phoenix", fteleportdamageparticles = "portal", ftrail = "light",
+        ftrailpart = "phoenix", ftrailshockwave = "phoenix", fullbodycannon = "phoenix", fullbodyhealing = "phoenix", fullbodyspin = "blade",
+        funnelwind = "blizzard", funtransformed = "phoenix", galaxyimpactblack = "gravity", gammaknife = "control", gasblade = "gas",
+        gasskillc = "gas", gasskillz = "gas", gattling = "rubber", generalarea = "dualflintlock", generichit = "shadow",
+        ghostify = "ghost", giantstringbeam = "spider", glarepart = "light", glide2 = "dragon", glidemodel = "dragon",
+        glimmer = "light", glowcracks = "gravity", glowdust = "shadow", glowemit = "gravityblade", glowlayer = "dragon",
+        glowlight2 = "dragontrident", glowlight3 = "dragontrident", glowpart = "darkdagger", glowspikes = "blizzard", grabbeamclouds = "gas",
+        graborbitclouds = "gas", grabtrailstartimpact = "gas", grassimpact = "longsword", grassimpact2 = "longsword", grassout = "longsword",
+        gravity1ballshockwave = "gravity", gravity2ballshockwave = "gravity", gravity3ballshockwave = "gravity", gravity4ballshockwave = "gravity", gravitypush = "gravity",
+        gravitywarp = "gravity", gravityzfloor = "gravity", gravprticle = "gravity", gravup = "gravity", gravxfloor = "gravity",
+        groundattach = "skullguitar", groundattachment = "portal", groundauramodel = "magnet", groundboulder = "gravity", groundburn1 = "lightning",
+        groundburnt = "waterkungfu", groundcrack1 = "magnet", groundcutblue = "gas", groundcutblue2 = "gas", grounddust = "godhuman",
+        groundeffs = "spring", groundgas1 = "magnet", groundgas2 = "magnet", groundgasold = "magnet", groundglow1 = "dragontrident",
+        groundglow2 = "dragontrident", groundimpact3 = "rocket", groundlines = "curseddualkatana", groundportal = "portal", groundrocksmodel = "dragon",
+        groundsand = "sand", groundshards = "magma", groundshockwave1 = "pole1stform", groundshockwavemain = "pole1stform", groundshockwavemain2 = "pole1stform",
+        groundslamimpact = "magnet", groundslashblue = "gas", groundslashpurple = "gas", groundtoucher = "gravity", growmodel = "pain",
+        guitardistort = "skullguitar", guitarm1 = "skullguitar", gustsound = "phoenix", halfwindsphere = "quake", haloreal = "flail",
+        halosmotor6d = "phoenix", hammerarcsteel = "magnet", hammerendimpact = "magnet", handattachment = "blizzard", handlebig = "gas",
+        handofgod = "pole2ndform", handpart = "gravity", handpart2 = "gravity", handparticles = "shadow", handthroweffect = "dragon",
+        headattachment = "dough", headbox = "dragon", headbut3windup = "pain", headcharge = "pain", headimpact = "pain",
+        headimpact2 = "pain", headimpact3 = "pain", headpart = "shadow", headspin = "portal", heartpart = "love",
+        heatmark = "dough", heatwavecharge = "dragon", heavywind = "kabucha", heelikl = "flail", heelikr = "flail",
+        heldaura = "magnet", heldendimpact = "magnet", heldmotion = "magnet", heldstartimpact = "magnet", hhhcfire2 = "flame",
+        highlightinvert = "gravity", hitauram = "lightning", hitbym1 = "tiger", hitemittershadow = "darkdagger", hitmodel = "pain",
+        hitpassive = "magnet", hitpoint = "phoenix", hitring = "rumble", hitring2 = "darkstep", hitslash = "yama",
+        holdaura2 = "magnet", holdaura2model = "magnet", holdball = "pain", holdbeam = "lightning", holdbeam1 = "lightning",
+        holdbeam2 = "lightning", holdcloud = "lightning", holdcloudold = "lightning", holdslashes = "trex", holdxeffect = "shadow",
+        holdzeffect = "shadow", hollowcylinder = "rubber", hollowcylinder1 = "rubber", hollowcylinder2 = "rubber", hotdusttris = "dragon",
+        hrppush = "gravity", hybridboxes = "dragon", hybridflight = "phoenix", hybridtransform = "phoenix", iceage = "ice",
+        iceagecharge = "ice", icearms = "ice", icebird = "ice", icebirdcharge = "ice", icebirdieflapping = "ice",
+        icedebris1 = "ice", icedebris2 = "ice", iceshards = "blizzard", icestomp = "ice", icestomp2 = "ice",
+        icestompcharge = "ice", icestorm = "ice", icestormcharge = "ice", imagesextremecooltrail3 = "combat", imapctemit = "gravityblade",
+        impactair = "gravity", impactfulspikecolor = "gravity", impactfulspikedark = "gravity", impactfx = "longsword", impactline1 = "magnet",
+        impactparticles = "darkdagger", impactred = "magmablaster", impactrocks = "yeti", impacttrail = "magnet", initcharmexplosion = "love",
+        initialslash = "darkblade", initialsmoke = "smoke", initialsmokelocked = "smoke", initwrap = "refinedslingshot", inkdrop1 = "refinedslingshot",
+        inkdrop2 = "refinedslingshot", inlines = "dragon", innerfire = "flame", innerring = "smoke", innerwavelong = "gravity",
+        inrays = "curseddualkatana", inring2 = "gravity", insidered = "pain", invertedball = "skullguitar", inviswall = "portal",
+        jaggedcylinder = "gravity", jet002 = "magnet", jetpack001 = "magnet", jetpack001motor6d = "magnet", jetpackarcsteel = "magnet",
+        jetpackmotor6d = "magnet", jewelsoflight = "light", jewelsoflightcharge = "light", jumpstartimpact = "magnet", kabuchax = "kabucha",
+        kabuchaz = "kabucha", kiaura = "darkdagger", kickimpact = "darkstep", kickspin2 = "blizzard", landimpactold = "magnet",
+        landminespawn = "bomb", latchenemy = "saishi", launchmodel = "pain", launchparticles = "pain", lavaflow2 = "waterkungfu",
+        layer014 = "gravity", layerneon = "portal", lazarmodel = "diamond", lazerhit = "diamond", leaptrail = "longsword",
+        leftarm001 = "magnet", leftclickdash = "phoenix", leftclickimpact = "skullguitar", leftclickswipehit = "leopard", leftclickwind = "phoenix",
+        leftdriftattachment = "dough", leftenabled = "dragonstorm", leftpart = "smoke", leftphoenixfoot = "phoenix", leftrocket = "magnet",
+        leftrocketmotor6d = "magnet", leftshockwave = "godhuman", legmesh = "deathstep", lepoard = "flail", level1smoke = "shadow",
+        level2smoke = "shadow", level3smoke = "shadow", lightabsorption1 = "buddha", lightabsorption2 = "buddha", lightkick = "light",
+        lightkickcharge = "light", lightningbolt0 = "lightning", lightningbolt1 = "lightning", lightningdelayed = "pole1stform", lightningdragon = "rumble",
+        lightningground = "pole1stform", lightningrain = "rumble", lightningsquash = "curseddualkatana", lightwind = "kabucha", lineblue = "longsword",
+        linedebris = "dough", linedisapear = "dualflintlock", linepurple = "longsword", lineseff = "longsword", linesin = "gravityblade",
+        linesin2 = "gravityblade", linespikes = "godhuman", linesu = "gravityblade", linesu2 = "gravityblade", lingerglowdust = "shadow",
+        lingeringcircle = "spikeytrident", lingeringcrescent = "longsword", lingeringrotation = "spikeytrident", lingersmoke = "shadow", lingerwrap = "refinedslingshot",
+        littlecircles = "flintlock", littlestars = "pain", longfire = "dragonstorm", longline = "ironmace", longlineblack = "ironmace",
+        longsmokepart1 = "dragonbreath", longsmokepart2 = "dragonbreath", loosesmoke = "shadow", lowstrings = "spikeytrident", lpcog1001 = "magnet",
+        lpcog2001 = "magnet", lpcube001 = "magnet", lpcurvedpipe001 = "magnet", lpcurvedpipetall001 = "magnet", lplong = "magnet",
+        lplong001 = "magnet", lpmisc2001 = "magnet", lpmisc2b001 = "magnet", lpmisc3001 = "magnet", lpmisc4001 = "magnet",
+        lpnail001 = "magnet", lpnaildamaged001 = "magnet", lppipe001 = "magnet", lppipe1v2001 = "magnet", lppipe2v2001 = "magnet",
+        lppipe3v2001 = "magnet", lppipecurvedv2001 = "magnet", lppipev2001 = "magnet", lpsaw001 = "magnet", lpsawdamaged001 = "magnet",
+        lpscrew001 = "magnet", lpscrewdamaged001 = "magnet", lrslashinner = "spider", lrslashouter = "spider", lwindattach = "dragon",
+        m1combo = "kitsune", m1groundslamfelku = "yeti", m1uppercutfelku = "yeti", magmadetail = "magma", magmagunx = "magmablaster",
+        magnetaura1 = "magnet", magnetaura2 = "magnet", magnetaura3 = "magnet", magnetmodelo = "magnet", magnetmodelold = "magnet",
+        mainmotor6d = "magnet", mainprojectile1 = "magnet", mainscale = "lightning", mainwindup = "musket", mammothpunt = "mammoth",
+        meshesmagufloorcircle0021 = "magma", meshesmagufloorcircle0041 = "magma", meshestest2icosphere001 = "dragonbreath", meshestridentcircle0011 = "spikeytrident", meshestridentcircle0021 = "spikeytrident",
+        meshtornados = "phoenix", meshwind = "kabucha", meteo3rout = "gravity", meteorbampremains = "gravity", meteorexplode = "gravity",
+        meteorout = "gravity", metoerin = "gravity", middark = "hallowscythe", middleflame = "gas", middleleft = "kabucha",
+        middleright = "kabucha", middlering = "light", midstar = "magmablaster", minicut = "gas", minicut2 = "gas",
+        minionspin = "pain", minionstartimpact = "gas", minislashline = "curseddualkatana", minislashrotate = "curseddualkatana", mochibits = "spikeytrident",
+        modeblue = "deathstep", mousebampdicator = "gravity", mouthoffset = "dragon", movementassets = "dragon", movewindred = "gravity",
+        movewindup = "gravity", multicutspart = "gas", musictrails = "sound", musketx = "musket", needles = "blizzard",
+        negativeburst = "godhuman", negativecore = "godhuman", neonbig = "magnet", neonembers = "curseddualkatana", neonmotor6d = "magnet",
+        neonsmal = "magnet", newdaggerx = "control", newtex = "rumble", notesbeam = "sound", obisencelines = "gravity",
+        objectcache = "yeti", octoarm1 = "refinedslingshot", octoarm2 = "refinedslingshot", octoarm3 = "refinedslingshot", octoarm4 = "refinedslingshot",
+        octoarm5 = "refinedslingshot", octoarm6 = "refinedslingshot", octoarm7 = "refinedslingshot", octoarm8 = "refinedslingshot", orangepart = "sand",
+        orbhelda1 = "lightning", orbhelda1olddd = "lightning", orbits = "dragon", orblines = "godhuman", orbmodel = "dragonstorm",
+        orbpurpleouter = "gravity", orbshoot = "dragon", orbtrailmodel = "dragon", originalshoot = "dragontrident", outerattachment = "portal",
+        outerb = "spider", outerimpact = "dualflintlock", outerrays = "portal", outershock = "skullguitar", outert = "spider",
+        outside038 = "gravity", outter = "portal", outtermiddle = "portal", overimpact = "lightning", overlava = "magmablaster",
+        overwind = "dualflintlock", painscreen = "pain", paint3 = "refinedslingshot", paintrail = "pain", paraboloid = "yeti",
+        paritlcexta = "longsword", partic2leemitter = "dragonbreath", particlebox = "curseddualkatana", particlecontainer = "blizzard", particlefolder = "skullguitar",
+        particlepart = "darkstep", particlespecs = "spider", passiveaura = "magnet", passivescraps = "magnet", patheticlittleboy = "dragon",
+        patternblue = "pole1stform", patterndark1 = "pole1stform", peakaura = "magnet", pesadoexplosion = "sand", phase1old = "magnet",
+        phase2b = "magnet", phase3b = "magnet", phaseattachment = "godhuman", phasehold = "pain", phaselines = "godhuman",
+        phoenixboxfire = "phoenix", phoenixc = "phoenix", phoenixcirclefire = "phoenix", phoenixdash = "phoenix", phoenixexplosion = "phoenix",
+        phoenixexplosion2 = "phoenix", phoenixflamedrip = "phoenix", phoenixhybridcontractwings = "phoenix", phoenixidle = "phoenix", phoenixv = "phoenix",
+        phoenixx = "phoenix", phoenixz = "phoenix", physicalfruitmodules = "control", piercecone = "curseddualkatana", pikaflyeffect = "light",
+        pipeaura = "magnet", plane002motor6d = "truetriplekatana", playerchargeup = "kabucha", playerwrapchain = "portal", poleexplosivecloud = "pole1stform",
+        polelightningrain = "pole1stform", portalattach = "portal", portaleye = "portal", portaljump = "portal", portaljumptrail = "portal",
+        portalmodel = "portal", portalsurround = "portal", portaltemplatec = "portal", postexplosionfire = "kabucha", powerup = "pain",
+        preanimations = "control", preasure = "dragonstorm", preattachment = "rumble", prebackground = "sand", prechargeaura = "pain",
+        preexplosion = "pain", preparedvfxclones = "magnet", primarysmoke = "smoke", projectile3 = "rocket", projectilearcsteel = "magnet",
+        projectilebig = "bisento", projectilebreak = "musket", projectileburn = "rengoku", projectileold = "magnet", projectilering = "spikeytrident",
+        projectilestart = "yama", projectilewhoosh = "skullguitar", pulldown = "gravity", pullimpact = "magnet", pulllines = "flame",
+        pullradius = "portal", pullsphere = "flame", pullsphere2 = "flame", pulse2 = "skullguitar", pulsedistortbig = "gravity",
+        pulseeffect = "buddha", punchendair = "godhuman", punches = "blade", purplefire = "flintlock", purpleslashes = "shadow",
+        purplesmoke = "gravity", quakec = "quake", quakefist = "quake", quakesphere = "quake", quakev = "quake",
+        quakex = "quake", quakez = "quake", radialdebris = "dough", rainbowspikes = "godhuman", rainorigin = "light",
+        randlightning = "godhuman", randlightning2 = "godhuman", rayfinal = "magnet", raysin = "dragon", raysmall = "magnet",
+        raysout = "dragon", raysthick = "buddha", raywaves = "spikeytrident", readysignal = "diamond", realisticburst = "gravity",
+        redcolorcorrection = "pain", redcprojectiledrag = "kitsune", redcutscene = "kitsune", redembers = "kitsune", redfireshard = "magmablaster",
+        redlava = "magmablaster", redm1arm = "kitsune", redm1bindableupdate = "kitsune", redm1combo = "kitsune", redorb = "kitsune",
+        redseep = "magmablaster", redshine = "curseddualkatana", redsolid = "magmablaster", redwind = "curseddualkatana", reference2 = "dough",
+        referenceog = "dough", refinedslingshotx = "refinedslingshot", refinedslingshotz = "refinedslingshot", rengokuskill1 = "rengoku", replicatebody = "dragon",
+        returnaura = "blade", returnn = "rubber", rflight = "flame", rightarm001 = "magnet", rightb = "dragon",
+        rightdriftattachment = "dough", rightenable = "dragonstorm", rightpart = "smoke", rightphoenixfoot = "phoenix", rightrocket = "magnet",
+        rightrocketmotor6d = "magnet", rightshockwave = "godhuman", ring11l = "phoenix", ring11r = "phoenix", ring1fat = "spikeytrident",
+        ring1l = "phoenix", ring1r = "phoenix", ring2fat = "spikeytrident", ringbeamimpact = "dragon", ringbeammodelo = "dragon",
+        ringbeammodelo2 = "dragon", ringcloud = "gravity", ringin = "gravity", ringinblack = "gravity", ringsout = "gravity",
+        ringweld = "magnet", ripple2 = "dragontrident", risingtrail = "dragon", rlslashinner = "spider", rlslashouter = "spider",
+        rngrocks = "gravity", rockdebris = "longsword", rocketkick = "deathstep", rocketstartup = "rubber", rockmodule = "eagle",
+        rockripple1 = "tiger", rocks14 = "longsword", rocksinner = "portal", rocksouter = "portal", rockspinner = "lightning",
+        rocksx = "dough", rocksy = "dough", rootattach = "diamond", roothip = "shadow", rotatedattachment = "curseddualkatana",
+        rotatepart = "lightning", rotatingbits1blue = "pole1stform", rotatingbits2blue = "pole1stform", roughshards = "kabucha", roundwind = "blizzard",
+        rwindattach = "dragon", saddixvictim = "saishi", saddizheld = "saishi", saddizvictim = "saishi", sandboom = "sand",
+        sandcircle = "sand", sandexplosion = "sand", sandflighteff = "sand", sandhand = "sand", sandhandleft = "sand",
+        sandhandright = "sand", sandhold = "sand", sandrelease = "sand", sanic2 = "bisento", sanic3 = "bisento",
+        scales1 = "dragonbreath", scales2 = "dragonbreath", scene1 = "control", scene2 = "control", scorchlayer = "dragon",
+        scrap1 = "magnet", scrap2 = "magnet", scrap3 = "magnet", scrap4 = "magnet", scrapaura = "magnet",
+        scrapmodela = "magnet", scrapmodela2 = "magnet", scrapmodela3 = "magnet", scrapparams = "magnet", screamaura = "ghost",
+        screamscreeneffect = "ghost", screencolordc2 = "dragon", screencolordrac = "dragon", screencolordtec = "dragon", screencolordv2 = "dragon",
+        screencolorgz = "gas", screencolorlc = "lightning", screencolorlc2 = "lightning", screencolorlv = "lightning", screencolorpv = "pain",
+        screencolorpv2 = "pain", screentbm = "dough", seadragonfury = "dragontrident", secondaryflares = "dough", secondexplode = "longsword",
+        secondfinalswipe = "phoenix", segmentfire = "dragon", segmentglint = "dragon", segmentsmotor6d = "magnet", selfdestruct = "bomb",
+        selfweld = "bisento", setcameraattribute = "control", shadowxprojectile = "shadow", shapeshift = "dough", shards6 = "longsword",
+        shardscolor1 = "gravity", shardscolordark = "gravity", shardscontrast6 = "longsword", shardsdark = "spikeytrident", shardsdown = "gravity",
+        shardsflying = "spikeytrident", shardsflyingblue = "pole1stform", shardslight = "spikeytrident", shardspread = "dough", shardsup = "gravity",
+        shardyyycolordark = "gravity", sharky = "sharkmankarate", sharpcrescent = "spikeytrident", sharpfire = "dragonstorm", sharpfire2 = "dragonstorm",
+        sharppoint = "dualflintlock", sharprays = "dragon", sharpred = "magmablaster", sharpshared = "flintlock", shell1 = "darkdagger",
+        shell2 = "darkdagger", shick1 = "sand", shiftcamera = "dough", shinepartawaken = "light", shisuizheld = "shizu",
+        shisuizvictim = "shizu", shockexpl = "combat", shockpillar = "lightning", shocksquashed = "bomb", shockthick = "bomb",
+        shockwave4 = "spikeytrident", shockwaveemit = "pain", shockwavefast = "love", shockwavefull = "dough", shockwavemain4 = "spikeytrident",
+        shockwavemain5 = "spikeytrident", shockwaveold = "magnet", shockwaveparticles = "shadow", shockwaves2 = "ice", shockwavestart = "love",
+        shockwavestart2 = "love", shockwavewind = "quake", shoot3 = "dough", shootcast = "dragontrident", shootfx = "gravity",
+        shootimpactold = "magnet", shortcrescent = "longsword", shotgun106 = "diamond", shotgun11 = "diamond", shotgun111 = "diamond",
+        shotgun1220 = "diamond", shotgun21 = "diamond", shotgun32 = "diamond", shotgun42 = "diamond", shotgun528 = "diamond",
+        shotgun64 = "diamond", shotgun711 = "diamond", shotgun87 = "diamond", shotgun96 = "diamond", shotmodel = "dualflintlock",
+        shotparticles = "bazooka", shrinktrail = "control", shuntedfree = "godhuman", sideimpact = "magnet", sidesshockwave = "dough",
+        silverlegs = "godhuman", simpleelasticcatenary = "portal", singleembers = "dragon", singularbeam = "pain", sizegraph2 = "gravity",
+        skill1projectile = "trident", skill2air = "dragontrident", skill2dash = "rengoku", skill2projectileslashes = "rengoku", skill2pushandslash = "rengoku",
+        skill2victimburn = "rengoku", skill2whirlpool = "dragontrident", skillxheld = "bisento", skullexplosion = "skullguitar", skulljaw = "skullguitar",
+        skulltop = "skullguitar", slam1028 = "diamond", slam11 = "diamond", slam113 = "diamond", slam124 = "diamond",
+        slam1315 = "diamond", slam146 = "diamond", slam151 = "diamond", slam161 = "diamond", slam227 = "diamond",
+        slam327 = "diamond", slam412 = "diamond", slam56 = "diamond", slam66 = "diamond", slam736 = "diamond",
+        slam820 = "diamond", slam92 = "diamond", slamimpact = "magnet", slashexplosion = "godhuman", slashforwarrd = "longsword",
+        slashline = "curseddualkatana", slashlong = "dragon", slashmodel2 = "dragon", slashpartdark = "godhuman", slashparticlepart = "shadow",
+        slashpartleft = "godhuman", slashpath = "control", slashsplash = "control", slashswirl = "longsword", slashthingcolor = "gravity",
+        slashv1 = "darkblade", slashv2 = "darkblade", slashv3 = "darkblade", slashvictim = "longsword", smallerimpact = "flintlock",
+        smallerprojectile = "flintlock", smallfiretrail = "flintlock", smallgrabtrail = "gas", smalllines = "rubber", smallorb = "dragonstorm",
+        smallring = "darkstep", smallslash = "soulcane", smallspinny = "flame", smallspintrail = "dragon", smallstabs = "tushita",
+        smallstar = "flintlock", smallwave = "ice", smallwind = "rubber", smokebig = "gravity", smokeblobs = "dough",
+        smokein = "gravity", smokeloose = "shadow", smokepath = "dough", smokeup5 = "longsword", sniperparticle = "spider",
+        snowbasic = "blizzard", snowcloud = "blizzard", snowclouds = "blizzard", snowdot = "blizzard", snowdustwave = "blizzard",
+        snowspin = "blizzard", snowtrailpart = "blizzard", softlines = "godhuman", softrays = "dragon", soulbeam = "soulcane",
+        soulguitarxflipbook = "skullguitar", soundcskill = "sound", soundcskillv2 = "sound", soundshield = "sound", spaceatmosphere = "portal",
+        spaceskybox = "portal", sparkfx = "shadow", sparkle2 = "blizzard", sparks1 = "blizzard", sparksimpact = "dragon",
+        sparkup = "bomb", spasmenemy = "saishi", spawnparticles = "spider", specslonger = "flail", spherecrack = "dragon",
+        sphereexplosion = "dragon", sphereexplosion2 = "dragon", spherering = "dragon", sphereslicesv1 = "darkblade", sphereslicesv2 = "darkblade",
+        sphereslicesv3 = "darkblade", spikeblack = "ironmace", spikeburst = "godhuman", spikedark = "godhuman", spikefire = "magma",
+        spikelight = "godhuman", spikespin = "spike", spikesummon = "spike", spikesweld = "refinedslingshot", spikeyshard = "dualflintlock",
+        spikeytridentgrip = "spikeytrident", spikyflares = "dough", spikywave = "dough", spinaura = "magnet", spinbig = "gravity",
+        spine002 = "flail", spinmesh1 = "yama", spinmesh2 = "yama", spinmodel = "blade", spinningwaves = "portal",
+        spinrock = "lightning", spinshockwave = "dough", spinslash1old = "magnet", spinslashmodel = "magnet", spinslashmodel2 = "magnet",
+        spinsmoke = "flail", spinwind2 = "gravity", spiralbeams = "yeti", spiralbeams2 = "yeti", splash4 = "dragontrident",
+        splashstar = "dragon", splashstar2 = "dragon", splat1 = "refinedslingshot", splat3 = "refinedslingshot", spoke2 = "dough",
+        spoke3 = "dough", springknock = "spring", springleap = "spring", spriteparticle = "dough", square2 = "darkstep",
+        squashshard = "rubber", stage1swipe = "gravity", stageeffects = "portal", stagefloor1 = "gravity", stagefloor2 = "gravity",
+        stagefloor3 = "gravity", stagepart = "portal", standard2 = "dough", staraura = "dragontalon", starbg = "dragon",
+        starcolorbig = "light", stardust = "dragonstorm", staremit = "dragonstorm", starexplosion = "dragon", starexplosionbig = "dragon",
+        starexplosionsmall = "dragon", starimpact = "magnet", starinner = "light", starorb = "dragon", starorbmodel = "dragon",
+        starslinger = "dragonstorm", starssplit = "dragonstorm", starstartimpact = "dragon", starstartimpactsmall = "dragon", startbeammodel = "pain",
+        starthin = "light", startimpact0 = "lightning", startimpact1 = "lightning", startparticles = "magmablaster", startstar = "dragonstorm",
+        startstars1 = "magnet", startstartimpact = "dragon", startupplayfirst = "spider", stepback = "control", stepimpact = "magnet",
+        straightdisperseaura = "pain", straightshock = "spikeytrident", streakflames = "dragon", stretchblack = "flail", stringflighthand = "spider",
+        strinhold = "spider", stronghit = "dough", structuremeter = "control", suckin = "flame", sucksparks = "flame",
+        suctionfire = "dragon", suctionwave = "shadow", summonheart = "love", suncloud = "spirit", sunlightburst = "dragon",
+        sunrays = "light", supercharge = "dragon", superdashready = "yeti", superglow = "portal", swipesignal1 = "gravity",
+        swirl1 = "phoenix", swirl3d = "dough", swirlin = "gravity", swirlsc = "tiger", swirlsx = "tiger",
+        swirlsz = "gravity", sworddisableeffect = "magnet", swordexplode = "light", swordfx = "gravityblade", swordoutput = "longsword",
+        tallspoke = "dough", talonscube = "phoenix", tatterringin = "dragon", tentacles = "dough", texture1 = "magnet",
+        texture3 = "magnet", texture4 = "magnet", texture5 = "magnet", texture6 = "magnet", thinblue = "godhuman",
+        thinwind = "dough", throwimpactmodel = "pain", throwrocks = "yeti", throwtarget = "dough", thunderimpact = "lightning",
+        tier1arcsteel = "magnet", tier1aura = "magnet", tier1auraold = "magnet", tier2arcsteel = "magnet", tier2aura = "magnet",
+        tier3arcsteel = "magnet", tier3aura = "magnet", tier3auraside = "magnet", toonlightningstatic = "love", toplayer = "portal",
+        topleftcorner = "spider", toprightcorner = "spider", topring = "light", tornado1 = "sand", tornadoelectrons = "phoenix",
+        tornadosound = "phoenix", tornadotrails = "truetriplekatana", tornadotrails2 = "truetriplekatana", torturingpulse = "pain", trailattach = "magma",
+        trailbody = "darkstep", traileffectbig = "pain", trailing1 = "diamond", trailing2 = "diamond", trailing3 = "diamond",
+        trailing4 = "diamond", trailinner = "darkdagger", trailog = "dough", trailouter = "darkdagger", transfloorfire = "tiger",
+        travelring = "shadow", travelshockwave = "pain", travelslash = "phoenix", tripleslash = "saber", tsunamifx = "quake",
+        ttrail = "spider", twinklebg = "dragon", underwind = "dualflintlock", unpackasdirectory = "advancedcombat", untransformedz1schargeupfelku = "yeti",
+        upleft = "kabucha", upmiddle = "kabucha", upperarc = "dragon", upperjaw = "dragonstorm", upperlegl = "phoenix",
+        upperlegr = "phoenix", upslash = "rengoku", upwardssmoke = "smoke", varenadimension = "portal", vcharge = "sound",
+        vcombo = "eagle", vconductorblackhole = "sound", vconductorexplode = "sound", vconductorminiexplode = "sound", vconductorplasma = "sound",
+        vconductorswipe = "sound", vcutscene = "control", verticallightning = "curseddualkatana", vfxhandle = "spikeytrident", vfxpool = "magnet",
+        vialsmall = "magnet", vialtall = "magnet", vibrations = "pain", vibrationsleft = "pain", victimhot = "magma",
+        victimhot2 = "magma", vineexplosion = "longsword", vlaunchprojectile = "sound", vlightlaser = "light", vloaddimension = "portal",
+        vnormal = "control", vorbitingprojectiles = "sound", vortexback = "gravity", vortexwind = "gravity", vportal = "portal",
+        vsuckedin = "portal", vtouch = "creation", vtrail = "portal", vwindup = "light", waitforhiddenaim = "sharkmankarate",
+        wallcollision = "dragon", waterball = "waterkungfu", waterbullet = "waterkungfu", waterfallbasin3123 = "darkstep", waterfallbasinat1 = "darkstep",
+        waterfallbasinat2 = "darkstep", waterfallbasinstuff = "darkstep", waterfx = "quake", waveleft = "spikeytrident", waveright = "spikeytrident",
+        wavering = "smoke", waximpactlfip = "longsword", waxshards = "longsword", waxysmoke = "longsword", weightplayer = "longsword",
+        weirdidkcolor = "gravity", wh1itelines = "spider", whiptarget = "dough", whirl1 = "blade", whirl2 = "blade",
+        whitebackround = "kabucha", whiteblow = "smoke", whitecrescentsshort = "longsword", whitedisolve = "kabucha", whiteimpactgradient = "longsword",
+        whitelong = "longsword", whiter = "magma", whiteshards = "longsword", whitesharp = "kabucha", whiteslam = "smoke",
+        whiteslash = "gas", whiteswirlingwind = "smoke", whitevine = "smoke", widefire = "gas", widnpartic = "spider",
+        windaura = "dragon", windauramodel = "dragon", windball2 = "tiger", windballfire = "tiger", windbeam1 = "portal",
+        windbeam2 = "portal", windbeam3 = "portal", windbeamtrail = "portal", windcrescent = "dragon", windcylinder = "quake",
+        windfragment = "dragon", windparts = "buddha", windsaucer = "shadow", windstuff = "longsword", windunlocked = "flame",
+        windupexplosion = "musket", windwhite = "gravity", windy2 = "combat", wings004 = "phoenix", wings004motor6d = "phoenix",
+        wings005 = "phoenix", wings005motor6d = "phoenix", wingsmotor6d = "phoenix", wtornado = "phoenix", xarrow = "musket",
+        xattack = "longsword", xattract = "magnet", xattractheld = "magnet", xblasts = "bazooka", xbombs = "cannon",
+        xbullet = "flintlock", xcharged = "lightning", xchargeup = "skullguitar", xcoffin = "sand", xdamage = "portal",
+        xdragon = "kabucha", xgattling = "bizarrerevolver", xoutside = "control", xrainimpact = "love", xrainprojectile = "love",
+        xrainradiusvisual = "love", xrockrise = "gravity", xshoot = "magma", xskyimpact = "love", xskyprojectile = "love",
+        xsmoke = "acidumrifle", xsoulorb = "skullguitar", xthrow1 = "yeti", xthrow2 = "yeti", xtransformed = "kitsune",
+        xworldchain = "portal", xworldparticles = "portal", yamaskill1 = "yama", yamaskill2 = "yama", yatamirror = "light",
+        yatamirrorcharge = "light", yellowflames = "phoenix", yellowflamesmotor6d = "phoenix", yellowlava = "magmablaster", yellowsolid = "magmablaster",
+        z1schargeupfelku = "yeti", zattract = "magnet", zattractheld = "magnet", zawakened = "tiger", zchain = "cannon",
+        zcharged = "lightning", zchargeparticles = "shadow", zchase = "lightning", zexplosion = "skullguitar", zfierybullet = "leopard",
+        zfirebullet = "tiger", zfirecharge = "tiger", zfirechargered = "tiger", zfirechargeredkick = "tiger", zigzagdash = "kitsune",
+        zpossess = "shadow", zpossesserupt = "shadow", zprojectile = "love", zpunchhit = "portal", zredheldboss = "yeti",
+        zredheldfelku = "yeti", zredtapfelku = "yeti", zredtapshockwave = "yeti", zshards = "flintlock", zshoot = "magma",
+        zswipe = "sound", ztransformedhit = "kitsune", ztravel = "longsword",
     },
     selected = { Sword = {}, Gun = {}, Fruit = {}, Melee = {}, Race = {} },
     adjust = { Sword = {}, Gun = {}, Fruit = {}, Melee = {}, Race = {} },
@@ -2125,6 +2280,17 @@ do
             cur = cur.Parent
             steps = steps + 1
         end
+        local nm = inst.Name
+        if (nm == "Part" or nm == "Model" or nm == "Folder" or nm == "Slash") and (inst:IsA("BasePart") or inst:IsA("Model") or inst:IsA("Folder")) then
+            local kids = inst:GetChildren()
+            local cap = math.min(#kids, 6)
+            for i = 1, cap do
+                local ck = normalizeWeaponKey(kids[i].Name)
+                if ck ~= "" and weaponCfg.aliases[ck] then
+                    return weaponCfg.aliases[ck]
+                end
+            end
+        end
         return nil
     end
 
@@ -2172,6 +2338,17 @@ do
             local cat = classifier.matchExactNameToCategory(node.Name, node == inst)
             if cat then
                 return cat
+            end
+        end
+        local nm = inst.Name
+        if (nm == "Part" or nm == "Model" or nm == "Folder" or nm == "Slash") and (inst:IsA("BasePart") or inst:IsA("Model") or inst:IsA("Folder")) then
+            local kids = inst:GetChildren()
+            local cap = math.min(#kids, 6)
+            for i = 1, cap do
+                local ck = classifier.normalizeEffectKey(kids[i].Name)
+                if ck ~= "" and aliasToCategory[ck] then
+                    return aliasToCategory[ck]
+                end
             end
         end
         return nil
@@ -2236,7 +2413,7 @@ do
         folder:SetAttribute("PaletteVersion", (folder:GetAttribute("PaletteVersion") or 0) + 1)
     end
 
-    syncNativeFruitVFXColors = function(skipRebuildMap)
+    syncNativeFruitVFXColors = function(skipRebuildMap, preserveFolderCache)
         if not skipRebuildMap then
             classifier.rebuildToolEffectMap()
         end
@@ -2277,7 +2454,7 @@ do
                 end
             end
         end
-        if fxOwner and fxOwner.clearFolderCache then
+        if not preserveFolderCache and fxOwner and fxOwner.clearFolderCache then
             fxOwner.clearFolderCache()
         end
         if syncCharacterRaceVisuals then
@@ -3490,18 +3667,24 @@ local function safeSetSAEmissive(sa, c)
     sa.EmissiveTint = c
 end
 
+local VISUAL_CLASS_MAP = {
+    Part = true, MeshPart = true, UnionOperation = true, WedgePart = true,
+    CornerWedgePart = true, TrussPart = true, SpawnLocation = true, Seat = true,
+    VehicleSeat = true, SkateboardPlatform = true, NegateOperation = true, IntersectOperation = true,
+    SurfaceAppearance = true, SpecialMesh = true, FileMesh = true,
+    ParticleEmitter = true, Trail = true, Beam = true,
+    Fire = true, Smoke = true, Sparkles = true,
+    PointLight = true, SpotLight = true, SurfaceLight = true,
+    Decal = true, Texture = true,
+    ImageLabel = true, ImageButton = true, UIGradient = true,
+    TextLabel = true, TextButton = true, TextBox = true,
+    Frame = true, UIStroke = true, ViewportFrame = true,
+    Highlight = true, SelectionBox = true, SelectionSphere = true,
+    ColorCorrectionEffect = true, Atmosphere = true,
+}
+
 local function isVisualObject(inst)
-    return inst:IsA("BasePart")
-        or inst:IsA("SurfaceAppearance")
-        or inst:IsA("SpecialMesh") or inst:IsA("FileMesh")
-        or inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam")
-        or inst:IsA("Fire") or inst:IsA("Smoke") or inst:IsA("Sparkles")
-        or inst:IsA("Light") or inst:IsA("Decal") or inst:IsA("Texture")
-        or inst:IsA("ImageLabel") or inst:IsA("ImageButton") or inst:IsA("UIGradient")
-        or inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox")
-        or inst:IsA("Frame") or inst:IsA("UIStroke") or inst:IsA("ViewportFrame")
-        or inst:IsA("Highlight") or inst:IsA("SelectionBox") or inst:IsA("SelectionSphere")
-        or inst:IsA("ColorCorrectionEffect") or inst:IsA("Atmosphere")
+    return VISUAL_CLASS_MAP[inst.ClassName] == true
 end
 
 local function getInstanceRole(inst)
@@ -3545,7 +3728,15 @@ local function isSolidFocalMesh(inst)
         return false
     end
     -- Chỉ áp Highlight cho mesh đầu/thân sinh vật có AnimationController (skinned VertexColor) để tránh tạo hàng chục Highlight gây tụt FPS
+    -- LOẠI TRỪ toàn bộ model linh hồn của Pain (BigGhost, Ghost1/2/3, GhostModel): chúng đổi màu trực tiếp qua MeshPart.Color, tạo Highlight trên skinned Bone model gây tụt FPS nặng!
     local p = inst.Parent
+    if p and p:IsA("Model") then
+        local pn = p.Name
+        if pn == "BigGhost" or pn == "Ghost1" or pn == "Ghost2" or pn == "Ghost3" or pn == "GhostModel" or pn:find("Ghost", 1, true) then
+            solidFocalMeshCache[inst] = false
+            return false
+        end
+    end
     local isAnimatedBeastMesh = (p and p:IsA("Model") and p:FindFirstChildOfClass("AnimationController") ~= nil)
         and (inst:FindFirstChildOfClass("Motor6D") ~= nil or inst:FindFirstChildOfClass("Bone") ~= nil)
     solidFocalMeshCache[inst] = isAnimatedBeastMesh
@@ -4066,7 +4257,7 @@ local function applyCompiledColor(inst, comp, allowMobHitFx)
                 inst.LightEmission = origFxLightEmission[inst]
             end
         end
-        if isDragonTalonColoredRibbon(inst) then
+        if isTrailOrBeam and isDragonTalonColoredRibbon(inst) then
             if inst.Texture ~= "" then
                 pcall(safeClearRibbonTex, inst)
             end
@@ -4376,10 +4567,9 @@ local function colorSingleWith(inst, comp, holdSeconds, allowMobHitFx)
     end
 
     pcall(applyCompiledColor, inst, comp, allowMobHitFx)
-    if fxOwner and fxOwner.attachColorLock then
-        fxOwner.attachColorLock(inst, comp)
+    if not (fxOwner and fxOwner.attachColorLock and fxOwner.attachColorLock(inst, comp)) then
+        sweepMgr.addSweepTarget(inst, comp, holdSeconds)
     end
-    sweepMgr.addSweepTarget(inst, comp, holdSeconds)
 end
 
 local function colorSubtreeWith(rootObj, comp, holdSeconds)
@@ -4554,7 +4744,9 @@ do
         if pName == "AlignMover" or pName == "WeldPart" or pName == "CameraFocus" or pName == "RootPart" or pName:find("Ghost", 1, true) then
             return
         end
-        if part:FindFirstAncestor("Ghost1") or part:FindFirstAncestor("Ghost2") or part:FindFirstAncestor("Ghost3") then
+        if part:FindFirstAncestor("Ghost1") or part:FindFirstAncestor("Ghost2") or part:FindFirstAncestor("Ghost3")
+            or part:FindFirstAncestor("BigGhost") or part:FindFirstAncestor("GhostModel")
+        then
             return
         end
 
@@ -4726,14 +4918,31 @@ end
     local SLOT_CATS = { "Melee", "Sword", "Gun", "Fruit", "Race" }
     local slotWindows = { Melee = {}, Sword = {}, Gun = {}, Fruit = {}, Race = {} }
     local castStreams = {}
+    local slotActionAt = { Melee = 0, Sword = 0, Gun = 0, Fruit = 0, Race = 0 }
     local function pushSlotWindow(entry)
         local c = entry and entry.cat
         local bucket = c and slotWindows[c]
         if not bucket then
             return
         end
-        if #bucket >= 32 then
-            table.remove(bucket, 1)
+        if #bucket >= 48 then
+            local nowP = os.clock()
+            local dropIdx = nil
+            for bi = 1, #bucket do
+                if nowP > (bucket[bi].expire or 0) then
+                    dropIdx = bi
+                    break
+                end
+            end
+            if not dropIdx then
+                for bi = 1, #bucket do
+                    if bucket[bi].isPreWarm then
+                        dropIdx = bi
+                        break
+                    end
+                end
+            end
+            table.remove(bucket, dropIdx or 1)
         end
         bucket[#bucket + 1] = entry
     end
@@ -4751,6 +4960,7 @@ end
     local recentOwnWeaponClock = {}
     local recentForeignWeaponClock = {}
     local ownedFolderComp = setmetatable({}, { __mode = "k" })
+    local ownedFolderExplicit = setmetatable({}, { __mode = "k" })
     local foreignFolders = setmetatable({}, { __mode = "k" })
     local treeBreakZones = {}
     local function recordTreeBreakZone(treeObj)
@@ -4799,6 +5009,7 @@ end
     local lockedCursor = 1
     local grabWatchConns = setmetatable({}, { __mode = "k" })
     local preSyncedInst = setmetatable({}, { __mode = "k" })
+    local preSyncedAt = setmetatable({}, { __mode = "k" })
     local originWatchConns = setmetatable({}, { __mode = "k" })
     local holdingConns = setmetatable({}, { __mode = "k" })
     local activeHoldBools = setmetatable({}, { __mode = "k" })
@@ -4839,6 +5050,7 @@ end
 
     function fxOwner.clearFolderCache()
         table.clear(ownedFolderComp)
+        table.clear(ownedFolderExplicit)
         table.clear(foreignFolders)
     end
 
@@ -4850,8 +5062,9 @@ end
                 local w = bucket[i]
                 local isPrewarm = w.isPreWarm or (type(w.eff) == "string" and w.eff:sub(1, 8) == "prewarm.")
                 local diffWeapon = (w.cat ~= newCat) or (newWeaponKey ~= nil and newWeaponKey ~= "" and w.weaponKey ~= newWeaponKey)
-                -- Chỉ dọn cửa sổ đã hết hạn hoặc cửa sổ prewarm cũ; GIỮ NGUYÊN 100% luồng chiêu thật của các slot khác!
-                if now > (w.expire or 0) or (isPrewarm and diffWeapon) then
+                -- Chỉ dọn cửa sổ đã hết hạn hoặc prewarm đã cũ (> 2.2s); GIỮ NGUYÊN 100% luồng chiêu thật VÀ prewarm vừa bấm (<= 2.2s) của slot trước để đổi vũ khí nhanh giữa combo không bị mất màu giữa chừng!
+                local isStalePrewarm = isPrewarm and diffWeapon and (now - (w.createdAt or 0)) > 2.2
+                if now > (w.expire or 0) or isStalePrewarm then
                     table.remove(bucket, i)
                 end
             end
@@ -5241,6 +5454,16 @@ end
         end
     end
 
+
+    local function weaponKeysMatch(a, b)
+        if not a or not b or a == "" or b == "" then
+            return false
+        end
+        if a == b then
+            return true
+        end
+        return (a == "lightning" and b == "rumble") or (a == "rumble" and b == "lightning")
+    end
 
     local SHARED_CROSS_EFFECTS = {
         ["blastlayer"] = true, ["spriteslice"] = true, ["trailslash"] = true,
@@ -5649,9 +5872,9 @@ end
         local _, lRoot = getCharRoot()
         local p = lRoot and lRoot.Position or nil
         if p then
-            local _, dOtherAny, dOtherPl = getDistancesForPos(p)
+            local _, _dOtherAny, dOtherPl = getDistancesForPos(p)
             local foreignNear = hasForeignWindowNear(p)
-            local pvpTight = foreignNear or (dOtherPl ~= nil and dOtherPl <= 45) or (dOtherAny ~= nil and dOtherAny <= 28)
+            local pvpTight = foreignNear or (dOtherPl ~= nil and dOtherPl <= 16)
             pushSlotWindow({
                 cat = cat,
                 weaponKey = weaponKey,
@@ -5679,6 +5902,9 @@ end
         if not isReal and cur and cur.isReal and now <= (cur.expireAt or 0) then
             -- Không để preWarm ghi đè luồng Effect.Bindable thật cùng slot đang sống
             return
+        end
+        if slotActionAt[cat] ~= nil then
+            slotActionAt[cat] = now
         end
         castStreams[cat] = {
             cat = cat,
@@ -5710,7 +5936,7 @@ end
         local bestReal, bestRealScore = nil, 1e9
         local realCount = 0
         for _, s in pairs(castStreams) do
-            if s and s.isReal and now <= (s.expireAt or 0) then
+            if s and s.isReal and s.cat ~= "Race" and now <= (s.expireAt or 0) then
                 realCount = realCount + 1
                 local score = (pos and s.pos) and (pos - s.pos).Magnitude or (now - (s.castAt or 0)) * 10
                 if pos and s.rayOrigin and s.rayDir then
@@ -5725,7 +5951,17 @@ end
                         end
                     end
                 end
-                if score < bestRealScore then
+                local betterS = false
+                if not bestReal then
+                    betterS = true
+                elseif score <= 55 and bestRealScore <= 55 and (s.castAt or 0) > (bestReal.castAt or 0) + 0.35 then
+                    betterS = true
+                elseif score <= 55 and bestRealScore <= 55 and (bestReal.castAt or 0) > (s.castAt or 0) + 0.35 then
+                    betterS = false
+                elseif score < bestRealScore then
+                    betterS = true
+                end
+                if betterS then
                     bestReal, bestRealScore = s, score
                 end
             end
@@ -5746,13 +5982,26 @@ end
                 local bucket = slotWindows[cName]
                 for i = #bucket, 1, -1 do
                     local w = bucket[i]
-                    if not w.isPreWarm and now <= (w.expire or 0) then
+                    if not w.isPreWarm and not w.isPassive and now <= (w.expire or 0) then
                         return true
                     end
                 end
             end
         end
         return false
+    end
+
+    function fxOwner.isEffectiveRaceVfx(inst, now)
+        if not classifier.isRaceVfxInstance(inst) then
+            return false
+        end
+        if classifier.isRaceV4ExclusiveInstance(inst) and not isLocalRaceV4Active() then
+            local t = now or os.clock()
+            if (t - lastRaceCastAt) > 3.5 and fxOwner.hasActiveRealCast("Race") then
+                return false
+            end
+        end
+        return true
     end
 
     local findEphemeralCacheTop
@@ -5862,6 +6111,10 @@ end
         local guard = 0
         while cur and cur ~= workspace and cur ~= game and guard < 8 do
             local n = cur.Name
+            -- Pain lưu GhostProxyStorage_<Player> bên trong InteractiveEffects (clone/destroy thật, KHÔNG phải object pool -> không đẩy vào sweepInsts gây lag 6.7Hz!)
+            if n:sub(1, 18) == "GhostProxyStorage_" then
+                return false
+            end
             if n == "Part_IclesPooled" or n == "ParticlesPooled" or n == "LightningCache" or n == "InteractiveEffects" then
                 return true
             end
@@ -5886,16 +6139,26 @@ end
     end
 
     function fxOwner.attachColorLock(inst, comp)
-        local isBoltPart = (inst and inst.Name == "BoltPart" and inst:IsA("BasePart") and inst:FindFirstAncestor("LightningCache") ~= nil)
-        if not (state.running and inst and inst.Parent and comp) or (isPooledReusableObj(inst) and not isBoltPart) then
+        if not (state.running and inst and inst.Parent and comp) then
             return false
         end
-        local isSeqOrPart = inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("BasePart")
-        local isMesh = inst:IsA("SpecialMesh") or inst:IsA("FileMesh")
-        local isCC = inst:IsA("ColorCorrectionEffect")
-        local isLight = inst:IsA("Light")
-        local isSAOrFire = inst:IsA("SurfaceAppearance") or inst:IsA("Fire")
-        local isDecalOrTex = inst:IsA("Decal") or inst:IsA("Texture")
+        local cls = inst.ClassName
+        -- Tối ưu FPS cực mạnh (đặc biệt cho Pain C/CHeld/Ghost có 300-475 ParticleEmitter/chiêu):
+        -- Hạt bắn 1 lần (Enabled == false) đã được tô màu đồng bộ ở frame 0 + syncBeforeEmit, KHÔNG cần tạo kết nối GetPropertyChangedSignal hay nhồi vào sweepInsts!
+        if cls == "ParticleEmitter" and not inst.Enabled and inst:GetAttribute("EmitCount") ~= nil then
+            lockedComps[inst] = comp
+            return true
+        end
+        local isBoltPart = (inst.Name == "BoltPart" and cls == "Part" and inst:FindFirstAncestor("LightningCache") ~= nil)
+        if isPooledReusableObj(inst) and not isBoltPart then
+            return false
+        end
+        local isSeqOrPart = cls == "ParticleEmitter" or cls == "Trail" or cls == "Beam" or inst:IsA("BasePart")
+        local isMesh = cls == "SpecialMesh" or cls == "FileMesh"
+        local isCC = cls == "ColorCorrectionEffect"
+        local isLight = cls == "PointLight" or cls == "SpotLight" or cls == "SurfaceLight"
+        local isSAOrFire = cls == "SurfaceAppearance" or cls == "Fire"
+        local isDecalOrTex = cls == "Decal" or cls == "Texture"
         if not (isSeqOrPart or isMesh or isCC or isLight or isSAOrFire or isDecalOrTex) then
             return false
         end
@@ -5956,7 +6219,13 @@ end
             end
             lockApplying[inst] = true
             if lc == cachedComp and cachedVal ~= nil then
-                pcall(writeInstProp, inst, propName, cachedVal)
+                if propName == "Color" and isSeqOrPart then
+                    if inst.Color ~= cachedVal then
+                        inst.Color = cachedVal
+                    end
+                else
+                    pcall(writeInstProp, inst, propName, cachedVal)
+                end
             else
                 pcall(applyCompiledColor, inst, lc)
                 cachedComp = lc
@@ -6046,6 +6315,9 @@ end
             lastOwnActionAt = now
             lastOwnCombatAt = now
             lastOwnActionCat = cat
+            if cat and slotActionAt[cat] ~= nil then
+                slotActionAt[cat] = now
+            end
             if cat and typeof(tool) == "Instance" then
                 local _wk = registerWeaponDisplay(cat, tool.Name)
                 if _wk and _wk ~= "" then
@@ -6469,19 +6741,19 @@ end
                     if isGenericHitEff then
                         -- Hit.Combat / Hit.Basic / Hit.Weak: chỉ tính là đòn địch nếu vừa mất máu hoặc nổ sát thân khi mình KHÔNG vừa tấn công;
                         -- cho phép đánh cận chiến sát mặt (0..8 studs) vẫn ăn màu bình thường!
-                        local ownAttackFresh = (nowChk - math.max(lastOwnCombatAt, lastOwnActionAt, state.lastSkillTriggerClock)) <= (1.6 + getLagGrace(nowChk))
+                        local ownAttackFresh = (nowChk - math.max(lastOwnCombatAt, lastOwnActionAt, state.lastSkillTriggerClock)) <= (1.2 + getLagGrace(nowChk))
                         if (justDamaged and dLocal and dLocal <= 15) or (dLocal and dLocal <= 6 and not ownAttackFresh) then
                             isForeign = true
-                        elseif ownAttackFresh and dLocal and dLocal <= 115 then
+                        elseif ownAttackFresh and dLocal and dLocal <= 115 and (not dOtherPlayerMin or dOtherPlayerMin > 22 or dLocal <= dOtherPlayerMin + 3) and not hasForeignWindowNear(pos) then
                             isMine = true
                         else
                             return
                         end
                     elseif lowEff ~= "" and (nowChk - (recentOwnEffClock[lowEff] or 0)) <= 8.5 and (nowChk - (recentForeignEffClock[lowEff] or 0)) > 7.5
-                        and not justDamaged
-                        and not (dOtherPlayerMin and dOtherPlayerMin <= 24 and dLocal and dOtherPlayerMin + 6 < dLocal)
+                        and not (justDamaged and dLocal and dLocal <= 12 and hasForeignWindowNear(pos))
                     then
                         -- Pha nổ nối tiếp / hậu chiêu từ server không gửi Sender (Dragonstorm Z/X, SkullGuitar, Kabucha, DragonTalon, Dragonheart...)
+                        -- KHÔNG bị cắt chỉ vì bạn đang trao đổi chiêu (justDamaged) hoặc nổ sát người chơi khác!
                         isMine = true
                     elseif lowEff ~= "" and (function()
                         local _dot = lowEff:find(".", 1, true)
@@ -6489,10 +6761,9 @@ end
                         if _wk == "" then return false end
                         local _cat = classifyEffectPath(effName, params, nil)
                         return (_cat == "Gun" or _cat == "Sword" or _cat == "Melee" or _cat == "Fruit")
-                            and (nowChk - (recentOwnWeaponClock[_wk] or 0)) <= 7.0
+                            and (nowChk - (recentOwnWeaponClock[_wk] or 0)) <= 8.5
                             and (nowChk - (recentForeignWeaponClock[_wk] or 0)) > 7.5
-                            and not justDamaged
-                            and not (dOtherPlayerMin and dOtherPlayerMin <= 22 and dLocal and dOtherPlayerMin + 6 < dLocal)
+                            and not (justDamaged and dLocal and dLocal <= 12 and hasForeignWindowNear(pos))
                     end)() then
                         -- Hậu chiêu / vụ nổ xa của tất cả chiêu Súng có tên sub-effect khác pha bắn đầu
                         isMine = true
@@ -6518,14 +6789,29 @@ end
                             or lowEff:find("flame", 1, true) ~= nil
                             or lowEff:find("shockwave", 1, true) ~= nil
                             or lowEff:find("impact", 1, true) ~= nil
-                        if canInheritSub and not justDamaged and pos then
+                        if canInheritSub and pos then
+                            local isDoughSubEff = (lowEff:sub(1, 6) == "dough.")
+                            local effSubDot = lowEff:find(".", 1, true)
+                            local effSubPrefix = effSubDot and lowEff:sub(1, effSubDot - 1) or ""
+                            local effSubWKey = (effSubPrefix ~= "") and normalizeWeaponKey(effSubPrefix) or ""
+                            local effSubIsKnownW = (effSubWKey ~= "") and (
+                                weaponCfg.canonicalCat[effSubWKey] ~= nil
+                                or effSubWKey == "lightning" or effSubWKey == "rumble"
+                                or effSubWKey == "dough" or effSubWKey == "opeope" or effSubWKey == "control"
+                            )
+                            local mustMatchSubW = isDoughSubEff
+                                or (effSubIsKnownW and (not SHARED_CROSS_EFFECTS[lowEff] or effSubWKey == "opeope" or effSubWKey == "lightning" or effSubWKey == "rumble"))
                             local bestW, bestWD = nil, 1e9
                             local maxAge = 6.5 + getLagGrace(nowChk)
                             for ci = 1, #SLOT_CATS do
                                 local bucket = slotWindows[SLOT_CATS[ci]]
                                 for i = #bucket, 1, -1 do
                                     local w = bucket[i]
-                                    if not w.isPreWarm and nowChk <= w.expire and (nowChk - (w.createdAt or 0)) <= maxAge then
+                                    local subWCompat = (not mustMatchSubW)
+                                        or (isDoughSubEff and (w.weaponKey == "dough" or w.weaponKey == "spikeytrident"))
+                                        or (effSubWKey == "opeope" and w.weaponKey == "control")
+                                        or (w.weaponKey ~= nil and weaponKeysMatch(w.weaponKey, effSubWKey))
+                                    if subWCompat and not w.isPreWarm and nowChk <= w.expire and (nowChk - (w.createdAt or 0)) <= maxAge then
                                         local candD = nil
                                         if w.pos then
                                             local maxR = math.min(w.radius or 75, 95)
@@ -6559,8 +6845,10 @@ end
                                     end
                                 end
                             end
-                            -- Chặn quái/người chơi khác cướp quyền thừa kế nếu hiệu ứng nổ ngay trên thân địch và không phải chiêu tầm xa
-                            if bestW and not bestW.isRemoteTarget and dOtherMin and dOtherMin <= 18 and dLocal and (dOtherMin + 4 < dLocal) then
+                            -- Chặn quái/người chơi khác cướp quyền thừa kế nếu hiệu ứng nổ ngay trên thân người chơi khác (hoặc gần địch không phải chiêu tầm xa)
+                            if bestW and dOtherPlayerMin and dOtherPlayerMin <= 18 and dLocal and (dOtherPlayerMin + 4 < dLocal) and hasForeignWindowNear(pos) then
+                                bestW = nil
+                            elseif bestW and not bestW.isRemoteTarget and dOtherMin and dOtherMin <= 18 and dLocal and (dOtherMin + 4 < dLocal) then
                                 bestW = nil
                             end
                             if bestW then
@@ -6587,21 +6875,31 @@ end
                             local effDotB = lowEff:find(".", 1, true)
                             local effWKeyB = normalizeWeaponKey(effDotB and lowEff:sub(1, effDotB - 1) or lowEff)
                             local eqWKeyB = eqToolNowB and normalizeWeaponKey(eqToolNowB.Name) or nil
-                            local matchesMyEquipped = (effWKeyB ~= "" and eqWKeyB ~= nil and effWKeyB == eqWKeyB)
+                            local matchesMyEquipped = (effWKeyB ~= "" and eqWKeyB ~= nil and weaponKeysMatch(effWKeyB, eqWKeyB))
                                 or (effCatB ~= nil and eqCatNowB ~= nil and effCatB == eqCatNowB)
+                            local slotStreamB = effCatB and fxOwner.getSlotStream(effCatB) or nil
+                            local matchesMyRecentSwapCast = (effWKeyB ~= "" and (
+                                    (nowChk - (recentOwnWeaponClock[effWKeyB] or 0)) <= 10.5
+                                    or (slotStreamB and slotStreamB.weaponKey == effWKeyB and nowChk <= (slotStreamB.expireAt or 0))
+                                    or (effCatB and weaponCfg.lastCastKey[effCatB] == effWKeyB and (nowChk - (slotActionAt[effCatB] or 0)) <= 8.5)
+                                ))
+                                and (nowChk - (recentForeignWeaponClock[effWKeyB] or 0)) > 6.5
                             local fwNearB = findBestForeignWindow(pos, effCatB)
                             local freshForeignNearB = fwNearB ~= nil and (
                                 (nowChk - (fwNearB.createdAt or 0)) <= 1.25
-                                or (effWKeyB ~= "" and fwNearB.weaponKey == effWKeyB)
+                                or (effWKeyB ~= "" and weaponKeysMatch(fwNearB.weaponKey, effWKeyB))
                                 or (effCatB ~= nil and fwNearB.cat == effCatB and (nowChk - (fwNearB.createdAt or 0)) <= 2.5)
                             )
-                            if justDamaged then
-                                isForeign = true
-                            elseif recentTrigger and dLocal and dLocal <= 24 and matchesMyEquipped and not freshForeignNearB
-                                and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 4)
-                            then
-                                -- Chính LocalPlayer vừa bấm M1/chiêu khớp vũ khí đang cầm và không có chiêu địch mới trùng loại -> không để foreignWindow cũ 9s cướp quyền!
+                            if matchesMyRecentSwapCast and not freshForeignNearB then
+                                -- Pha 2 của chiêu LocalPlayer vừa tung (kể cả khi đang bị đánh trúng hoặc nổ ngay trên người địch!) -> KHÔNG bị đánh dấu nhầm là isForeign!
                                 isMine = true
+                            elseif recentTrigger and dLocal and dLocal <= 24 and matchesMyEquipped and not freshForeignNearB
+                                and not (justDamaged and dLocal <= 10 and fwNearB ~= nil)
+                            then
+                                -- Chính LocalPlayer vừa bấm M1/chiêu khớp vũ khí đang cầm và không có chiêu địch mới trùng loại -> giữ màu dù đứng sát người khác hoặc đang trao đổi chiêu!
+                                isMine = true
+                            elseif justDamaged then
+                                isForeign = true
                             elseif fwNearB ~= nil then
                                 isForeign = true
                             elseif recentTrigger and dLocal and dLocal <= 22 and (not dOtherMin or dLocal <= dOtherMin + 2) and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 2) then
@@ -6638,7 +6936,8 @@ end
                         local fDirRaw = (type(params) == "table" and params.fireDir ~= nil) and extractVecFromVal(params.fireDir) or nil
                         local fOrigRaw = (type(params) == "table") and (extractVecFromVal(params.origin) or extractVecFromVal(params.Origin)) or nil
                         local fCFRaw = (type(params) == "table") and (
-                            (typeof(params.CFrame) == "CFrame" and params.CFrame)
+                            (typeof(params.StartCFrame) == "CFrame" and params.StartCFrame)
+                            or (typeof(params.CFrame) == "CFrame" and params.CFrame)
                             or (typeof(params.cframe) == "CFrame" and params.cframe)
                             or (typeof(params.CF) == "CFrame" and params.CF)
                             or nil
@@ -6736,14 +7035,21 @@ end
                 if lowEff:sub(1, 7) == "portal." and not isMidnightPortal then
                     lastLocalPortalAt = now
                 end
-                lastOwnActionAt = now
-                lastOwnActionCat = cat
-                lastCategoryTriggerClock[cat] = now
+                local isPassiveAuraEff = (lowEff:sub(-8) == ".passive"
+                    or lowEff:sub(-5) == ".aura"
+                    or lowEff == "controlrework.structuremeter"
+                    or lowEff == "water.swim.idle"
+                    or lowEff == "auras.purpleaura")
+                if not isPassiveAuraEff then
+                    lastOwnActionAt = now
+                    lastOwnActionCat = cat
+                    lastCategoryTriggerClock[cat] = now
+                end
                 if lowEff ~= "" then
                     recentOwnEffClock[lowEff] = now
                     local _oDot = lowEff:find(".", 1, true)
                     local _oWKey = normalizeWeaponKey(_oDot and lowEff:sub(1, _oDot - 1) or lowEff)
-                    if _oWKey ~= "" then
+                    if _oWKey ~= "" and not isPassiveAuraEff then
                         recentOwnWeaponClock[_oWKey] = now
                     end
                 end
@@ -6850,26 +7156,29 @@ end
                         end
                     end
                 end
-                local useLongTube = (cat == "Gun" or isLongRangeEff or isMultiPhaseEff or hasProjFlight or secPos ~= nil
+                local useLongTube = (not isPassiveAuraEff) and (cat == "Gun" or isLongRangeEff or isMultiPhaseEff or hasProjFlight or secPos ~= nil
                     or effSeg1 == "pain" or effSeg1 == "kitsune" or effSeg1 == "gas" or effSeg1 == "fiendyeti" or effSeg1 == "yeti")
-                fxOwner.setSlotStream(cat, effWeaponKey, comp, pos, rayOrigin, rayDir, winDur, true)
+                if not isPassiveAuraEff then
+                    fxOwner.setSlotStream(cat, effWeaponKey, comp, pos, rayOrigin, rayDir, winDur, true)
+                end
                 pushSlotWindow({
                     cat = cat,
                     weaponKey = effWeaponKey,
                     comp = comp,
                     off = (comp == nil),
+                    isPassive = isPassiveAuraEff,
                     pos = pos,
                     lastPos = pos,
                     isMovingProj = useLongTube,
-                    rayOrigin = rayOrigin,
-                    rayDir = rayDir,
+                    rayOrigin = if isPassiveAuraEff then nil else rayOrigin,
+                    rayDir = if isPassiveAuraEff then nil else rayDir,
                     rayMaxDist = useLongTube and 420 or 160,
                     tubeRadius = useLongTube and 56 or 38,
                     eff = lowEff,
                     createdAt = now,
-                    expire = now + winDur,
-                    radius = winRad,
-                    isRemoteTarget = primaryIsRemote or cat == "Gun" or isLongRangeEff or secPos ~= nil
+                    expire = now + (isPassiveAuraEff and 1.5 or winDur),
+                    radius = isPassiveAuraEff and 28 or winRad,
+                    isRemoteTarget = (not isPassiveAuraEff) and (primaryIsRemote or cat == "Gun" or isLongRangeEff or secPos ~= nil)
                 })
                 -- Chiêu phóng xa có origin + fireDir (26 kiếm rework như TTK X, Oroshi, Shizu, Saishi, Yama, Tushita, Saber...):
                 -- bơm thêm localWindow dọc đường bay để lốc xoáy / vụ nổ trễ xa LocalPlayer luôn ăn đúng màu
@@ -6884,15 +7193,21 @@ end
                         projectedForward = true
                     end
                 end
-                -- Chiếu thêm localWindow theo hướng CFrame.LookVector cho các chiêu phóng thẳng chỉ truyền CFrame (vd: RengokuV2.Skill2.Attack sinh Burn ở -80 studs, súng/kiếm/trái phóng xa)
-                if not projectedForward and cat ~= "Race" and type(params) == "table" then
+                -- Chiếu thêm localWindow theo hướng CFrame.LookVector cho các chiêu phóng thẳng chỉ truyền CFrame (vd: SuperhumanV2.X Stage 2 có Distance, RengokuV2.Skill2.Attack sinh Burn ở -80 studs)
+                if not isPassiveAuraEff and not projectedForward and cat ~= "Race" and type(params) == "table" then
                     local pCF = (typeof(params.CFrame) == "CFrame" and params.CFrame)
                         or (typeof(params.cframe) == "CFrame" and params.cframe)
                         or (typeof(params.CF) == "CFrame" and params.CF)
                         or nil
                     if pCF then
                         local fwdDur = math.max(winDur, 6.5)
-                        pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = pCF.Position + pCF.LookVector * 75, eff = lowEff, createdAt = now, expire = now + fwdDur, radius = 110, isRemoteTarget = true })
+                        local distNum = (type(params.Distance) == "number" and params.Distance > 20) and math.min(params.Distance, 380) or nil
+                        if distNum then
+                            pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = pCF.Position + pCF.LookVector * (distNum * 0.55), eff = lowEff, createdAt = now, expire = now + fwdDur, radius = 110, isRemoteTarget = true })
+                            pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = pCF.Position + pCF.LookVector * distNum, eff = lowEff, createdAt = now, expire = now + fwdDur, radius = 120, isRemoteTarget = true })
+                        else
+                            pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = pCF.Position + pCF.LookVector * 75, eff = lowEff, createdAt = now, expire = now + fwdDur, radius = 110, isRemoteTarget = true })
+                        end
                     end
                 end
                 if secPos then
@@ -6923,26 +7238,60 @@ end
                         end
                     end
                 end
-                -- Theo dõi FirePosition trễ (vd Dragonheart.X gán CFrame nổ xa sau khi thả chiêu 1-3 giây)
+                -- Theo dõi FirePosition trễ (Dragonheart.X CFrameValue, FoxLamp.Z ObjectValue/Vector3Value + VictimRoot nổ pha cuối)
                 if type(params) == "table" and params.FirePosition ~= nil then
                     local fp = params.FirePosition
                     task.spawn(function()
-                        local tEnd = os.clock() + 8.5
-                        local cfVal = (typeof(fp) == "Instance" and fp:IsA("CFrameValue")) and fp or nil
+                        local tEnd = os.clock() + 9.5
+                        local targetInst = (typeof(fp) == "Instance") and fp or nil
+                        local pushedPrimary, pushedVictim = false, false
                         while state.running and os.clock() < tEnd do
-                            if not cfVal and type(fp) == "number" then
+                            if not targetInst and type(fp) == "number" then
                                 local lChar = LocalPlayer.Character
                                 if lChar then
                                     local found = lChar:FindFirstChild("DraconicFirePos" .. tostring(fp))
                                     if found and found:IsA("CFrameValue") then
-                                        cfVal = found
+                                        targetInst = found
                                     end
                                 end
                             end
-                            if cfVal and cfVal.Value.Position.Magnitude > 0.01 then
-                                local tNow = os.clock()
-                                pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = cfVal.Value.Position, eff = lowEff, createdAt = tNow, expire = tNow + 8.5, radius = 150 })
-                                break
+                            if targetInst and targetInst.Parent then
+                                local resolvedPos = nil
+                                if targetInst:IsA("CFrameValue") then
+                                    if targetInst.Value.Position.Magnitude > 0.01 then
+                                        resolvedPos = targetInst.Value.Position
+                                    end
+                                elseif targetInst:IsA("Vector3Value") then
+                                    if targetInst.Value.Magnitude > 0.01 then
+                                        resolvedPos = targetInst.Value
+                                    end
+                                elseif targetInst:IsA("ObjectValue") then
+                                    local v = targetInst.Value
+                                    if typeof(v) == "Instance" then
+                                        resolvedPos = extractVecFromVal(v)
+                                    end
+                                end
+                                if resolvedPos and not pushedPrimary then
+                                    pushedPrimary = true
+                                    local tNow = os.clock()
+                                    pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = resolvedPos, eff = lowEff, createdAt = tNow, expire = tNow + 8.5, radius = 150, isRemoteTarget = true })
+                                end
+                                local vr = targetInst:FindFirstChild("VictimRoot")
+                                if vr and vr:IsA("ObjectValue") and typeof(vr.Value) == "Instance" and not pushedVictim then
+                                    pushedVictim = true
+                                    if comp then
+                                        watchGrabTarget(vr.Value, comp)
+                                    end
+                                    local vp = getInstanceWorldPosition(vr.Value)
+                                    if vp and vp.Magnitude > 0.01 then
+                                        local tNow = os.clock()
+                                        pushSlotWindow({ cat = cat, weaponKey = effWeaponKey, comp = comp, off = (comp == nil), pos = vp, eff = lowEff, createdAt = tNow, expire = tNow + 8.5, radius = 150, isRemoteTarget = true })
+                                    end
+                                    break
+                                end
+                                if pushedPrimary and targetInst:IsA("CFrameValue") then
+                                    break
+                                end
                             end
                             task.wait(0.05)
                         end
@@ -7093,22 +7442,31 @@ end
                         d = dLocal
                     end
                     if d ~= nil then
+                        local wWeak = (w.isPreWarm == true or w.isPassive == true)
                         if preferredCat and w.cat == preferredCat then
                             local better = false
                             if not bestMatch then
                                 better = true
-                            elseif bestMatch.isPreWarm and not w.isPreWarm then
-                                better = true
-                            elseif w.isPreWarm and not bestMatch.isPreWarm then
-                                better = false
-                            elseif bestMatch.off and not w.off then
-                                better = true
-                            elseif w.off and not bestMatch.off then
-                                better = false
-                            elseif math.abs(d - bestMatchD) <= 6 then
-                                better = (w.createdAt or 0) > (bestMatch.createdAt or 0)
                             else
-                                better = d < bestMatchD
+                                local bmWeak = (bestMatch.isPreWarm == true or bestMatch.isPassive == true)
+                                if bmWeak and not wWeak then
+                                    better = true
+                                elseif wWeak and not bmWeak then
+                                    better = false
+                                elseif d <= 55 and bestMatchD <= 55 and (w.createdAt or 0) > (bestMatch.createdAt or 0) + 0.35 then
+                                    better = true
+                                elseif d <= 55 and bestMatchD <= 55 and (bestMatch.createdAt or 0) > (w.createdAt or 0) + 0.35 then
+                                    better = false
+                                elseif math.abs(d - bestMatchD) <= 6 then
+                                    local dtM = (w.createdAt or 0) - (bestMatch.createdAt or 0)
+                                    if math.abs(dtM) <= 0.15 and w.cat == bestMatch.cat and bestMatch.off ~= w.off then
+                                        better = (not w.off)
+                                    else
+                                        better = dtM > 0
+                                    end
+                                else
+                                    better = d < bestMatchD
+                                end
                             end
                             if better then
                                 bestMatch, bestMatchD = w, d
@@ -7117,18 +7475,26 @@ end
                             local betterFb = false
                             if not bestFallback then
                                 betterFb = true
-                            elseif bestFallback.isPreWarm and not w.isPreWarm then
-                                betterFb = true
-                            elseif w.isPreWarm and not bestFallback.isPreWarm then
-                                betterFb = false
-                            elseif bestFallback.off and not w.off then
-                                betterFb = true
-                            elseif w.off and not bestFallback.off then
-                                betterFb = false
-                            elseif math.abs(d - bestFallbackD) <= 4 then
-                                betterFb = (w.createdAt or 0) > (bestFallback.createdAt or 0)
                             else
-                                betterFb = d < bestFallbackD
+                                local fbWeak = (bestFallback.isPreWarm == true or bestFallback.isPassive == true)
+                                if fbWeak and not wWeak then
+                                    betterFb = true
+                                elseif wWeak and not fbWeak then
+                                    betterFb = false
+                                elseif d <= 55 and bestFallbackD <= 55 and (w.createdAt or 0) > (bestFallback.createdAt or 0) + 0.35 then
+                                    betterFb = true
+                                elseif d <= 55 and bestFallbackD <= 55 and (bestFallback.createdAt or 0) > (w.createdAt or 0) + 0.35 then
+                                    betterFb = false
+                                elseif math.abs(d - bestFallbackD) <= 4 then
+                                    local dtFb = (w.createdAt or 0) - (bestFallback.createdAt or 0)
+                                    if math.abs(dtFb) <= 0.15 and w.cat == bestFallback.cat and bestFallback.off ~= w.off then
+                                        betterFb = (not w.off)
+                                    else
+                                        betterFb = dtFb > 0
+                                    end
+                                else
+                                    betterFb = d < bestFallbackD
+                                end
                             end
                             if betterFb then
                                 bestFallback, bestFallbackD = w, d
@@ -7143,18 +7509,15 @@ end
             scanSlotBucket(slotWindows[preferredCat])
         else
             for ci = 1, #SLOT_CATS do
-                scanSlotBucket(slotWindows[SLOT_CATS[ci]])
+                local cName = SLOT_CATS[ci]
+                if cName ~= "Race" or preferredCat == "Race" then
+                    scanSlotBucket(slotWindows[cName])
+                end
             end
         end
-        -- Cửa sổ chiêu THẬT đang hoạt động (not isPreWarm) thắng preWarm, TRỪ KHI bạn vừa đổi slot và bấm M1/chiêu sát mặt (<= 18 studs, <= 0.25s) trong khi chiêu cũ của slot kia đã tung từ trước (> 0.65s)
-        if bestMatch and bestFallback and bestMatch.isPreWarm and not bestFallback.isPreWarm then
-            local freshCloseClick = (bestMatchD ~= nil and bestMatchD <= 18)
-                and (now - (bestMatch.createdAt or 0)) <= 0.25
-                and bestMatch.cat ~= bestFallback.cat
-                and (now - (bestFallback.createdAt or 0)) >= 0.65
-            if not freshCloseClick then
-                return bestFallback, bestFallbackD
-            end
+        -- Cửa sổ chiêu THẬT đang hoạt động (not isPreWarm & not isPassive) LUÔN thắng cửa sổ prewarm/passive để tuyệt đối không đè luồng!
+        if bestMatch and bestFallback and (bestMatch.isPreWarm or bestMatch.isPassive) and not (bestFallback.isPreWarm or bestFallback.isPassive) then
+            return bestFallback, bestFallbackD
         end
         if bestMatch then
             return bestMatch, bestMatchD
@@ -7199,7 +7562,8 @@ end
         if hasForeignWindowNear(pos) and not hasLocalW then
             return true
         end
-        if not hasLocalW and dOtherPlayerMin and (not dLocal or dOtherPlayerMin + 8 < dLocal) then
+        local sinceOwn = os.clock() - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)
+        if not hasLocalW and sinceOwn > 1.8 and dOtherPlayerMin and (not dLocal or dOtherPlayerMin + 8 < dLocal) then
             return true
         end
         return false
@@ -7250,7 +7614,11 @@ end
 
     -- Tự sửa cache EffectsFolder nếu node đầu không định danh (Flame/Charge/Wave) nhưng node sau có alias độc quyền (StartShot/FloorShoot/FloorFlame/DragonExplode)
     local function resolveExplicitFolderOverride(inst, cacheTop, currentCached)
-        if not (cacheTop and cacheTop.Name == "EffectsFolder" and classifier.isExplicitWeaponAlias(inst)) then
+        if cacheTop ~= nil and cacheTop.Name ~= "EffectsFolder" and ownedFolderExplicit[cacheTop] then
+            return currentCached, false
+        end
+        local isGenericTop = cacheTop ~= nil and (cacheTop.Name == "EffectsFolder" or classifier.matchExactNameToCategory(cacheTop.Name, true) == nil)
+        if not (isGenericTop and classifier.isExplicitWeaponAlias(inst)) then
             return currentCached, false
         end
         local expCat = classifier.inferCategoryFromInstance(inst)
@@ -7259,6 +7627,12 @@ end
         end
         local expWKey = classifier.inferWeaponKeyFromInstance(inst, expCat)
         local expStream = fxOwner.getSlotStream(expCat)
+        -- Nếu EffectsFolder ĐÃ được khóa cho 1 bảng màu hợp lệ, CHỈ cho phép ghi đè nếu nhóm mới thực sự đang có luồng chiêu thật (isReal) khớp đúng vũ khí!
+        if type(currentCached) == "table" and currentCached.category ~= expCat then
+            if not (expStream and expStream.isReal and (not expWKey or expStream.weaponKey == expWKey)) then
+                return currentCached, false
+            end
+        end
         local expComp = nil
         if expStream and (not expWKey or expStream.weaponKey == expWKey) then
             expComp = expStream.off and "OFF" or expStream.comp
@@ -7267,6 +7641,7 @@ end
         end
         if expComp ~= currentCached then
             ownedFolderComp[cacheTop] = expComp
+            ownedFolderExplicit[cacheTop] = true
             return expComp, true
         end
         return currentCached, false
@@ -7346,6 +7721,22 @@ end
                     return false, nil, nil
                 end
             end
+            local cnTop = cacheTop.Name
+            local namedPlr = cnTop:match("^LightningC_(.+)$")
+                or cnTop:match("^LightningZHeld_(.+)$")
+                or cnTop:match("^BossCrater_(.+)$")
+                or cnTop:match("^(.+)_ThunderNuke$")
+                or cnTop:match("^PainAura(.+)$")
+                or cnTop:match("^SnowBall_(.+)$")
+            if namedPlr and namedPlr ~= "" then
+                if namedPlr == wsCache.myName or namedPlr == LocalPlayer.Name then
+                    folderUidMine = true
+                else
+                    foreignFolders[cacheTop] = true
+                    restoreForeignSubtree(cacheTop)
+                    return false, nil, nil
+                end
+            end
         end
         local scOwnerName = (cacheTop and cacheTop.Name or inst.Name):match("^SkinnedCylinderCastBy(.+)$")
         if scOwnerName then
@@ -7390,13 +7781,19 @@ end
         local dLocal, dOtherMin, dOtherPlayerMin = dLocalPre, dOtherPre, dOtherPlayerPre
         -- Chỉ cho phép mượn cửa sổ khác nhóm khi KHÔNG suy luận được nhóm (hiệu ứng dùng chung) hoặc đúng trường hợp Spikey Trident sinh Dough/Drip/Generic
         local lowInstN = inst.Name:lower()
-        local isCrossWeaponSub = (inst.Name == "Dough/Drip/Generic")
+        local isDoughDripSub = (inst.Name == "Dough/Drip/Generic")
+        local isCrossWeaponSub = (isDoughDripSub and (
+                weaponCfg.lastCastKey.Sword == "spikeytrident"
+                or weaponCfg.lastCastKey.Fruit == "dough"
+                or (now - (recentOwnWeaponClock["spikeytrident"] or 0)) <= 9.0
+                or (now - (recentOwnWeaponClock["dough"] or 0)) <= 9.0
+            ))
             or lowInstN:find("water", 1, true) ~= nil
             or lowInstN:find("splash", 1, true) ~= nil
             or lowInstN:find("shark", 1, true) ~= nil
-            or lowInstN:find("lightning", 1, true) ~= nil
-            or lowInstN:find("electric", 1, true) ~= nil
-            or lowInstN:find("bolt", 1, true) ~= nil
+            or (lowInstN:find("lightning", 1, true) ~= nil and not lowInstN:find("lightningexplosion", 1, true) and not lowInstN:find("lightningc_", 1, true) and not lowInstN:find("lightningzheld_", 1, true) and not (foreignWObj and (foreignWObj.weaponKey == "lightning" or foreignWObj.weaponKey == "rumble")))
+            or (lowInstN:find("electric", 1, true) ~= nil and not (foreignWObj and (foreignWObj.weaponKey == "lightning" or foreignWObj.weaponKey == "rumble")))
+            or (lowInstN:find("bolt", 1, true) ~= nil and lowInstN ~= "boltpart" and not (foreignWObj and (foreignWObj.weaponKey == "lightning" or foreignWObj.weaponKey == "rumble")))
             or lowInstN:find("petal", 1, true) ~= nil
             or lowInstN:find("rose", 1, true) ~= nil
             or lowInstN:find("spiral", 1, true) ~= nil
@@ -7424,7 +7821,8 @@ end
             or lowInstN:find("slashprojectile", 1, true) ~= nil
             or (lowInstN == "wind" and inst.Parent == worldOrigin and inst:FindFirstChild("Decal") ~= nil)
             or lowInstN == "meshshockwaves" or lowInstN == "groundwave" or lowInstN == "innerwind" or lowInstN == "outerwind"
-            or lowInstN == "waves" or lowInstN == "explosionsource" or lowInstN == "boltpart"
+            or lowInstN == "waves" or lowInstN == "explosionsource"
+            or (lowInstN == "boltpart" and not (foreignWObj and (foreignWObj.weaponKey == "lightning" or foreignWObj.weaponKey == "rumble")))
             or (inst.Parent == worldOrigin and inst:IsA("MeshPart") and lowInstN:match("^[1-8]$") ~= nil)
         local isExplicitAliasPre = (inferredCat ~= nil) and classifier.isExplicitWeaponAlias(inst)
         local allowCrossCat = (inferredCat == nil) or (isCrossWeaponSub and not isExplicitAliasPre)
@@ -7443,8 +7841,8 @@ end
         if localW and foreignWObj then
             local fCatMatches = (inferredCat ~= nil and foreignWObj.cat == inferredCat)
             local lCatMatches = (inferredCat ~= nil and localW.cat == inferredCat)
-            local lWeaponMatch = (instWKeyPre ~= nil) and (instWKeyPre == localW.weaponKey or ownWeaponKeyMatch)
-            local fWeaponMatch = (instWKeyPre ~= nil and foreignWObj.weaponKey ~= nil and instWKeyPre == foreignWObj.weaponKey)
+            local lWeaponMatch = (instWKeyPre ~= nil) and (weaponKeysMatch(instWKeyPre, localW.weaponKey) or ownWeaponKeyMatch)
+            local fWeaponMatch = (instWKeyPre ~= nil and foreignWObj.weaponKey ~= nil and weaponKeysMatch(instWKeyPre, foreignWObj.weaponKey))
             local origLD = (pos and localW.pos) and (pos - localW.pos).Magnitude or localDist
             local origFD = (pos and foreignWObj.pos) and (pos - foreignWObj.pos).Magnitude or foreignDist
             if lWeaponMatch and not fWeaponMatch then
@@ -7467,49 +7865,50 @@ end
                 if fFreshPre or not localJustPressedNear then
                     fwWins = true
                 end
-            elseif justDamaged and dLocal and dLocal <= 24 and not lWeaponMatch and not ownedMatchCat then
-                -- Địch/quái vừa gây sát thương lên LocalPlayer -> hiệu ứng nổ ngay trên người mình là đòn địch trúng mình!
+            elseif justDamaged and dLocal and dLocal <= 18 and not lWeaponMatch and not ownedMatchCat
+                and ((foreignWObj.createdAt or 0) >= (localW.createdAt or 0) - 0.10 or (now - (localW.createdAt or 0)) > 1.2)
+            then
+                -- Chỉ coi là đòn địch trúng mình nếu cửa sổ địch MỚI HƠN (hoặc ngang bằng) cửa sổ thật của mình; KHÔNG giết chiêu mình vừa tung trong lúc trao đổi đòn!
                 fwWins = true
-            elseif dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 3 < dLocal) and not lWeaponMatch then
+            elseif dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 3 < dLocal) and not lWeaponMatch
+                and (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.10
+            then
+                -- Chỉ chặn khi cửa sổ địch THỰC SỰ MỚI HƠN chiêu của mình (vì chiêu của mình đánh trúng địch đương nhiên nổ sát địch hơn sát mình!)
                 fwWins = true
-            elseif dOtherMin and dOtherMin <= 24 and dLocal and (dOtherMin + 3 < dLocal) and not lWeaponMatch and not localW.isRemoteTarget then
-                -- Hiệu ứng nổ sát quái hơn sát LocalPlayer (không phải đòn tầm xa của mình) -> thuộc về quái!
+            elseif dOtherMin and dOtherMin <= 24 and dLocal and (dOtherMin + 3 < dLocal) and not lWeaponMatch and not localW.isRemoteTarget
+                and (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.10
+            then
                 fwWins = true
             elseif foreignWObj.cat == "Race" and inferredCat == nil and not ownedMatchCat and foreignDist and foreignDist <= 65 then
                 fwWins = true
             elseif inferredCat == nil and not ownedMatchCat then
                 -- Áp dụng cho CẢ người chơi khác lẫn quái: nếu chiêu địch/quái mới hơn chiêu mình và nổ gần tâm chiêu địch -> chặn tuyệt đối!
-                local foreignNewer = (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.05
+                local foreignNewer = (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.10
                 local localClearlyNewer = (not localW.isPreWarm)
-                    and (not justDamaged)
-                    and ((localW.createdAt or 0) > (foreignWObj.createdAt or 0) + 0.85)
-                    and dLocal and dLocal <= 26
-                    and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + 2)
-                    and (not dOtherMin or dLocal <= dOtherMin + 2)
+                    and ((localW.createdAt or 0) > (foreignWObj.createdAt or 0) + 0.20)
                 if foreignNewer and origFD and (not origLD or origFD <= origLD + 8) then
                     fwWins = true
                 elseif not localClearlyNewer then
-                    -- Cả 2 tung chiêu cùng lúc & VFX không mang tên riêng: so khoảng cách TỚI GỐC TUNG CHIÊU
-                    local clearlyMine = (not justDamaged)
-                        and dLocal and (not dOtherPlayerMin or dLocal + 5 < dOtherPlayerMin)
-                        and (not dOtherMin or dLocal + 4 < dOtherMin)
-                        and origLD and (not origFD or origLD + 6 < origFD)
+                    -- Cả 2 tung chiêu gần như cùng lúc (chênh <= 0.2s) & VFX không mang tên riêng: so khoảng cách TỚI GỐC TUNG CHIÊU
+                    local clearlyMine = (not (justDamaged and dLocal and dLocal <= 14))
+                        and origLD and (not origFD or origLD + 4 < origFD)
                     if not clearlyMine then
                         fwWins = true
                     end
                 end
-            elseif origFD and origLD and (origFD + 4 < origLD) then
+            elseif (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.10 and origFD and origLD and (origFD + 4 < origLD) then
                 fwWins = true
-            elseif foreignDist and localDist and (foreignDist + 3 < localDist) then
+            elseif (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.10 and foreignDist and localDist and (foreignDist + 3 < localDist) then
                 fwWins = true
             end
             if fwWins then
                 localW = nil
             end
         end
-        -- Chỉ siết rào dOtherPlayerMin khi CÓ cửa sổ chiêu địch thật (foreignW);
-        -- KHÔNG xóa localW (kể cả Frame-0 preWarm) chỉ vì có người chơi khác đứng gần phía trước mặt khi họ không tung chiêu!
-        if localW and not isExplicitLocal and foreignW then
+        -- Chỉ siết rào dOtherPlayerMin khi cửa sổ địch THỰC SỰ MỚI HƠN chiêu của LocalPlayer (tuyệt đối không xóa localW mới hơn chỉ vì chiêu mình nổ sát người địch hoặc đang bị đánh!)
+        if localW and not isExplicitLocal and foreignW and foreignWObj
+            and (foreignWObj.createdAt or 0) > (localW.createdAt or 0) + 0.10
+        then
             if dOtherPlayerMin and dOtherPlayerMin <= 34 and dLocal and (dOtherPlayerMin + 4 < dLocal) then
                 local lWMatch2 = (instWKeyPre ~= nil) and (instWKeyPre == localW.weaponKey or ownWeaponKeyMatch)
                 local provenMine = lWMatch2
@@ -7535,8 +7934,10 @@ end
 
         -- BƯỚC 1: CỔNG QUYỀN SỞ HỮU NGHIÊM NGẶT (ưu tiên bằng chứng Effect.Bindable, không đầu độc nhầm foreignFolders khi vừa tung chiêu)
         if not isExplicitLocal then
-            -- Chặn hiệu ứng bị quái/người chơi đánh trúng ngay trên người LocalPlayer (kể cả khi mình cũng vừa tung chiêu)
-            if justDamaged and dLocal and dLocal <= 20 and inferredCat == nil and not ownedMatchCat and (foreignW or not ownRecentCast) then
+            -- Chặn hiệu ứng bị quái/người chơi đánh trúng ngay trên người LocalPlayer CHỈ KHI không có localW thật mới hơn (hoặc mình không vừa tung chiêu)
+            local hasNewerRealLocal = localW ~= nil and not localW.isPreWarm
+                and (not foreignWObj or (localW.createdAt or 0) >= (foreignWObj.createdAt or 0) - 0.10)
+            if justDamaged and not hasNewerRealLocal and dLocal and dLocal <= 18 and inferredCat == nil and not ownedMatchCat and (foreignW or not ownRecentCast) then
                 return false, nil, nil
             end
             local lagG = getLagGrace(now)
@@ -7557,7 +7958,7 @@ end
             end
             -- Nếu không có localW hợp lệ mà hiệu ứng sinh gần người chơi/quái khác hơn LocalPlayer -> chặn ngay
             if not localW and not isOwnPostHitMatch and nearOtherPlayer then
-                if cacheTop and (dOtherPlayerMin ~= nil or sinceOwnCast > (4.5 + lagG)) then
+                if cacheTop and (foreignW or sinceOwnCast > (2.5 + lagG)) then
                     foreignFolders[cacheTop] = true
                 end
                 return false, nil, nil
@@ -7570,11 +7971,11 @@ end
                 local recentOwn = dLocal ~= nil and dLocal <= 24
                     and sinceOwnCast <= (0.55 + lagG)
                     and not foreignW
-                    and not justDamaged
+                    and not (justDamaged and dLocal <= 10)
                     and (not dOtherPlayerMin or dLocal <= dOtherPlayerMin + proximitySlack)
                     and (not dOtherMin or dLocal <= dOtherMin + proximitySlack)
                 if not recentOwn then
-                    if isFrame0 and sinceOwnCast <= (0.90 + lagG) and not foreignW and not justDamaged then
+                    if isFrame0 and sinceOwnCast <= (0.90 + lagG) and not foreignW then
                         return nil, nil, nil
                     end
                     return false, nil, nil
@@ -7583,7 +7984,7 @@ end
         end
 
         -- BƯỚC 2: PHÂN LOẠI MÀU ĐÚNG LOẠI VŨ KHÍ + TÊN VŨ KHÍ (bọc 3 lớp cách ly tuyệt đối VFX Tộc)
-        local isRaceFx = classifier.isRaceVfxInstance(inst)
+        local isRaceFx = fxOwner.isEffectiveRaceVfx(inst, now)
         if isRaceFx then
             local myRaceKey = getLocalPlayerRaceKey()
             local instRaceKey = classifier.inferWeaponKeyFromInstance(inst, "Race")
@@ -7614,7 +8015,7 @@ end
             end
             return true, raceComp, "Race"
         end
-        local resolvedCat = inferredCat
+        local resolvedCat = if inferredCat == "Race" then nil else inferredCat
         local preferLocalWinWeapon = false
         local isExplicitAlias = (resolvedCat ~= nil) and classifier.isExplicitWeaponAlias(inst)
         local isGenericFxFolder = (cacheTop ~= nil and cacheTop.Name == "EffectsFolder")
@@ -7622,7 +8023,10 @@ end
         -- CHỈ cho phép mượn nhóm khác với sub-effect dùng chung THỰC SỰ (không ghi đè alias độc quyền như FloorFlame/DragonExplode của Dragonstorm);
         -- TUYỆT ĐỐI KHÔNG cướp hiệu ứng của nhóm khác!
         if not isRaceFx and localW and localW.cat and localW.cat ~= "Race" then
-            if isCrossWeaponSub and not isExplicitAlias then
+            local crossWKeyConflict = (instWKeyPre ~= nil and localW.weaponKey ~= nil
+                and not weaponKeysMatch(instWKeyPre, localW.weaponKey)
+                and not (isDoughDripSub and localW.weaponKey == "spikeytrident"))
+            if isCrossWeaponSub and not isExplicitAlias and not crossWKeyConflict then
                 if localW.off then
                     if canCacheOff then
                         ownedFolderComp[cacheTop] = "OFF"
@@ -7636,7 +8040,7 @@ end
             end
         end
         if not resolvedCat then
-            if localW and not localW.isPreWarm then
+            if localW and not localW.isPreWarm and localW.cat ~= "Race" then
                 if localW.off then
                     if canCacheOff then
                         ownedFolderComp[cacheTop] = "OFF"
@@ -7646,7 +8050,7 @@ end
                 resolvedCat = localW.cat
             else
                 local bestRealStream = fxOwner.getBestActiveStream(pos)
-                if bestRealStream then
+                if bestRealStream and bestRealStream.cat ~= "Race" then
                     if bestRealStream.off then
                         if canCacheOff then
                             ownedFolderComp[cacheTop] = "OFF"
@@ -7654,7 +8058,7 @@ end
                         return false, nil, nil
                     end
                     resolvedCat = bestRealStream.cat
-                elseif localW then
+                elseif localW and localW.cat ~= "Race" then
                     if localW.off then
                         if canCacheOff then
                             ownedFolderComp[cacheTop] = "OFF"
@@ -7662,25 +8066,29 @@ end
                         return false, nil, nil
                     end
                     resolvedCat = localW.cat
-                elseif eqCat then
+                elseif eqCat and eqCat ~= "Race" and (now - (slotActionAt[eqCat] or 0)) <= 3.5 then
                     resolvedCat = eqCat
-                elseif now <= state.activeUntil and state.lastCastCategory and (now - lastOwnActionAt) <= 2.5 then
-                    resolvedCat = state.lastCastCategory
-                else
-                    resolvedCat = lastOwnActionCat
                 end
             end
         end
 
         local instWKey = classifier.inferWeaponKeyFromInstance(inst, resolvedCat)
-        -- Chặn quái/boss/người chơi khác tung chiêu KHÁC tên vũ khí với vũ khí LocalPlayer đang sở hữu/cầm (vẫn giữ màu hậu chiêu của vũ khí bạn vừa tung trong combo <= 6.5s)
-        local recentOwnComboWKey = (instWKey ~= nil) and ((now - (recentOwnWeaponClock[instWKey] or 0)) <= 6.5)
+        local activeSlotStream = resolvedCat and fxOwner.getSlotStream(resolvedCat) or nil
+        -- Chặn quái/boss/người chơi khác tung chiêu KHÁC tên vũ khí với vũ khí LocalPlayer đang sở hữu/cầm (giữ màu hậu chiêu của vũ khí bạn vừa tung trong combo <= 11.5s kể cả khi đã đổi vũ khí!)
+        local recentOwnComboWKey = (instWKey ~= nil) and (
+            (now - (recentOwnWeaponClock[instWKey] or 0)) <= 11.5
+            or (activeSlotStream and activeSlotStream.weaponKey == instWKey and now <= (activeSlotStream.expireAt or 0))
+            or (resolvedCat and weaponCfg.lastCastKey[resolvedCat] == instWKey and (now - (slotActionAt[resolvedCat] or 0)) <= 10.5)
+        )
         if not isExplicitLocal and not preferLocalWinWeapon and instWKey and not ownedMatchCat and not recentOwnComboWKey then
-            if localW and localW.weaponKey and instWKey ~= localW.weaponKey then
+            if localW and localW.weaponKey and not weaponKeysMatch(instWKey, localW.weaponKey) then
+                if cacheTop and not isGenericFxFolder then
+                    foreignFolders[cacheTop] = true
+                end
                 return false, nil, nil
             end
             if not ownWeaponKeyMatch and instWKey ~= eqWKeyNow and instWKey ~= weaponCfg.lastCastKey[resolvedCat] then
-                if cacheTop then
+                if cacheTop and not isGenericFxFolder then
                     foreignFolders[cacheTop] = true
                 end
                 return false, nil, nil
@@ -7709,6 +8117,9 @@ end
         end
         if cacheTop then
             ownedFolderComp[cacheTop] = comp
+            if isExplicitAlias or ownedMatchCat ~= nil then
+                ownedFolderExplicit[cacheTop] = true
+            end
         end
         -- Theo dõi SharkModel / SharkGroundWater (Shark Anchor Z) để bơm localWindow ngay tại điểm nổ WaterExplosion trễ
         if resolvedCat == "Sword" and (inst.Name == "SharkModel" or inst.Name == "SharkGroundWater" or inst.Name == "AnchorStartPoint") then
@@ -7821,12 +8232,12 @@ end
                     pos = pos,
                     rayOrigin = pos,
                     rayDir = dir,
-                    rayMaxDist = isGunPre and 240 or 45,
-                    tubeRadius = isGunPre and 36 or 20,
+                    rayMaxDist = isGunPre and 260 or 75,
+                    tubeRadius = isGunPre and 38 or 26,
                     eff = "prewarm." .. tostring(wKey or eqCat),
                     createdAt = now,
-                    expire = now + 1.2 + getLagGrace(now),
-                    radius = isGunPre and 60 or 42,
+                    expire = now + 1.6 + getLagGrace(now),
+                    radius = isGunPre and 65 or 52,
                     isRemoteTarget = false,
                     isPreWarm = true
                 })
@@ -7913,8 +8324,13 @@ end
                     if coloredSubtreeRoots[targetRoot] ~= comp then
                         coloredSubtreeRoots[targetRoot] = comp
                         colorSubtreeWith(targetRoot, comp, 6.5)
-                    elseif watchPart and watchPart.Parent then
-                        colorSingleWith(watchPart, comp, 6.5)
+                    else
+                        if inst and inst.Parent and inst ~= targetRoot then
+                            colorSubtreeWith(inst, comp, 6.5)
+                        end
+                        if watchPart and watchPart.Parent and watchPart ~= inst then
+                            colorSubtreeWith(watchPart, comp, 6.5)
+                        end
                     end
                 end
             end
@@ -7925,19 +8341,59 @@ end
         task.delay(2.0, stopWatch)
     end
 
+    -- Hàng đợi gắn ColorLock phân bổ theo khung hình (tối đa 28 node/Heartbeat) chống khựng FPS khi Pain C / Ghost spawn 300-500 node cùng lúc
+    local deferredLockQueue = {}
+    local deferredLockRunning = false
+    local function enqueueDeferredLock(d, comp)
+        if #deferredLockQueue >= 2400 then
+            return
+        end
+        deferredLockQueue[#deferredLockQueue + 1] = d
+        deferredLockQueue[#deferredLockQueue + 1] = comp
+        if not deferredLockRunning and state.running then
+            deferredLockRunning = true
+            task.spawn(function()
+                while state.running and #deferredLockQueue > 0 do
+                    RunService.Heartbeat:Wait()
+                    if not state.running then
+                        break
+                    end
+                    local processed = 0
+                    while processed < 48 and #deferredLockQueue >= 2 do
+                        local len = #deferredLockQueue
+                        local c = deferredLockQueue[len]
+                        local obj = deferredLockQueue[len - 1]
+                        deferredLockQueue[len] = nil
+                        deferredLockQueue[len - 1] = nil
+                        if obj and obj.Parent and coloredObjects[obj] == c then
+                            if not fxOwner.attachColorLock(obj, c) then
+                                sweepMgr.addSweepTarget(obj, c, CFG.SWEEP_HOLD_SECONDS)
+                            end
+                        end
+                        processed = processed + 1
+                    end
+                end
+                table.clear(deferredLockQueue)
+                deferredLockRunning = false
+            end)
+        end
+    end
+
     local function syncQuickVisualNode(obj, comp)
         if not (obj and obj.Parent and comp) then
             return
         end
-        if preSyncedInst[obj] == comp and colorLockConns[obj] then
+        if preSyncedInst[obj] == comp and coloredObjects[obj] == comp and (colorLockConns[obj] ~= nil or (os.clock() - (preSyncedAt[obj] or 0)) <= 0.15) then
             return
         end
-        if obj:IsA("SurfaceAppearance") or isVisualObject(obj) then
+        if isVisualObject(obj) then
             preSyncedInst[obj] = comp
+            preSyncedAt[obj] = os.clock()
             coloredObjects[obj] = comp
             pcall(applyCompiledColor, obj, comp)
-            fxOwner.attachColorLock(obj, comp)
-            sweepMgr.addSweepTarget(obj, comp, CFG.SWEEP_HOLD_SECONDS)
+            if not fxOwner.attachColorLock(obj, comp) then
+                sweepMgr.addSweepTarget(obj, comp, CFG.SWEEP_HOLD_SECONDS)
+            end
         end
     end
 
@@ -7950,40 +8406,30 @@ end
             end
             local desc = rootObj:GetDescendants()
             local total = #desc
-            local lockCap = 24
-            local deferredLocks = nil
+            local immediateLocks = 0
             for i = 1, total do
                 local d = desc[i]
-                if d.Name:sub(1, 9) ~= "ModSkinFx" and (d:IsA("SurfaceAppearance") or isVisualObject(d)) then
-                    if i <= lockCap then
-                        syncQuickVisualNode(d, comp)
-                    else
-                        -- Tô màu NGAY Ở FRAME 0 (0 nháy màu gốc), chỉ defer việc tạo kết nối ColorLock để không khựng FPS!
-                        if preSyncedInst[d] ~= comp then
-                            preSyncedInst[d] = comp
-                            coloredObjects[d] = comp
-                            pcall(applyCompiledColor, d, comp)
-                        end
-                        if not deferredLocks then
-                            deferredLocks = {}
-                        end
-                        deferredLocks[#deferredLocks + 1] = d
+                if d.Name:sub(1, 9) ~= "ModSkinFx" and isVisualObject(d) then
+                    -- Tô màu NGAY Ở FRAME 0 (0 nháy màu gốc)
+                    if preSyncedInst[d] ~= comp then
+                        preSyncedInst[d] = comp
+                        preSyncedAt[d] = os.clock()
+                        coloredObjects[d] = comp
+                        pcall(applyCompiledColor, d, comp)
                     end
-                end
-            end
-            if deferredLocks then
-                task.defer(function()
-                    if not state.running then
-                        return
-                    end
-                    for i = 1, #deferredLocks do
-                        local d = deferredLocks[i]
-                        if d and d.Parent and coloredObjects[d] == comp then
-                            fxOwner.attachColorLock(d, comp)
+                    -- Hạt bắn 1 lần (Enabled == false) không cần ColorLock; ưu tiên khóa ngay BasePart/MeshPart/Beam/Trail (tối đa 20/frame), đẩy phần dư vào hàng đợi phân bổ theo Heartbeat
+                    local dCls = d.ClassName
+                    if dCls == "ParticleEmitter" and not d.Enabled and d:GetAttribute("EmitCount") ~= nil then
+                        lockedComps[d] = comp
+                    elseif immediateLocks < 36 and (dCls ~= "ParticleEmitter" or total <= 80) then
+                        immediateLocks = immediateLocks + 1
+                        if not fxOwner.attachColorLock(d, comp) then
                             sweepMgr.addSweepTarget(d, comp, CFG.SWEEP_HOLD_SECONDS)
                         end
+                    else
+                        enqueueDeferredLock(d, comp)
                     end
-                end)
+                end
             end
         end
     end
@@ -7994,10 +8440,21 @@ end
         if not (state.running and inst and inst.Parent) or inst.Name:sub(1, 9) == "ModSkinFx" then
             return "SKIP"
         end
-        -- Reset cache khi đối tượng từ Object Pool (vd: Dough.Misc.Drip.Generic Blob/Splat) tái xuất trong InteractiveEffects
-        if not isTerrain and inst.Parent and inst.Parent.Name == "InteractiveEffects" then
+        local instParent = inst.Parent
+        -- Reset cache khi đối tượng từ Object Pool (vd: Dough.Misc.Drip.Generic, Dough/Floor, DoughWheel) tái xuất từ Parent=nil vào InteractiveEffects hoặc _WorldOrigin
+        if not isTerrain and instParent and instParent.Name == "InteractiveEffects" then
             foreignFolders[inst] = nil
             ownedFolderComp[inst] = nil
+            preSyncedInst[inst] = nil
+            preSyncedAt[inst] = nil
+        elseif not isTerrain and instParent == worldOrigin and (ownedFolderComp[inst] ~= nil or foreignFolders[inst] ~= nil) and (os.clock() - (preSyncedAt[inst] or 0)) > 0.25 then
+            foreignFolders[inst] = nil
+            ownedFolderComp[inst] = nil
+            preSyncedInst[inst] = nil
+            preSyncedAt[inst] = nil
+        elseif not isTerrain and instParent ~= worldOrigin and preSyncedInst[inst] ~= nil and coloredObjects[inst] == preSyncedInst[inst] and (os.clock() - (preSyncedAt[inst] or 0)) <= 0.15 then
+            -- O(1) fast-exit: CHỈ áp dụng trong 0.15s cho node con vừa được syncQuickSubtreeIfNeeded tô đồng bộ ở chính frame này (tránh ảnh hưởng object tái sử dụng từ pool của Dough!)
+            return "DONE"
         end
         if not isTerrain and (isIgnoredOriginDescendant(inst) or isOtherPlayersGhostStorage(inst)) then
             -- CHỈ đánh dấu foreignFolders nếu chính container gốc (ct) thực sự là cây gãy/vật thể map (hoặc nhận đúng node 'leaves' của TreeBreak), TUYỆT ĐỐI KHÔNG đầu độc Folder chiêu thức đã xác thực (như FoxLamp X/Z gọi Rocks:ApplyCollision tạo Rock vật lý ở nửa sau!)
@@ -8045,7 +8502,10 @@ end
                 local fixedComp, changed = resolveExplicitFolderOverride(inst, cacheTop, cachedComp)
                 if changed then
                     cachedComp = fixedComp
-                    if cachedComp ~= "OFF" and cachedComp ~= nil then
+                    if cachedComp == "OFF" then
+                        pcall(restoreForeignSubtree, cacheTop)
+                        return "SKIP"
+                    elseif cachedComp ~= nil then
                         pcall(syncQuickSubtreeIfNeeded, cacheTop, cachedComp)
                         return "DONE"
                     end
@@ -8163,9 +8623,12 @@ end
                     if cachedComp == "OFF" then
                         return
                     else
+                        local wantSeq = cachedComp.seqSet and cachedComp.seqSet[getInstanceRole(pe)]
                         if preSyncedInst[pe] ~= cachedComp then
                             syncQuickVisualNode(pe, cachedComp)
                             preSyncedInst[pe] = cachedComp
+                        elseif wantSeq and pe.Color ~= wantSeq then
+                            pcall(applyCompiledColor, pe, cachedComp)
                         end
                         return
                     end
@@ -8176,8 +8639,7 @@ end
             if okOwn == nil and (not pos or pos.Magnitude < 2.5) then
                 local nowEmit = os.clock()
                 local sinceOwn = nowEmit - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)
-                local justDmg = (nowEmit - state.lastDamagedAt) <= 0.25
-                if sinceOwn <= (0.45 + getLagGrace(nowEmit)) and not justDmg and not isNamedAfterEnemyOrForeignPlayer(pe, cacheTop) then
+                if sinceOwn <= (0.45 + getLagGrace(nowEmit)) and not isNamedAfterEnemyOrForeignPlayer(pe, cacheTop) then
                     local hasRecentForeign = false
                     for fi = #foreignWindows, 1, -1 do
                         local fw = foreignWindows[fi]
@@ -8188,6 +8650,9 @@ end
                     end
                     if not hasRecentForeign then
                         local infCat = classifier.inferCategoryFromInstance(pe)
+                        if infCat == "Race" and not fxOwner.isEffectiveRaceVfx(pe, nowEmit) then
+                            infCat = nil
+                        end
                         local infWKey = infCat and classifier.inferWeaponKeyFromInstance(pe, infCat) or nil
                         local candComp = nil
                         local bestStream, realStreamCount = fxOwner.getBestActiveStream(nil)
@@ -8199,16 +8664,22 @@ end
                                 candComp = (s and s.comp) or getCompiledFor(infCat, infWKey)
                             end
                         elseif realStreamCount >= 2 then
-                            -- Có 2+ chiêu thật thuộc các slot khác nhau đang chạy song song và hạt ở (0,0,0) chưa định danh -> KHÔNG đoán bừa để tránh ám màu chéo
-                            candComp = nil
+                            -- Khi đang combo 2+ slot song song và hạt Emit ở frame 0 tại (0,0,0): chọn đúng luồng thật vừa tung mới nhất (<= 1.5s) để KHÔNG bỏ quên màu frame 0 (và không khóa cacheTop sớm)
+                            local newestS, newestT = nil, 0
+                            for _, s in pairs(castStreams) do
+                                if s and s.isReal and s.cat ~= "Race" and nowEmit <= (s.expireAt or 0) and (s.castAt or 0) > newestT then
+                                    newestS, newestT = s, (s.castAt or 0)
+                                end
+                            end
+                            if newestS and (nowEmit - newestT) <= 1.5 then
+                                candComp = (not newestS.off) and newestS.comp or nil
+                            end
                         elseif bestStream then
-                            -- Nếu luồng thật duy nhất đang tắt màu (bestStream.off) -> giữ nil, tuyệt đối không rơi xuống state.lastCastCompiled của slot khác!
+                            -- Nếu luồng thật duy nhất đang tắt màu (bestStream.off) -> giữ nil, tuyệt đối không rơi xuống slot khác!
                             candComp = (not bestStream.off) and bestStream.comp or nil
-                        elseif state.lastCastCompiled then
-                            candComp = state.lastCastCompiled
                         else
                             local eqT, eqC = classifier.getEquippedWeaponAndCategory()
-                            if eqC then
+                            if eqC and (nowEmit - (slotActionAt[eqC] or 0)) <= 1.8 then
                                 candComp = getCompiledFor(eqC, eqT and normalizeWeaponKey(eqT.Name) or nil)
                             end
                         end
@@ -8331,7 +8802,7 @@ end
         if not (state.running and char and inst and inst.Parent) or inst.Name:sub(1, 9) == "ModSkinFx" then
             return
         end
-        local isRaceNode = classifier.isRaceVfxInstance(inst)
+        local isRaceNode = fxOwner.isEffectiveRaceVfx(inst)
         if not isRaceNode and (inst:IsA("Accessory") or inst:FindFirstAncestorOfClass("Accessory")) then
             return
         end
@@ -8387,19 +8858,30 @@ end
             return
         else
             local now = os.clock()
-            local ownRecent = (now - math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)) <= 1.25
-            local justDamaged = (now - state.lastDamagedAt) <= 0.45
+            local latestOwnCharAt = math.max(lastOwnActionAt, state.lastSkillTriggerClock, lastHoldingTrueAt)
+            local ownRecent = (now - latestOwnCharAt) <= 1.25
+            local justDamaged = (now - state.lastDamagedAt) <= 0.35
             local ownedMatch = classifier.matchesOwnedToolName(inst)
             local charPos = getInstanceWorldPosition(inst)
-            -- Chỉ chặn hiệu ứng đánh trúng thật (justDamaged / hasForeignWindowNear / không vừa tung chiêu), KHÔNG chặn chỉ vì có người đứng gần!
-            if not ownedMatch and (justDamaged or not ownRecent or hasForeignWindowNear(charPos)) then
+            local lowCharN = inst.Name:lower()
+            local looksLikeVictimFx = lowCharN:find("hit", 1, true) ~= nil or lowCharN:find("victim", 1, true) ~= nil
+                or lowCharN:find("stun", 1, true) ~= nil or lowCharN:find("damage", 1, true) ~= nil
+                or lowCharN:find("ignite", 1, true) ~= nil or lowCharN:find("freeze", 1, true) ~= nil
+            local fwChar = findBestForeignWindow(charPos, nil)
+            local foreignNewerThanOwn = fwChar ~= nil and (fwChar.createdAt or 0) > latestOwnCharAt + 0.10
+            -- Chỉ chặn khi không vừa tung chiêu, hoặc dính đòn địch mới hơn / đúng hạt trúng đòn (hit/victim/stun)
+            if not ownedMatch and (not ownRecent or foreignNewerThanOwn or (justDamaged and (looksLikeVictimFx or fwChar ~= nil and (fwChar.createdAt or 0) >= latestOwnCharAt - 0.10))) then
                 return
             end
             local infCat = classifier.inferCategoryFromInstance(inst)
+            if infCat == "Race" and not isRaceNode then
+                infCat = nil
+            end
             local raceJustCast = (now - lastRaceCastAt) <= 1.8 and lastRaceCastAt >= lastOwnActionAt
             local isV4BodyFx = isLocalRaceV4Active() and ownedMatch == nil and infCat == nil
                 and (inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") or inst:IsA("Light") or inst:IsA("Highlight"))
-                and not (now - state.lastSkillTriggerClock <= 0.85 or fxOwner.isAnyLocalToolHolding())
+                and not (now - state.lastSkillTriggerClock <= 0.85 or fxOwner.isAnyLocalToolHolding() or fxOwner.hasActiveRealCast("Race"))
+                and not ((now - lastOwnActionAt) <= 2.0 and lastOwnActionCat ~= nil and lastOwnActionCat ~= "Race")
             local isGenericRaceChild = (raceJustCast or isV4BodyFx) and ownedMatch == nil and infCat == nil
             if infCat == "Race" or isGenericRaceChild then
                 comp = getCompiledFor("Race", classifier.inferWeaponKeyFromInstance(inst, "Race") or getLocalPlayerRaceKey())
@@ -8408,7 +8890,7 @@ end
                 end
             else
                 local eqTool, eqCat = classifier.getEquippedWeaponAndCategory()
-                local wCat = fxOwner.getLocalWindowCat(getInstanceWorldPosition(inst), infCat or ownedMatch or eqCat)
+                local wCat = fxOwner.getLocalWindowCat(getInstanceWorldPosition(inst), infCat or ownedMatch)
                 if wCat == "OFF" and ownedMatch == nil and infCat == nil then
                     return
                 end
@@ -8482,6 +8964,7 @@ end
         if cat and slotWindows[cat] then
             table.clear(slotWindows[cat])
             castStreams[cat] = nil
+            slotActionAt[cat] = 0
         end
         for part, pCat in pairs(pooledPartOwnerCat) do
             if pCat == cat then
@@ -8676,23 +9159,40 @@ scanPooledPartsNearPlayer = function(cat, comp)
     for part in pairs(pooledParts) do
         if part and part.Parent then
             local pos = part.Position
+            local isBoltPoolPart = (part.Name == "BoltPart")
             if math.abs(pos.Y) >= 5e4 or math.abs(pos.X) >= 5e4 or math.abs(pos.Z) >= 5e4 then
-                if pooledPartOwnerCat[part] ~= nil then
+                if pooledPartOwnerCat[part] ~= nil or coloredObjects[part] ~= nil or origVisualProps[part] ~= nil then
                     if fxOwner.detachColorLock then
                         fxOwner.detachColorLock(part)
                     end
+                    restoreForeignSubtree(part)
+                    local glowOld = part:FindFirstChild("ModSkinFxGlow")
+                    if glowOld then pcall(glowOld.Destroy, glowOld) end
                     clearColorSubtreeCache(part)
                     pooledPartOwnerCat[part] = nil
                 end
             else
                 local dRoot = (pos - rootPos).Magnitude
-                if dRoot <= 65 or (dRoot <= 420 and fxOwner.hasRecentBindableForInst and fxOwner.hasRecentBindableForInst(part, pos)) then
+                local isForeignPoolHit = (fxOwner.isForeignNearPos and fxOwner.isForeignNearPos(pos))
+                    or (fxOwner.hasForeignWindowNear and fxOwner.hasForeignWindowNear(pos))
+                if isForeignPoolHit then
+                    if pooledPartOwnerCat[part] ~= nil or coloredObjects[part] ~= nil then
+                        if fxOwner.detachColorLock then
+                            fxOwner.detachColorLock(part)
+                        end
+                        restoreForeignSubtree(part)
+                        clearColorSubtreeCache(part)
+                        pooledPartOwnerCat[part] = nil
+                    end
+                elseif dRoot <= (isBoltPoolPart and 40 or 65) or (dRoot <= 420 and fxOwner.hasRecentBindableForInst and fxOwner.hasRecentBindableForInst(part, pos)) then
                 if not isMovementDashOrGeppo(part)
                     and (os.clock() - state.lastDamagedAt) > 0.35
-                    and not (fxOwner.isForeignNearPos and fxOwner.isForeignNearPos(pos))
-                    and not (fxOwner.hasForeignWindowNear and fxOwner.hasForeignWindowNear(pos))
                 then
-                    local infPartCat = classifier.isRaceVfxInstance(part) and "Race" or classifier.inferCategoryFromInstance(part)
+                    local isEffRacePart = fxOwner.isEffectiveRaceVfx(part)
+                    local infPartCat = isEffRacePart and "Race" or classifier.inferCategoryFromInstance(part)
+                    if infPartCat == "Race" and not isEffRacePart then
+                        infPartCat = nil
+                    end
                     local partCat = infPartCat
                     local partComp = nil
                     local skipOff = false
@@ -8705,19 +9205,33 @@ scanPooledPartsNearPlayer = function(cat, comp)
                             partComp = wComp
                         end
                     end
-                    if not skipOff then
-                        partCat = partCat or cat
+                    if not skipOff and not partCat and not isBoltPoolPart and fxOwner.getBestActiveStream then
+                        local bStream = fxOwner.getBestActiveStream(pos)
+                        if bStream then
+                            if bStream.off then
+                                skipOff = true
+                            else
+                                partCat = bStream.cat
+                                partComp = bStream.comp
+                            end
+                        end
+                    end
+                    if not skipOff and partCat then
                         local partKey = classifier.inferWeaponKeyFromInstance(part, partCat)
                         partComp = partComp or getCompiledFor(partCat, partKey)
+                    else
+                        skipOff = true
                     end
                     local ownerCat = pooledPartOwnerCat[part]
                     if not skipOff and partComp and (ownerCat == nil or ownerCat == partCat) then
-                        if coloredObjects[part] ~= partComp or (part.Name == "BoltPart" and not fxOwner.attachColorLock(part, partComp)) then
+                        if coloredObjects[part] ~= partComp or (isBoltPoolPart and not fxOwner.attachColorLock(part, partComp)) then
                             clearColorSubtreeCache(part)
                             pooledPartOwnerCat[part] = partCat
                             colorSubtreeWith(part, partComp, 6.5)
-                            enhanceSkillSpawnPart(part, partComp)
-                        elseif part.Name == "BoltPart" then
+                            if not isBoltPoolPart then
+                                enhanceSkillSpawnPart(part, partComp)
+                            end
+                        elseif isBoltPoolPart then
                             pcall(applyCompiledColor, part, partComp)
                         end
                     end
@@ -8784,7 +9298,7 @@ end
 
 local function resolveActiveCompiledForSpawn(inst, knownPos)
     local now = os.clock()
-    if inst and classifier.isRaceVfxInstance(inst) then
+    if inst and fxOwner.isEffectiveRaceVfx(inst, now) then
         return getCompiledFor("Race", classifier.inferWeaponKeyFromInstance(inst, "Race"))
     end
     if inst and not isOtherPlayersGhostStorage(inst) and inst:FindFirstAncestor("GhostProxyStorage_" .. LocalPlayer.Name) then
@@ -8797,6 +9311,9 @@ local function resolveActiveCompiledForSpawn(inst, knownPos)
         return getCompiledFor("Fruit", "portal")
     end
     local inferredCat = classifier.inferCategoryFromInstance(inst)
+    if inferredCat == "Race" and not fxOwner.isEffectiveRaceVfx(inst, now) then
+        inferredCat = nil
+    end
     if inferredCat then
         return getCompiledFor(inferredCat, classifier.inferWeaponKeyFromInstance(inst, inferredCat))
     end
@@ -8819,11 +9336,8 @@ local function resolveActiveCompiledForSpawn(inst, knownPos)
             return bestRealS.comp
         end
     end
-    if currentCat then
+    if currentCat and (now - (lastCategoryTriggerClock[currentCat] or 0)) <= 4.5 then
         return getCompiledFor(currentCat, eqTool and normalizeWeaponKey(eqTool.Name) or nil)
-    end
-    if now <= state.activeUntil and state.lastCastCompiled then
-        return state.lastCastCompiled
     end
     return nil
 end
@@ -9210,7 +9724,7 @@ local function handleSpawnedVfx(inst, isTerrain)
                         if cursor > #pq.list then
                             cursor = 1
                         end
-                        while processed < 160 and #pq.list > 0 do
+                        while processed < 280 and #pq.list > 0 do
                             if cursor > #pq.list then
                                 cursor = 1
                             end
@@ -9260,13 +9774,13 @@ local function handleSpawnedVfx(inst, isTerrain)
     end
 end
 
+local CONTAINER_VFX_CLASS_MAP = {
+    Model = true, Folder = true, Attachment = true, BillboardGui = true, SurfaceGui = true,
+}
+
 local function shouldProcessVfxNode(inst)
-    return isVisualObject(inst)
-        or inst:IsA("Model")
-        or inst:IsA("Folder")
-        or inst:IsA("Attachment")
-        or inst:IsA("BillboardGui")
-        or inst:IsA("SurfaceGui")
+    local cls = inst.ClassName
+    return VISUAL_CLASS_MAP[cls] == true or CONTAINER_VFX_CLASS_MAP[cls] == true
 end
 
 trackConn(worldOrigin.DescendantAdded:Connect(function(inst)
@@ -9378,7 +9892,10 @@ trackConn(workspace.ChildAdded:Connect(function(child)
             if fxOwner.hasRecentBindableForInst(obj, p) then
                 return true
             end
-            return (p - r.Position).Magnitude <= 125 and (os.clock() - state.lastSkillTriggerClock) <= 2.2
+            if fxOwner.hasForeignWindowNear and fxOwner.hasForeignWindowNear(p) then
+                return false
+            end
+            return (p - r.Position).Magnitude <= 28 and (os.clock() - state.lastSkillTriggerClock) <= 0.65
         end
 
         if isOwnedWorkspaceSpawn(child, root, pos) then
@@ -9530,7 +10047,7 @@ local function bindCharacter(char)
         end
         if inst:IsA("Tool") and inst.Parent == char then
             bindToolActivated(inst)
-            task.defer(syncNativeFruitVFXColors)
+            task.defer(syncNativeFruitVFXColors, false, true)
             iconSystem.queueSync()
             return
         end
@@ -9570,7 +10087,7 @@ local function bindCharacter(char)
                 end
                 return
             end
-            if classifier.isRaceVfxInstance(inst) then
+            if fxOwner.isEffectiveRaceVfx(inst) then
                 local myRaceKey = getLocalPlayerRaceKey()
                 local rKey = classifier.inferWeaponKeyFromInstance(inst, "Race")
                 if rKey and myRaceKey and rKey ~= myRaceKey then
@@ -9597,8 +10114,12 @@ local function bindCharacter(char)
             local ownedMatch = classifier.matchesOwnedToolName(inst)
             local ownRecent = (now - state.lastSkillTriggerClock) <= 1.25 or fxOwner.isAnyLocalToolHolding()
             local justDamaged = (now - state.lastDamagedAt) <= 0.30
-            -- Chặn hiệu ứng đánh trúng từ quái / người chơi khác (kể cả đòn tầm xa bay tới) gắn lên nhân vật LocalPlayer
-            if not ownedMatch and (justDamaged or fxOwner.hasForeignWindowNear(pos) or (not ownRecent and not fxOwner.hasRecentBindableForInst(inst, pos))) then
+            local hasOwnBindable = fxOwner.hasRecentBindableForInst(inst, pos)
+            local lowBindN = inst.Name:lower()
+            local looksVictimBind = lowBindN:find("hit", 1, true) ~= nil or lowBindN:find("victim", 1, true) ~= nil
+                or lowBindN:find("stun", 1, true) ~= nil or lowBindN:find("damage", 1, true) ~= nil
+            -- Chặn hiệu ứng đánh trúng từ địch gắn lên nhân vật LocalPlayer, nhưng KHÔNG chặn VFX chiêu của chính bạn khi đang trao đổi đòn!
+            if not ownedMatch and ((not ownRecent and not hasOwnBindable) or (justDamaged and (looksVictimBind or not hasOwnBindable)) or (fxOwner.hasForeignWindowNear(pos) and not hasOwnBindable)) then
                 return
             end
             local inferred = ownedMatch or classifier.inferCategoryFromInstance(inst)
@@ -9628,7 +10149,8 @@ syncCharacterRaceVisuals = function()
             and not d:FindFirstAncestorOfClass("Tool")
             and not d:FindFirstAncestor("EquippedWeapon")
             and not d:FindFirstAncestorOfClass("Accessory")
-        if classifier.isRaceVfxInstance(d) or isV4BodyAura then
+        local lockedOtherCat = coloredObjects[d] and coloredObjects[d].category and coloredObjects[d].category ~= "Race"
+        if not lockedOtherCat and (fxOwner.isEffectiveRaceVfx(d) or isV4BodyAura) then
             if rComp then
                 if not (d:IsA("BasePart") and BODY_PART_NAMES[d.Name]) then
                     colorSubtreeWith(d, rComp, 8)
