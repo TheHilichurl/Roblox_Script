@@ -15,7 +15,7 @@
 -- ============================================================================
 -- CẤU HÌNH CƠ BẢN (MẶC ĐỊNH BẬT AUTO-MARINES, AUTO-REDUCE, AUTO-REJOIN, AUTO-EXEC)
 -- ============================================================================
-local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1581354881346707517/cZ-cSm1pT1qGyiaoCM3TJbIO4fQrE4GAAMvjRrd-Ks07QLZLOwgnvlGx-5dUxOmblHyE"       -- Để trống nếu đẩy public; script tự đọc từ getgenv().JanusWebhook hoặc file config lưu trên máy
+local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1544229005061001216/Ph1kt6iukpYeODaFVO74EZxv5reOw79dM6ODkkSVmsJAy7ONqcMwdT94WgRPEkl1g-xL"       -- Để trống nếu đẩy public; script tự đọc từ getgenv().JanusWebhook hoặc file config lưu trên máy
 local DISCORD_PING_TARGETS = ""      -- Nhập 1 hoặc nhiều ping cách bởi / (vd: "<@&ID_ROLE>/<@&ID_ROLE>/@here" hoặc "ID_ROLE/@here")
 
 local GITHUB_RAW_URL = "https://raw.githubusercontent.com/TheHilichurl/Roblox_Script/main/JanusMonitorBot.min.lua"
@@ -505,16 +505,59 @@ local function bindTeamSelectionWatchers()
     end))
 end
 
+local teamReadyAtClock = nil
+
+local function checkClientBootReadyForTeam()
+    -- Bắt buộc đợi _InitClient nạp xong toàn bộ Controllers (trước dòng repeat task.wait() until LocalPlayer.Character)
+    -- Nếu gọi SetTeam2 quá sớm khi _InitClient chưa tới bước chờ Character, BonusMomentsController:OnStart() chưa kịp gắn listener
+    -- sẽ làm hụt gói tin "Early Access" -> "Loaded", gây lỗi NPC Janus hiện giả với thoại "[The quest dialogue is still loading.]"!
+    local elapsed = os.clock() - startClock
+    local loadComplete = (LocalPlayer:GetAttribute("LoadComplete") == true)
+    local hasInitTag = false
+    pcall(function()
+        hasInitTag = LocalPlayer:HasTag("InitClientDebounce")
+    end)
+
+    local pGui = LocalPlayer:FindFirstChild("PlayerGui")
+    local hasTeamGui = pGui and (pGui:FindFirstChild("TeamSelection") ~= nil)
+    if not hasTeamGui and pGui then
+        local mainGui = pGui:FindFirstChild("Main")
+        local chooseTeam = mainGui and mainGui:FindFirstChild("ChooseTeam")
+        hasTeamGui = (chooseTeam ~= nil and chooseTeam.Visible == true)
+    end
+
+    local bootReachedTeamScreen = (loadComplete and hasTeamGui) or (loadComplete and hasInitTag and elapsed >= 8) or (elapsed >= 15)
+    if not bootReachedTeamScreen then
+        teamReadyAtClock = nil
+        return false
+    end
+
+    if not teamReadyAtClock then
+        teamReadyAtClock = os.clock() + 1.2
+    end
+    return os.clock() >= teamReadyAtClock
+end
+
 ensureTeamSelected = function()
     if not (running and autoTeamEnabled) or isRejoining then
         return LocalPlayer.Team ~= nil
     end
 
     if LocalPlayer.Team ~= nil then
+        teamReadyAtClock = nil
         if LocalPlayer.Character then
             cleanupTeamSelectionUI()
         end
         return true
+    end
+
+    if not checkClientBootReadyForTeam() then
+        lastStatusText = "ĐỢI GAME NẠP CONTROLLERS..."
+        lastDetailText = "[Khởi tạo] Đợi _InitClient & TeamSelection sẵn sàng trước khi chọn Marines"
+        if updateUINow then
+            updateUINow(false)
+        end
+        return false
     end
 
     local now = os.clock()
@@ -814,8 +857,8 @@ local function scheduleAutoRejoin(reasonText, isProactiveRefresh)
         local triedSameServer = false
         local triedNativeDoRejoin = false
         local attempt = 0
-        local desiredTeam = (targetTeamName == "Pirates") and "Pirates" or "Marines"
-        local teleportData = autoTeamEnabled and { AutoJoinTeam = desiredTeam } or nil
+        -- Không truyền AutoJoinTeam vào TeleportData để tránh TeamSelect gọi SetTeam2 quá sớm trước khi _InitClient nạp xong BonusMomentsController;
+        -- để ensureTeamSelected() tự chọn Marines ngay sau khi LoadComplete & TeamSelection sẵn sàng!
 
         while running and autoRejoinEnabled do
             attempt = attempt + 1
@@ -851,11 +894,11 @@ local function scheduleAutoRejoin(reasonText, isProactiveRefresh)
                 if not isProactiveRefresh and not triedSameServer and game.JobId ~= "" and shouldTrySameJobId(fullReason) then
                     triedSameServer = true
                     ok = pcall(function()
-                        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer, nil, teleportData)
+                        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
                     end)
                 else
                     ok = pcall(function()
-                        TeleportService:Teleport(game.PlaceId, LocalPlayer, teleportData)
+                        TeleportService:Teleport(game.PlaceId, LocalPlayer)
                     end)
                 end
             end
@@ -1493,6 +1536,7 @@ end))
 -- ============================================================================
 -- NHẬN DIỆN TRẠNG THÁI NPC JANUS (100% CLIENT-SIDE, LOW-GC)
 -- ============================================================================
+local onEarlyAccessRemotePush
 do
     local MSG_WAITING_TEAM = "Chưa vào phe -> Đang tự động chọn phe Marines..."
     local MSG_NOT_IN_TOWN_PREFIX = "Chưa ở Middle Town: "
@@ -1508,7 +1552,79 @@ do
     local MSG_LOADING = "Janus đang tải dữ liệu NPC"
     local MSG_NO_SIGN_PROMPT = "Chưa tải scene Early Access (chưa thấy TesterSignPrompt)"
     local MSG_WAIT_EA_LOAD = "Đang chờ Early Access đồng bộ trạng thái từ server..."
+    local MSG_SERVER_CLOSED_DESYNC = "Server báo Janus chưa mở (model hiện tại chỉ là placeholder chờ nạp)"
     local MSG_AVAILABLE = "Janus đã ra ngoài — Có thể nhận nhiệm vụ!"
+
+    local cachedBMFunc = nil
+    local lastServerAvailValue = nil
+    local lastServerAvailClock = -999
+    local isQueryingServerAvail = false
+
+    onEarlyAccessRemotePush = function(action, arg1)
+        if action == "Available" and type(arg1) == "boolean" then
+            lastServerAvailValue = arg1
+            lastServerAvailClock = os.clock()
+        elseif action == "Completed" and arg1 == true then
+            lastServerAvailValue = false
+            lastServerAvailClock = os.clock()
+        else
+            lastServerAvailClock = -999
+        end
+    end
+
+    local function queryServerEarlyAccessAvailable(timeoutSec)
+        local bmFunc = cachedBMFunc
+        if not (bmFunc and bmFunc.Parent) then
+            local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+            bmFunc = remotes and remotes:FindFirstChild("BonusMomentsRemoteFunction")
+            if bmFunc and bmFunc:IsA("RemoteFunction") then
+                cachedBMFunc = bmFunc
+            else
+                bmFunc = nil
+            end
+        end
+        if not bmFunc then
+            return false, nil
+        end
+
+        local finished = false
+        local invokeOk = false
+        local invokeRes = nil
+        task.spawn(function()
+            local ok, res = pcall(function()
+                return bmFunc:InvokeServer("Early Access", "IsAvailable")
+            end)
+            invokeOk = ok
+            invokeRes = res
+            finished = true
+        end)
+
+        local deadline = os.clock() + (timeoutSec or 4.0)
+        while running and not finished and os.clock() < deadline do
+            task.wait(0.1)
+        end
+
+        if finished and invokeOk and type(invokeRes) == "boolean" then
+            lastServerAvailValue = invokeRes
+            lastServerAvailClock = os.clock()
+            return true, invokeRes
+        end
+        return false, nil
+    end
+
+    local function refreshServerAvailBackground()
+        if isQueryingServerAvail then
+            return
+        end
+        isQueryingServerAvail = true
+        task.spawn(function()
+            queryServerEarlyAccessAvailable(4.0)
+            isQueryingServerAvail = false
+            if running and evaluateJanus then
+                evaluateJanus("Đồng bộ Server")
+            end
+        end)
+    end
 
     local function findTesterSignPrompt()
     if cachedSignPrompt and cachedSignPrompt.Parent then
@@ -1599,17 +1715,24 @@ local function checkJanusQuestStatus()
             return false, MSG_EA_UNAVAILABLE, true
         end
     else
-        -- Từ Decompile EarlyAccess:
-        -- 1. require(BonusMomentsController) trên Executor chạy trong module cache tách biệt nên eaMoment thường = nil.
-        -- 2. Nếu nhân vật spawn ở đảo Starter (ngoài Middle Town), EarlyAccess.Scene chạy lúc Town chưa stream
-        --    nên EarlyAccessTesterSignPrompt (signPrompt) KHÔNG BAO GIỜ được tạo (signPrompt == nil suốt phiên).
-        -- 3. Ngược lại, EarlyAccessLocalScene và DevBrosChilling luôn được gắn trực tiếp vào Workspace ngay khi OnLoad.
+        -- Từ Decompile EarlyAccess & NPCList:
+        -- Model "robotmega superfan" LUÔN tồn tại mặc định trên map với thoại "[The quest dialogue is still loading.]"!
+        -- Chỉ khi EarlyAccess.OnLoad chạy xong (tạo Workspace.EarlyAccessLocalScene), game mới ẩn model đó đi (NPCHidden = true + tạo DevBrosChilling) nếu chưa tới đợt mở.
+        -- Nếu EarlyAccessLocalScene CHƯA có (do mới vào hoặc hụt gói tin Loaded), tuyệt đối KHÔNG tin model đứng trên map mà phải đợi hoặc hỏi trực tiếp Server IsAvailable!
         if not workspace:FindFirstChild("EarlyAccessLocalScene") then
-            local wsNPCsPre = workspace:FindFirstChild("NPCs")
-            local janusPre = wsNPCsPre and wsNPCsPre:FindFirstChild("robotmega superfan")
-            if not (janusPre and (os.clock() - startClock) >= 10) then
+            local now = os.clock()
+            if (now - lastServerAvailClock) <= 12 and lastServerAvailValue ~= nil then
+                if lastServerAvailValue == false then
+                    return false, MSG_SERVER_CLOSED_DESYNC, true
+                end
+            else
+                if (now - startClock) >= 8 and (now - lastServerAvailClock) > 12 then
+                    refreshServerAvailBackground()
+                end
                 return false, MSG_WAIT_EA_LOAD, false
             end
+        elseif (os.clock() - lastServerAvailClock) <= 10 and lastServerAvailValue == false then
+            return false, MSG_SERVER_CLOSED_DESYNC, true
         end
     end
 
@@ -1641,6 +1764,22 @@ local function checkJanusQuestStatus()
 end
 
 local function asyncSendQuestWebhook()
+    -- Xác minh 1 lần trực tiếp với Server Blox Fruits (BonusMomentsRemoteFunction -> "Early Access", "IsAvailable")
+    -- để chặn tuyệt đối 100% báo giả nếu model phía client bị kẹt placeholder "[The quest dialogue is still loading.]"!
+    local okVerify, isServerOpen = queryServerEarlyAccessAvailable(4.5)
+    if okVerify and isServerOpen == false then
+        lastCanQuest = false
+        lastDefiniteUnavailable = true
+        lastStatusText = "CHƯA SẴN SÀNG"
+        lastDetailText = "[Server xác minh] " .. MSG_SERVER_CLOSED_DESYNC
+        isSendingWebhook = false
+        sendingWebhookSince = 0
+        if updateUINow then
+            updateUINow(true)
+        end
+        return
+    end
+
     local ok, sentOk = pcall(sendDiscordWebhook, false)
     if ok and sentOk and lastCanQuest == true then
         hasNotifiedCurrentSpawn = true
@@ -1799,13 +1938,18 @@ local function hookBonusMomentsRemote(remotes)
     if not remotes or remotesWatcherConn then
         return
     end
+    local function handleBMClientEvent(momentName, action, arg1)
+        if momentName == "Early Access" and (action == "Available" or action == "Completed" or action == "Loaded" or action == "State") then
+            if onEarlyAccessRemotePush then
+                onEarlyAccessRemotePush(action, arg1)
+            end
+            schedulePassiveEvaluate()
+        end
+    end
+
     local bmRemote = remotes:FindFirstChild("BonusMomentsRemoteEvent")
     if bmRemote and bmRemote:IsA("RemoteEvent") then
-        trackConn(bmRemote.OnClientEvent:Connect(function(momentName, action)
-            if momentName == "Early Access" and (action == "Available" or action == "Completed" or action == "Loaded" or action == "State") then
-                schedulePassiveEvaluate()
-            end
-        end))
+        trackConn(bmRemote.OnClientEvent:Connect(handleBMClientEvent))
         return
     end
 
@@ -1815,11 +1959,7 @@ local function hookBonusMomentsRemote(remotes)
                 remotesWatcherConn:Disconnect()
                 remotesWatcherConn = nil
             end
-            trackConn(child.OnClientEvent:Connect(function(momentName, action)
-                if momentName == "Early Access" and (action == "Available" or action == "Completed" or action == "Loaded" or action == "State") then
-                    schedulePassiveEvaluate()
-                end
-            end))
+            trackConn(child.OnClientEvent:Connect(handleBMClientEvent))
         end
     end)
 end
