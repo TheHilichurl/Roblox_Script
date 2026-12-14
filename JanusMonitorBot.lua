@@ -15,10 +15,10 @@
 -- ============================================================================
 -- CẤU HÌNH CƠ BẢN (MẶC ĐỊNH BẬT AUTO-MARINES, AUTO-REDUCE, AUTO-REJOIN, AUTO-EXEC)
 -- ============================================================================
-local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1581354881346707517/cZ-cSm1pT1qGyiaoCM3TJbIO4fQrE4GAAMvjRrd-Ks07QLZLOwgnvlGx-5dUxOmblHyE"       -- Để trống nếu đẩy public; script tự đọc từ getgenv().JanusWebhook hoặc file config lưu trên máy
+local DISCORD_WEBHOOK_URL = ""       -- Để trống mặc định; nhập trên UI và bấm "Lưu Config" để lưu riêng trên từng máy
 local DISCORD_PING_TARGETS = ""      -- Nhập 1 hoặc nhiều ping cách bởi / (vd: "<@&ID_ROLE>/<@&ID_ROLE>/@here" hoặc "ID_ROLE/@here")
 
-local GITHUB_RAW_URL = "https://raw.githubusercontent.com/TheHilichurl/Roblox_Script/main/JanusMonitorBot.min.lua"
+local GITHUB_RAW_URL = "https://raw.githubusercontent.com/TheHilichurl/Roblox_Script/main/JanusMonitorBot.lua"
 local CONFIG_FILE_NAME = "JanusMonitor_Config.json"
 local AUTOEXEC_FILE_NAME = "JanusMonitor_AutoExec.lua"
 local CACHE_FILE_NAME = "JanusMonitor_Cache.lua"
@@ -326,13 +326,40 @@ local function readGlobalVar(key)
     return nil
 end
 
-local function saveLocalConfig()
-    if type(writefile) ~= "function" then
-        return
+local function syncEnvSecrets(hookStr, pingStr)
+    if type(getgenv) == "function" then
+        local ok, env = pcall(getgenv)
+        if ok and type(env) == "table" then
+            env.JanusWebhook = (hookStr ~= "") and hookStr or nil
+            env.JanusPing = (pingStr ~= "") and pingStr or nil
+        end
     end
+    if type(_G) == "table" then
+        _G.JanusWebhook = (hookStr ~= "") and hookStr or nil
+        _G.JanusPing = (pingStr ~= "") and pingStr or nil
+    end
+end
+
+local function saveLocalConfig(forceFreshOverwrite)
+    local cleanHook = trimString(DISCORD_WEBHOOK_URL)
+    local cleanPing = trimString(DISCORD_PING_TARGETS)
+    syncEnvSecrets(cleanHook, cleanPing)
+
+    if type(writefile) ~= "function" then
+        return false
+    end
+
+    if forceFreshOverwrite and type(isfile) == "function" and type(delfile) == "function" then
+        pcall(function()
+            if isfile(CONFIG_FILE_NAME) then
+                delfile(CONFIG_FILE_NAME)
+            end
+        end)
+    end
+
     local data = {
-        webhook = trimString(DISCORD_WEBHOOK_URL),
-        ping = trimString(DISCORD_PING_TARGETS),
+        webhook = cleanHook,
+        ping = cleanPing,
         autoTeam = autoTeamEnabled,
         teamName = targetTeamName,
         autoRejoin = autoRejoinEnabled,
@@ -343,20 +370,14 @@ local function saveLocalConfig()
         autoDisable3D = render3dDisabled,
         tzHours = extTime.tzHours
     }
-    pcall(function()
+    local okWrite = pcall(function()
         writefile(CONFIG_FILE_NAME, HttpService:JSONEncode(data))
     end)
+    return okWrite
 end
 
 local function loadLocalConfig()
-    local gHook = readGlobalVar("JanusWebhook")
-    if trimString(DISCORD_WEBHOOK_URL) == "" and gHook then
-        DISCORD_WEBHOOK_URL = trimString(gHook)
-    end
-    local gPing = readGlobalVar("JanusPing")
-    if trimString(DISCORD_PING_TARGETS) == "" and gPing then
-        DISCORD_PING_TARGETS = trimString(gPing)
-    end
+    local loadedFromDisk = false
 
     if type(isfile) == "function" and type(readfile) == "function" then
         local ok, exists = pcall(isfile, CONFIG_FILE_NAME)
@@ -367,11 +388,12 @@ local function loadLocalConfig()
                     return HttpService:JSONDecode(raw)
                 end)
                 if decOk and type(tbl) == "table" then
-                    if trimString(DISCORD_WEBHOOK_URL) == "" and type(tbl.webhook) == "string" and tbl.webhook ~= "" then
-                        DISCORD_WEBHOOK_URL = tbl.webhook
+                    loadedFromDisk = true
+                    if type(tbl.webhook) == "string" then
+                        DISCORD_WEBHOOK_URL = trimString(tbl.webhook)
                     end
-                    if trimString(DISCORD_PING_TARGETS) == "" and type(tbl.ping) == "string" and tbl.ping ~= "" then
-                        DISCORD_PING_TARGETS = tbl.ping
+                    if type(tbl.ping) == "string" then
+                        DISCORD_PING_TARGETS = trimString(tbl.ping)
                     end
                     if type(tbl.autoTeam) == "boolean" then
                         autoTeamEnabled = tbl.autoTeam
@@ -405,9 +427,21 @@ local function loadLocalConfig()
         end
     end
 
-    -- Lưu lại cấu hình để tự khôi phục qua các lần văng game / rejoin
-    if trimString(DISCORD_WEBHOOK_URL) ~= "" or trimString(DISCORD_PING_TARGETS) ~= "" then
-        saveLocalConfig()
+    -- Chỉ fallback đọc biến môi trường nếu máy chưa có file JanusMonitor_Config.json
+    if not loadedFromDisk then
+        local gHook = readGlobalVar("JanusWebhook")
+        if trimString(DISCORD_WEBHOOK_URL) == "" and gHook then
+            DISCORD_WEBHOOK_URL = trimString(gHook)
+        end
+        local gPing = readGlobalVar("JanusPing")
+        if trimString(DISCORD_PING_TARGETS) == "" and gPing then
+            DISCORD_PING_TARGETS = trimString(gPing)
+        end
+        if trimString(DISCORD_WEBHOOK_URL) ~= "" or trimString(DISCORD_PING_TARGETS) ~= "" then
+            saveLocalConfig(false)
+        end
+    else
+        syncEnvSecrets(trimString(DISCORD_WEBHOOK_URL), trimString(DISCORD_PING_TARGETS))
     end
 end
 
@@ -2533,8 +2567,8 @@ local function createUI()
 
     local mainFrame = Instance.new("Frame")
     mainFrame.Name = "MainFrame"
-    mainFrame.Size = UDim2.fromOffset(320, 382)
-    mainFrame.Position = UDim2.new(0, 14, 0.5, -191)
+    mainFrame.Size = UDim2.fromOffset(320, 410)
+    mainFrame.Position = UDim2.new(0, 14, 0.5, -205)
     mainFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
     mainFrame.BorderSizePixel = 0
     mainFrame.Active = true
@@ -2549,8 +2583,8 @@ local function createUI()
             return
         end
         local vp = cam.ViewportSize
-        if vp.Y > 0 and vp.Y < 405 then
-            uiScale.Scale = math.max(0.70, (vp.Y - 22) / 382)
+        if vp.Y > 0 and vp.Y < 432 then
+            uiScale.Scale = math.max(0.68, (vp.Y - 22) / 410)
         elseif vp.X > 0 and vp.X < 340 then
             uiScale.Scale = math.max(0.75, (vp.X - 16) / 320)
         else
@@ -2777,7 +2811,7 @@ local function createUI()
     webhookLog.TextTruncate = Enum.TextTruncate.AtEnd
     webhookLog.TextColor3 = COLOR_GRAY
     webhookLog.Text = lastWebhookText
-    webhookLog.LayoutOrder = 4
+    webhookLog.LayoutOrder = 5
     webhookLog.Parent = body
 
     local autoExecStatusLabel = Instance.new("TextLabel")
@@ -2789,7 +2823,7 @@ local function createUI()
     autoExecStatusLabel.TextTruncate = Enum.TextTruncate.AtEnd
     autoExecStatusLabel.TextColor3 = autoExecState.installed and COLOR_GREEN or (autoExecState.sandboxed and COLOR_YELLOW or COLOR_GRAY)
     autoExecStatusLabel.Text = autoExecState.statusText
-    autoExecStatusLabel.LayoutOrder = 5
+    autoExecStatusLabel.LayoutOrder = 6
     autoExecStatusLabel.Parent = body
 
     local function makeRowContainer(order, height)
@@ -2821,24 +2855,27 @@ local function createUI()
         return btn
     end
 
-    local row1 = makeRowContainer(6, 26)
+    local COLOR_BTN_SAVE = Color3.fromRGB(36, 124, 138)
+    local saveConfigBtn = makeButton(body, UDim2.new(1, 0, 0, 24), nil, "Lưu Config (Ghi mới toàn bộ cài đặt hiện tại)", COLOR_BTN_SAVE, 4)
+
+    local row1 = makeRowContainer(7, 26)
     local toggleBotBtn = makeButton(row1, UDim2.new(0.5, -3, 1, 0), UDim2.fromScale(0, 0), "Bot: ĐANG BẬT", COLOR_BTN_ON)
     local testWebhookBtn = makeButton(row1, UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0), "Test Webhook", Color3.fromRGB(68, 102, 198))
 
-    local row2 = makeRowContainer(7, 26)
+    local row2 = makeRowContainer(8, 26)
     local scanNowBtn = makeButton(row2, UDim2.new(0.5, -3, 1, 0), UDim2.fromScale(0, 0), "Quét Ngay", Color3.fromRGB(72, 78, 96))
     local optimizeBtn = makeButton(row2, UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0), AUTO_OPTIMIZE_ON_START and "Đang giảm đồ họa..." or "Giảm Đồ Họa", Color3.fromRGB(185, 118, 38))
     optimizeBtnRef = optimizeBtn
 
-    local row3 = makeRowContainer(8, 26)
+    local row3 = makeRowContainer(9, 26)
     local rejoinBtn = makeButton(row3, UDim2.new(0.5, -3, 1, 0), UDim2.fromScale(0, 0), autoRejoinEnabled and "Auto Rejoin: BẬT" or "Auto Rejoin: TẮT", autoRejoinEnabled and COLOR_BTN_ON or COLOR_BTN_OFF)
     local autoExecBtn = makeButton(row3, UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0), autoExecEnabled and "Auto Exec: BẬT" or "Auto Exec: TẮT", autoExecEnabled and COLOR_BTN_ON or COLOR_BTN_OFF)
 
-    local row4 = makeRowContainer(9, 26)
+    local row4 = makeRowContainer(10, 26)
     local fpsBtn = makeButton(row4, UDim2.new(0.5, -3, 1, 0), UDim2.fromScale(0, 0), lowFpsEnabled and "FPS: 15 (Siêu nhẹ)" or "FPS: Tối đa (60)", lowFpsEnabled and COLOR_BTN_ON or COLOR_BTN_RENDER_ON)
     local copyAutoExecBtn = makeButton(row4, UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0), "Cài / Chép AutoExec", Color3.fromRGB(78, 92, 138))
 
-    local renderBtn = makeButton(body, UDim2.new(1, 0, 0, 24), nil, render3dDisabled and "3D Render: ĐANG TẮT (Siêu nhẹ GPU - Bấm để bật)" or "3D Render: ĐANG BẬT (Tắt để treo 24/7 siêu nhẹ)", render3dDisabled and COLOR_BTN_RENDER_OFF or COLOR_BTN_RENDER_ON, 10)
+    local renderBtn = makeButton(body, UDim2.new(1, 0, 0, 24), nil, render3dDisabled and "3D Render: ĐANG TẮT (Siêu nhẹ GPU - Bấm để bật)" or "3D Render: ĐANG BẬT (Tắt để treo 24/7 siêu nhẹ)", render3dDisabled and COLOR_BTN_RENDER_OFF or COLOR_BTN_RENDER_ON, 11)
     -- Không tắt 3D Render ngay khi chưa chọn phe / chưa bay tới Middle Town để tránh kẹt Streaming trên Mobile
 
     -- Cache giá trị UI trước đó để tránh gán Property lặp gây tốn CPU/bridge
@@ -2931,11 +2968,44 @@ local function createUI()
     trackConn(minBtn.MouseButton1Click:Connect(function()
         minimized = not minimized
         body.Visible = not minimized
-        mainFrame.Size = minimized and UDim2.fromOffset(320, 30) or UDim2.fromOffset(320, 382)
+        mainFrame.Size = minimized and UDim2.fromOffset(320, 30) or UDim2.fromOffset(320, 410)
         minBtn.Text = minimized and "+" or "-"
         if not minimized then
             updateUINow(true)
         end
+    end))
+
+    trackConn(saveConfigBtn.MouseButton1Click:Connect(function()
+        DISCORD_WEBHOOK_URL = trimString(webhookBox.Text)
+        DISCORD_PING_TARGETS = trimString(pingBox.Text)
+        webhookBox.Text = DISCORD_WEBHOOK_URL
+        pingBox.Text = DISCORD_PING_TARGETS
+        pendingConfigSave = false
+
+        local okSaved = saveLocalConfig(true)
+        if autoExecEnabled then
+            pcall(installAutoExecFile)
+        end
+
+        if okSaved then
+            lastWebhookOk = true
+            lastWebhookText = "Đã lưu mới hoàn toàn Config lúc " .. extTime.format(false)
+            saveConfigBtn.Text = "Đã lưu mới Config thành công!"
+            saveConfigBtn.BackgroundColor3 = COLOR_BTN_ON
+        else
+            lastWebhookOk = false
+            lastWebhookText = "Lỗi lưu Config: Executor không hỗ trợ writefile"
+            saveConfigBtn.Text = "Lỗi: Không hỗ trợ writefile!"
+            saveConfigBtn.BackgroundColor3 = COLOR_BTN_OFF
+        end
+        updateUINow(true)
+
+        task.delay(2.5, function()
+            if running and saveConfigBtn.Parent then
+                saveConfigBtn.Text = "Lưu Config (Ghi mới toàn bộ cài đặt hiện tại)"
+                saveConfigBtn.BackgroundColor3 = COLOR_BTN_SAVE
+            end
+        end)
     end))
 
     trackConn(toggleBotBtn.MouseButton1Click:Connect(function()
