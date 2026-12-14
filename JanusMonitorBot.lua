@@ -135,6 +135,7 @@ local persistentConns = {}
 local flyConn = nil
 local janusHiddenConn = nil
 local janusReadyConn = nil
+local janusLoadedConn = nil
 local wsNpcWatcherConn = nil
 local rsNpcWatcherConn = nil
 local remotesWatcherConn = nil
@@ -253,6 +254,7 @@ local function resolveHttpRequestFn()
     if cachedReqFn then
         return cachedReqFn
     end
+    local gEnv = (type(getgenv) == "function" and getgenv()) or _G
     if type(request) == "function" then
         cachedReqFn = request
     elseif type(http_request) == "function" then
@@ -263,6 +265,12 @@ local function resolveHttpRequestFn()
         cachedReqFn = fluxus.request
     elseif type(http) == "table" and type(http.request) == "function" then
         cachedReqFn = http.request
+    elseif type(gEnv) == "table" then
+        if type(gEnv.request) == "function" then
+            cachedReqFn = gEnv.request
+        elseif type(gEnv.http_request) == "function" then
+            cachedReqFn = gEnv.http_request
+        end
     end
     return cachedReqFn
 end
@@ -1195,8 +1203,8 @@ do
             return false, lastWebhookText
         end
 
-        -- Đồng bộ trực tiếp thời gian thực từ server HTTP bên ngoài trước khi đóng gói tin nhắn
-        extTime.sync(true)
+        -- Đồng bộ thời gian thực từ ngoài (dùng cache 300s để tránh nghẽn 2 HTTP request chồng nhau lúc vừa khởi chạy)
+        extTime.sync(false)
         local nowStr = extTime.format(true)
         local baseMsg = "Đã xuất hiện Janus NPC có thể nhận nhiệm vụ — Phát hiện lúc: " .. nowStr
         local pingPrefix = getFormattedPingPrefix()
@@ -1361,6 +1369,10 @@ do
             stopFlying()
             if not powerSavingReady then
                 engagePowerSavingNow()
+            end
+            -- Quét ngay lập tức khi vừa bay tới điểm canh để bắt luôn NPC Janus đã đứng sẵn trong server!
+            if evaluateJanus then
+                task.defer(evaluateJanus, "Vừa tới điểm")
             end
             return
         end
@@ -1561,7 +1573,11 @@ local function checkJanusQuestStatus()
 
     local currentLoc = LocalPlayer:GetAttribute("CurrentLocation")
     if currentLoc ~= "Middle Town" then
-        return false, MSG_NOT_IN_TOWN_PREFIX .. tostring(currentLoc), false
+        local _, root = refreshCharacterCache()
+        local nearJanusSpot = root and ((root.Position - TARGET_POSITION).Magnitude <= 45)
+        if not nearJanusSpot then
+            return false, MSG_NOT_IN_TOWN_PREFIX .. tostring(currentLoc), false
+        end
     end
 
     if workspace:FindFirstChild("DevBrosChilling") then
@@ -1579,19 +1595,21 @@ local function checkJanusQuestStatus()
             return false, MSG_EA_COMPLETED, true
         end
         local eaState = eaMoment.MiscData and eaMoment.MiscData._earlyAccessState
-        if eaState then
-            if eaState.available == false then
-                return false, MSG_EA_UNAVAILABLE, true
-            end
-        elseif not (signPrompt and not signPrompt.Enabled) then
-            return false, MSG_WAIT_EA_LOAD, false
+        if eaState and eaState.available == false then
+            return false, MSG_EA_UNAVAILABLE, true
         end
     else
+        -- Từ Decompile EarlyAccess:
+        -- 1. require(BonusMomentsController) trên Executor chạy trong module cache tách biệt nên eaMoment thường = nil.
+        -- 2. Nếu nhân vật spawn ở đảo Starter (ngoài Middle Town), EarlyAccess.Scene chạy lúc Town chưa stream
+        --    nên EarlyAccessTesterSignPrompt (signPrompt) KHÔNG BAO GIỜ được tạo (signPrompt == nil suốt phiên).
+        -- 3. Ngược lại, EarlyAccessLocalScene và DevBrosChilling luôn được gắn trực tiếp vào Workspace ngay khi OnLoad.
         if not workspace:FindFirstChild("EarlyAccessLocalScene") then
-            return false, MSG_WAIT_EA_LOAD, false
-        end
-        if not signPrompt or signPrompt.Enabled then
-            return false, MSG_NO_SIGN_PROMPT, false
+            local wsNPCsPre = workspace:FindFirstChild("NPCs")
+            local janusPre = wsNPCsPre and wsNPCsPre:FindFirstChild("robotmega superfan")
+            if not (janusPre and (os.clock() - startClock) >= 10) then
+                return false, MSG_WAIT_EA_LOAD, false
+            end
         end
     end
 
@@ -1615,7 +1633,7 @@ local function checkJanusQuestStatus()
     if janus:GetAttribute("LockedInteraction") == true or janus:GetAttribute("Destroyed") == true then
         return false, MSG_LOCKED, true
     end
-    if not (janus:GetAttribute("Optimized") and janus:GetAttribute("NPCLoaded") and janus:GetAttribute("NPCReady")) then
+    if janus:GetAttribute("NPCReady") ~= true and janus:GetAttribute("NPCLoaded") ~= true then
         return false, MSG_LOADING, false
     end
 
@@ -1721,6 +1739,10 @@ local function disconnectJanusAttrSignals()
         janusReadyConn:Disconnect()
         janusReadyConn = nil
     end
+    if janusLoadedConn then
+        janusLoadedConn:Disconnect()
+        janusLoadedConn = nil
+    end
 end
 
 local function bindJanusAttrSignals(model)
@@ -1730,6 +1752,7 @@ local function bindJanusAttrSignals(model)
     disconnectJanusAttrSignals()
     janusHiddenConn = model:GetAttributeChangedSignal("NPCHidden"):Connect(schedulePassiveEvaluate)
     janusReadyConn = model:GetAttributeChangedSignal("NPCReady"):Connect(schedulePassiveEvaluate)
+    janusLoadedConn = model:GetAttributeChangedSignal("NPCLoaded"):Connect(schedulePassiveEvaluate)
 end
 
 local function hookWorkspaceNPCs(wsNPCs)
@@ -3040,10 +3063,15 @@ local function runMonitorTick()
             pulseAntiAfk()
         end
 
+        -- Trong 35 giây đầu mới vào server / đang đồng bộ trạng thái (chưa có kết luận chắc chắn), quét nhanh mỗi 2s để bắt ngay NPC có sẵn!
+        local effectiveScanInterval = ((os.clock() - startClock) < 35 and not hasNotifiedCurrentSpawn and not lastDefiniteUnavailable) and 2 or SCAN_INTERVAL_SECONDS
+        if nextScanCountdown > effectiveScanInterval then
+            nextScanCountdown = effectiveScanInterval
+        end
         nextScanCountdown = nextScanCountdown - 1
         if nextScanCountdown <= 0 then
-            nextScanCountdown = SCAN_INTERVAL_SECONDS
-            evaluateJanus("Quét 10s")
+            nextScanCountdown = effectiveScanInterval
+            evaluateJanus("Quét")
         end
 
         nextJanitorCountdown = nextJanitorCountdown - 1
