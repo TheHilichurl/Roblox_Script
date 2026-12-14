@@ -15,7 +15,7 @@
 -- ============================================================================
 -- CẤU HÌNH CƠ BẢN (MẶC ĐỊNH BẬT AUTO-MARINES, AUTO-REDUCE, AUTO-REJOIN, AUTO-EXEC)
 -- ============================================================================
-local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1544229005061001216/Ph1kt6iukpYeODaFVO74EZxv5reOw79dM6ODkkSVmsJAy7ONqcMwdT94WgRPEkl1g-xL"       -- Để trống nếu đẩy public; script tự đọc từ getgenv().JanusWebhook hoặc file config lưu trên máy
+local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1581354881346707517/cZ-cSm1pT1qGyiaoCM3TJbIO4fQrE4GAAMvjRrd-Ks07QLZLOwgnvlGx-5dUxOmblHyE"       -- Để trống nếu đẩy public; script tự đọc từ getgenv().JanusWebhook hoặc file config lưu trên máy
 local DISCORD_PING_TARGETS = ""      -- Nhập 1 hoặc nhiều ping cách bởi / (vd: "<@&ID_ROLE>/<@&ID_ROLE>/@here" hoặc "ID_ROLE/@here")
 
 local GITHUB_RAW_URL = "https://raw.githubusercontent.com/TheHilichurl/Roblox_Script/main/JanusMonitorBot.min.lua"
