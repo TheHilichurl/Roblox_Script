@@ -1,9 +1,10 @@
 --[[
     Giám Sát NPC Janus 24/7 (Blox Fruits - Middle Town / Early Access)
     Thiết kế tối ưu cho Executor Mobile Auto-Execute 24/7 & giảm thiểu rác bộ nhớ (Low GC):
-    - Mặc định BẬT sẵn: Tự động giảm toàn bộ đồ họa khi khởi chạy, Tự động Rejoin khi bị out/kick, và Tự động Execute lại khi chuyển server/rejoin
-    - Lưu cấu hình cục bộ (Webhook / Ping / Bật-Tắt Auto Rejoin & Auto Exec) vào JanusMonitor_Config.json trên máy
-    - Đợi game/nhân vật tải hoàn tất trước khi gắn listener
+    - Mặc định BẬT sẵn: Tự chọn phe Marines khi chưa chọn phe, Tự động giảm đồ họa an toàn (không phá Folder gốc),
+      Tự động Rejoin khi bị out/kick/treo mạng & Chủ động làm mới phiên (Proactive Refresh) trước ngưỡng 18-20h
+    - Lưu cấu hình cục bộ + Cache script dự phòng trên máy để không bị chết khi GitHub/mạng nghẽn lúc Rejoin
+    - Đợi game/nhân vật tải hoàn tất & chọn phe xong trước khi bay và gắn listener
     - Tự bay tới Vector3.new(-1043.1, 27.9, 1690.3) (buffer 2 studs -> ngắt Heartbeat, đứng im 0% tải frame)
     - Anti-AFK nhẹ bằng VirtualUser (1 vòng lặp 1s duy nhất, không spam remote)
     - Nhận diện 100% client-side (quét 10s + passive listener gộp debounce, không cấp phát closure lặp)
@@ -12,20 +13,25 @@
 ]]
 
 -- ============================================================================
--- CẤU HÌNH CƠ BẢN (MẶC ĐỊNH BẬT AUTO-REDUCE, AUTO-REJOIN, AUTO-EXEC)
+-- CẤU HÌNH CƠ BẢN (MẶC ĐỊNH BẬT AUTO-MARINES, AUTO-REDUCE, AUTO-REJOIN, AUTO-EXEC)
 -- ============================================================================
-local DISCORD_WEBHOOK_URL = ""       -- Để trống nếu đẩy public; script tự đọc từ getgenv().JanusWebhook hoặc file config lưu trên máy
+local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1544229005061001216/Ph1kt6iukpYeODaFVO74EZxv5reOw79dM6ODkkSVmsJAy7ONqcMwdT94WgRPEkl1g-xL"       -- Để trống nếu đẩy public; script tự đọc từ getgenv().JanusWebhook hoặc file config lưu trên máy
 local DISCORD_PING_TARGETS = ""      -- Nhập 1 hoặc nhiều ping cách bởi / (vd: "<@&ID_ROLE>/<@&ID_ROLE>/@here" hoặc "ID_ROLE/@here")
 
 local GITHUB_RAW_URL = "https://raw.githubusercontent.com/TheHilichurl/Roblox_Script/main/JanusMonitorBot.min.lua"
 local CONFIG_FILE_NAME = "JanusMonitor_Config.json"
 local AUTOEXEC_FILE_NAME = "JanusMonitor_AutoExec.lua"
+local CACHE_FILE_NAME = "JanusMonitor_Cache.lua"
 
-local AUTO_OPTIMIZE_ON_START = true     -- Mặc định BẬT: vừa chạy script là tự giảm hết đồ họa & dọn map thừa
-local AUTO_REJOIN_ON_DISCONNECT = true  -- Mặc định BẬT: tự động vào lại game nếu bị mất kết nối / kick
-local AUTO_EXECUTE_ON_REJOIN = true     -- Mặc định BẬT: tự queue_on_teleport + cài AutoExec khi được hỗ trợ
-local AUTO_DISABLE_3D_RENDER = false    -- Đổi thành true nếu muốn tự tắt màn hình 3D ngay khi bật
-local AUTO_LOW_FPS = true               -- Mặc định BẬT: giới hạn 15 FPS giảm nhiệt & chống treo máy khi treo 24/7
+local AUTO_SELECT_TEAM = true           -- Mặc định BẬT: tự gọi CommF_:InvokeServer("SetTeam2", "Marines") khi chưa vào phe
+local AUTO_TEAM_NAME = "Marines"        -- Phe tự chọn khi vào server / rejoin ("Marines" hoặc "Pirates")
+local AUTO_OPTIMIZE_ON_START = true     -- Mặc định BẬT: vừa tới nơi là tự giảm hết đồ họa & dọn map thừa an toàn
+local AUTO_REJOIN_ON_DISCONNECT = true  -- Mặc định BẬT: tự động vào lại game nếu bị mất kết nối / kick / đóng server
+local AUTO_EXECUTE_ON_REJOIN = true     -- Mặc định BẬT: tự queue_on_teleport (chống cộng dồn) + cài AutoExec + Cache
+local AUTO_PROACTIVE_REFRESH = true     -- Mặc định BẬT: chủ động Rejoin làm sạch RAM C++ trước ngưỡng crash 18-20h
+local PROACTIVE_REFRESH_HOURS = 14      -- Làm mới phiên sau 14h treo liên tục (chỉ chạy lúc Janus chắc chắn đang nghỉ)
+local AUTO_DISABLE_3D_RENDER = false    -- Đổi thành true nếu muốn tự tắt màn hình 3D sau khi đã vào phe & tới điểm
+local AUTO_LOW_FPS = true               -- Mặc định BẬT: giới hạn 15 FPS giảm nhiệt sau khi đã ổn định vị trí
 local LOW_FPS_CAP = 15
 local NORMAL_FPS_CAP = 60
 local TIMEZONE_OFFSET_HOURS = 7         -- Múi giờ Việt Nam (GMT+7) đồng bộ theo thời gian thực bên ngoài
@@ -36,7 +42,9 @@ local REFLY_THRESHOLD_STUDS = 4         -- Chỉ bay lại nếu bị đẩy/res
 local FLY_SPEED = 240                   -- Tốc độ bay (studs/s, giới hạn bước tối đa 12 studs/frame)
 local SCAN_INTERVAL_SECONDS = 10        -- Chu kỳ quét trạng thái 10 giây/lần
 local ANTI_AFK_INTERVAL = 120           -- Chống AFK nhẹ mỗi 2 phút (dưới mốc 900s của ClientRejoinController)
-local JANITOR_INTERVAL_SECONDS = 90     -- Chu kỳ dọn nhẹ rác workspace mới sinh tránh đầy RAM sau > 5h
+local JANITOR_INTERVAL_SECONDS = 90     -- Chu kỳ dọn nhẹ rác workspace mới sinh tránh đầy RAM sau > 18-20h
+local TEAM_RETRY_COOLDOWN = 2.5         -- Chu kỳ thử lại SetTeam2 nếu dữ liệu người chơi trên server chưa sẵn sàng
+local TEAM_INVOKE_TIMEOUT = 8           -- Tự mở khóa nếu InvokeServer("SetTeam2") bị treo mạng quá 8s
 local WEBHOOK_RETRY_COOLDOWN = 10       -- Nếu gửi HTTP lỗi/mất mạng thì đợi ít nhất 10s mới thử lại
 local WEBHOOK_HANG_TIMEOUT = 25         -- Tự mở khóa nếu request HTTP bị treo quá 25s
 local UNCERTAIN_RESET_SECONDS = 25      -- Thời gian mất liên tục tối thiểu (nếu không thấy dấu hiệu ẩn chắc chắn) trước khi mở khóa lại webhook
@@ -55,7 +63,13 @@ while not LocalPlayer do
     LocalPlayer = Players.LocalPlayer
 end
 
--- Dọn phiên chạy cũ nếu người dùng chạy lại script
+-- Dọn phiên chạy cũ & giải phóng khóa bootstrap nếu người dùng/AutoExec chạy lại script
+do
+    local gEnv = (type(getgenv) == "function" and getgenv()) or _G
+    if type(gEnv) == "table" then
+        gEnv.__JanusBootLock = nil
+    end
+end
 if type(_G.__JanusMonitorCleanup) == "function" then
     pcall(_G.__JanusMonitorCleanup)
     _G.__JanusMonitorCleanup = nil
@@ -72,11 +86,10 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoreGui = game:GetService("CoreGui")
 local GuiService = game:GetService("GuiService")
+local StarterGui = game:GetService("StarterGui")
 local TeleportService = game:GetService("TeleportService")
 local NetworkClient = game:GetService("NetworkClient")
 
-local MAX_FORCE_VEC = Vector3.new(1e5, 1e5, 1e5)
-local ZERO_VEC = Vector3.zero
 local JSON_HEADERS = { ["Content-Type"] = "application/json" }
 
 local COLOR_GREEN = Color3.fromRGB(100, 235, 140)
@@ -90,30 +103,20 @@ local COLOR_BTN_OPT_DONE = Color3.fromRGB(48, 125, 88)
 local COLOR_BTN_RENDER_OFF = Color3.fromRGB(130, 82, 165)
 local COLOR_BTN_RENDER_ON = Color3.fromRGB(64, 68, 82)
 
-local MSG_NOT_IN_TOWN_PREFIX = "Chưa ở Middle Town: "
-local MSG_DEVBROS_CHILLING = "Janus đang trong phòng nghỉ (DevBrosChilling)"
-local MSG_SIGN_PROMPT = "TesterSign đang bật -> Janus chưa ra quầy"
-local MSG_EA_COMPLETED = "Tài khoản đã hoàn thành nhiệm vụ Early Access"
-local MSG_EA_UNAVAILABLE = "Trạng thái Early Access chưa mở (available = false)"
-local MSG_RS_HIDDEN = "Janus đang ẩn (NPCHidden = true trong ReplicatedStorage)"
-local MSG_NOT_STREAMED = "Janus chưa xuất hiện trong Workspace.NPCs"
-local MSG_NO_MODEL = "Không tìm thấy model robotmega superfan"
-local MSG_ATTR_HIDDEN = "Janus đang ẩn (NPCHidden = true)"
-local MSG_LOCKED = "Janus đang bị khóa tương tác"
-local MSG_LOADING = "Janus đang tải dữ liệu NPC"
-local MSG_NO_SIGN_PROMPT = "Chưa tải scene Early Access (chưa thấy TesterSignPrompt)"
-local MSG_WAIT_EA_LOAD = "Đang chờ Early Access đồng bộ trạng thái từ server..."
-local MSG_AVAILABLE = "Janus đã ra ngoài — Có thể nhận nhiệm vụ!"
-
 -- ============================================================================
 -- TRẠNG THÁI NỘI BỘ (LOW-GC: HẠN CHẾ TỐI ĐA BẢNG ĐỘNG & CLOSURE LẶP)
 -- ============================================================================
 local running = true
 local botEnabled = true
+local autoTeamEnabled = AUTO_SELECT_TEAM
+local targetTeamName = AUTO_TEAM_NAME
 local autoRejoinEnabled = AUTO_REJOIN_ON_DISCONNECT
 local autoExecEnabled = AUTO_EXECUTE_ON_REJOIN
+local proactiveRefreshEnabled = AUTO_PROACTIVE_REFRESH
+local proactiveRefreshHours = PROACTIVE_REFRESH_HOURS
 local lowFpsEnabled = AUTO_LOW_FPS
 local render3dDisabled = AUTO_DISABLE_3D_RENDER
+local powerSavingReady = false
 local isFlying = false
 local isRejoining = false
 local queuedThisTeleport = false
@@ -121,6 +124,12 @@ local mapOptimized = false
 local isOptimizing = false
 local prunersAttached = false
 local minimized = false
+
+local isSelectingTeam = false
+local selectingTeamSince = 0
+local lastTeamSelectClock = -999
+local teamSelectAttempts = 0
+local zeroReplicatorTicks = 0
 
 local persistentConns = {}
 local flyConn = nil
@@ -130,19 +139,17 @@ local wsNpcWatcherConn = nil
 local rsNpcWatcherConn = nil
 local remotesWatcherConn = nil
 
-local activeMover = nil
-local noclipParts = {}
-local savedCollideStates = {}
-
 local cachedChar = nil
 local cachedRoot = nil
 local cachedHum = nil
 local cachedBMC = nil
+local cachedCommF = nil
 local cachedReqFn = nil
 local cachedQueueFn = nil
 local cachedSignPrompt = nil
 
 local lastCanQuest = nil
+local lastDefiniteUnavailable = false
 local hasNotifiedCurrentSpawn = false
 local isSendingWebhook = false
 local sendingWebhookSince = 0
@@ -179,6 +186,8 @@ local lastWebhookOk = nil
 
 local evaluateJanus
 local updateUINow
+local ensureFlyStarted
+local ensureTeamSelected
 local optimizeBtnRef = nil
 
 -- ============================================================================
@@ -189,6 +198,22 @@ local function trackConn(conn)
         table.insert(persistentConns, conn)
     end
     return conn
+end
+
+local function compactPersistentConns()
+    local writeIdx = 1
+    for readIdx = 1, #persistentConns do
+        local c = persistentConns[readIdx]
+        if c and c.Connected then
+            if writeIdx ~= readIdx then
+                persistentConns[writeIdx] = c
+            end
+            writeIdx = writeIdx + 1
+        end
+    end
+    for i = #persistentConns, writeIdx, -1 do
+        persistentConns[i] = nil
+    end
 end
 
 local function trimString(s)
@@ -300,8 +325,12 @@ local function saveLocalConfig()
     local data = {
         webhook = trimString(DISCORD_WEBHOOK_URL),
         ping = trimString(DISCORD_PING_TARGETS),
+        autoTeam = autoTeamEnabled,
+        teamName = targetTeamName,
         autoRejoin = autoRejoinEnabled,
         autoExec = autoExecEnabled,
+        proactiveRefresh = proactiveRefreshEnabled,
+        refreshHours = proactiveRefreshHours,
         lowFps = lowFpsEnabled,
         autoDisable3D = render3dDisabled,
         tzHours = extTime.tzHours
@@ -336,11 +365,23 @@ local function loadLocalConfig()
                     if trimString(DISCORD_PING_TARGETS) == "" and type(tbl.ping) == "string" and tbl.ping ~= "" then
                         DISCORD_PING_TARGETS = tbl.ping
                     end
+                    if type(tbl.autoTeam) == "boolean" then
+                        autoTeamEnabled = tbl.autoTeam
+                    end
+                    if tbl.teamName == "Marines" or tbl.teamName == "Pirates" then
+                        targetTeamName = tbl.teamName
+                    end
                     if type(tbl.autoRejoin) == "boolean" then
                         autoRejoinEnabled = tbl.autoRejoin
                     end
                     if type(tbl.autoExec) == "boolean" then
                         autoExecEnabled = tbl.autoExec
+                    end
+                    if type(tbl.proactiveRefresh) == "boolean" then
+                        proactiveRefreshEnabled = tbl.proactiveRefresh
+                    end
+                    if type(tbl.refreshHours) == "number" and tbl.refreshHours >= 2 and tbl.refreshHours <= 24 then
+                        proactiveRefreshHours = tbl.refreshHours
                     end
                     if type(tbl.lowFps) == "boolean" then
                         lowFpsEnabled = tbl.lowFps
@@ -363,8 +404,212 @@ local function loadLocalConfig()
 end
 
 -- ============================================================================
--- AUTO EXECUTE FILE + QUEUE_ON_TELEPORT + AUTO REJOIN TOÀN DIỆN
+-- TỰ ĐỘNG CHỌN PHE MARINES (CommF_:InvokeServer("SetTeam2", "Marines"))
 -- ============================================================================
+local function cleanupTeamSelectionUI()
+    if LocalPlayer.Team == nil then
+        return
+    end
+    local char, _, hum = refreshCharacterCache()
+    if not (char and hum) then
+        return
+    end
+
+    local pGui = LocalPlayer:FindFirstChild("PlayerGui")
+    if pGui then
+        local reactTeamGui = pGui:FindFirstChild("TeamSelection")
+        if reactTeamGui then
+            pcall(function()
+                if reactTeamGui:IsA("ScreenGui") then
+                    reactTeamGui.Enabled = false
+                end
+                reactTeamGui:Destroy()
+            end)
+        end
+        local mainGui = pGui:FindFirstChild("Main")
+        local chooseTeam = mainGui and mainGui:FindFirstChild("ChooseTeam")
+        if chooseTeam and chooseTeam:IsA("GuiObject") and chooseTeam.Visible then
+            pcall(function()
+                chooseTeam.Visible = false
+            end)
+        end
+    end
+
+    local cam = workspace.CurrentCamera
+    if cam and cam.CameraType == Enum.CameraType.Scriptable then
+        pcall(function()
+            cam.CameraSubject = hum
+            cam.CameraType = Enum.CameraType.Custom
+        end)
+    end
+
+    pcall(function()
+        StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, true)
+    end)
+end
+
+local function bindTeamSelectionWatchers()
+    local function attachToPlayerGui(pGui)
+        if not pGui then
+            return
+        end
+        trackConn(pGui.ChildAdded:Connect(function(ch)
+            if ch and ch.Name == "TeamSelection" then
+                -- Phòng race-condition của TeamSelect: nếu đã chọn phe xong mà React TeamSelection mới mount muộn thì dọn ngay
+                task.delay(0.25, function()
+                    if running and LocalPlayer.Team ~= nil and LocalPlayer.Character then
+                        cleanupTeamSelectionUI()
+                    end
+                end)
+            end
+        end))
+    end
+
+    local existingPGui = LocalPlayer:FindFirstChild("PlayerGui")
+    if existingPGui then
+        attachToPlayerGui(existingPGui)
+    else
+        trackConn(LocalPlayer.ChildAdded:Connect(function(ch)
+            if ch and ch.Name == "PlayerGui" then
+                attachToPlayerGui(ch)
+            end
+        end))
+    end
+
+    trackConn(LocalPlayer:GetPropertyChangedSignal("Team"):Connect(function()
+        if not running or isRejoining then
+            return
+        end
+        if LocalPlayer.Team == nil then
+            if autoTeamEnabled then
+                task.defer(ensureTeamSelected)
+            end
+        else
+            task.delay(0.2, function()
+                if running and LocalPlayer.Team ~= nil then
+                    cleanupTeamSelectionUI()
+                    if ensureFlyStarted then
+                        ensureFlyStarted()
+                    end
+                end
+            end)
+        end
+    end))
+end
+
+ensureTeamSelected = function()
+    if not (running and autoTeamEnabled) or isRejoining then
+        return LocalPlayer.Team ~= nil
+    end
+
+    if LocalPlayer.Team ~= nil then
+        if LocalPlayer.Character then
+            cleanupTeamSelectionUI()
+        end
+        return true
+    end
+
+    local now = os.clock()
+    if isSelectingTeam and (now - selectingTeamSince) >= TEAM_INVOKE_TIMEOUT then
+        isSelectingTeam = false
+        selectingTeamSince = 0
+    end
+    if isSelectingTeam or (now - lastTeamSelectClock) < TEAM_RETRY_COOLDOWN then
+        return false
+    end
+
+    isSelectingTeam = true
+    selectingTeamSince = now
+    lastTeamSelectClock = now
+    teamSelectAttempts = teamSelectAttempts + 1
+
+    local desiredTeam = (targetTeamName == "Pirates") and "Pirates" or "Marines"
+    lastStatusText = "ĐANG CHỌN PHE " .. desiredTeam:upper()
+    lastDetailText = string.format("[Chọn phe #%d] CommF_:InvokeServer('SetTeam2', '%s')", teamSelectAttempts, desiredTeam)
+    if updateUINow then
+        updateUINow(true)
+    end
+
+    task.spawn(function()
+        local commF = cachedCommF
+        if not (commF and commF.Parent) then
+            local remotes = ReplicatedStorage:FindFirstChild("Remotes") or ReplicatedStorage:WaitForChild("Remotes", 8)
+            commF = remotes and (remotes:FindFirstChild("CommF_") or remotes:WaitForChild("CommF_", 8))
+            cachedCommF = commF
+        end
+
+        if commF then
+            pcall(function()
+                commF:InvokeServer("SetTeam2", desiredTeam)
+            end)
+            -- Dự phòng nếu server bật tag sự kiện đặc biệt (CelebrationEvent map Marines -> Red Army)
+            if running and LocalPlayer.Team == nil and teamSelectAttempts >= 3 then
+                local eventTeam = (desiredTeam == "Marines") and "Red Army" or "Rip Family"
+                pcall(function()
+                    commF:InvokeServer("SetTeam2", eventTeam)
+                end)
+            end
+        end
+
+        local waitStart = os.clock()
+        while running and (os.clock() - waitStart) < 2.0 do
+            if LocalPlayer.Team ~= nil and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                break
+            end
+            task.wait(0.15)
+        end
+
+        isSelectingTeam = false
+        selectingTeamSince = 0
+
+        if running and LocalPlayer.Team ~= nil then
+            teamSelectAttempts = 0
+            cleanupTeamSelectionUI()
+            if ensureFlyStarted then
+                ensureFlyStarted()
+            end
+            if evaluateJanus then
+                evaluateJanus("Đã chọn phe")
+            end
+        end
+    end)
+
+    return false
+end
+
+-- ============================================================================
+-- AUTO EXECUTE FILE + LOCAL CACHE + QUEUE_ON_TELEPORT (CHỐNG CỘNG DỒN) + AUTO REJOIN
+-- ============================================================================
+local function warmLocalScriptCache()
+    if type(writefile) ~= "function" then
+        return
+    end
+    task.spawn(function()
+        task.wait(6)
+        if not running then
+            return
+        end
+        local src = nil
+        local okGet, body = pcall(function()
+            return game:HttpGet(GITHUB_RAW_URL)
+        end)
+        if okGet and type(body) == "string" and #body > 500 then
+            src = body
+        elseif type(isfile) == "function" and type(readfile) == "function" then
+            local okLocal, existsLocal = pcall(isfile, "JanusMonitorBot.lua")
+            if okLocal and existsLocal then
+                local okR, localBody = pcall(readfile, "JanusMonitorBot.lua")
+                if okR and type(localBody) == "string" and #localBody > 500 then
+                    src = localBody
+                end
+            end
+        end
+        if src then
+            pcall(writefile, CACHE_FILE_NAME, src)
+        end
+    end)
+end
+
 local function buildAutoExecLoaderCode(includeCurrentSecrets)
     local hook = includeCurrentSecrets and trimString(DISCORD_WEBHOOK_URL) or ""
     local ping = includeCurrentSecrets and trimString(DISCORD_PING_TARGETS) or ""
@@ -372,9 +617,10 @@ local function buildAutoExecLoaderCode(includeCurrentSecrets)
     local envPing = (ping ~= "") and string.format("if getgenv then getgenv().JanusPing=%q end\n", ping) or ""
 
     return string.format(
-        "-- JanusMonitor_AutoExec (Dat vao thu muc autoexec cua Executor)\nif not game:IsLoaded() then game.Loaded:Wait() end\nlocal P=game:GetService(\"Players\")\nlocal L=P.LocalPlayer\nwhile not L do task.wait(0.25) L=P.LocalPlayer end\ntask.wait(3)\n%s%sfor i=1,10 do\n    local ok,s=pcall(function() return game:HttpGet(%q) end)\n    if ok and type(s)==\"string\" and #s>200 then\n        local f=loadstring(s)\n        if f then f() return end\n    end\n    task.wait(3)\nend\n",
+        "-- JanusMonitor_AutoExec (Dat vao thu muc autoexec cua Executor)\nif not game:IsLoaded() then game.Loaded:Wait() end\nlocal g=(getgenv and getgenv()) or _G\nif g.__JanusBootLock and (os.clock()-g.__JanusBootLock)<35 then return end\ng.__JanusBootLock=os.clock()\nlocal P=game:GetService(\"Players\")\nlocal L=P.LocalPlayer\nwhile not L do task.wait(0.25) L=P.LocalPlayer end\ntask.wait(2.5)\n%s%slocal C=%q\nfor i=1,60 do\n    local ok,s=pcall(function() return game:HttpGet(%q) end)\n    if ok and type(s)==\"string\" and #s>500 then\n        if writefile then pcall(writefile,C,s) end\n        local f=loadstring(s)\n        if f then g.__JanusBootLock=nil f() return end\n    end\n    if i>=4 and isfile and readfile then\n        local okE,ex=pcall(isfile,C)\n        if okE and ex then\n            local okR,cs=pcall(readfile,C)\n            if okR and type(cs)==\"string\" and #cs>500 then\n                local cf=loadstring(cs)\n                if cf then g.__JanusBootLock=nil cf() return end\n            end\n        end\n    end\n    task.wait(i<=10 and 3 or 5)\nend\ng.__JanusBootLock=nil\n",
         envHook,
         envPing,
+        CACHE_FILE_NAME,
         GITHUB_RAW_URL
     )
 end
@@ -460,16 +706,17 @@ local function buildReexecBootstrap()
     local envPing = (ping ~= "") and string.format("if getgenv then getgenv().JanusPing=%q end ", ping) or ""
 
     return string.format(
-        'task.spawn(function() if not game:IsLoaded() then game.Loaded:Wait() end task.wait(2) %s%sfor i=1,8 do local ok,s=pcall(function() return game:HttpGet(%q) end) if ok and type(s)=="string" and #s>200 then local f=loadstring(s) if f then f() return end end task.wait(3) end end)',
+        'task.spawn(function() local g=(getgenv and getgenv()) or _G if g.__JanusBootLock and (os.clock()-g.__JanusBootLock)<35 then return end g.__JanusBootLock=os.clock() if not game:IsLoaded() then game.Loaded:Wait() end local P=game:GetService("Players") while not P.LocalPlayer do task.wait(0.25) end task.wait(2) %s%slocal C=%q for i=1,60 do local ok,s=pcall(function() return game:HttpGet(%q) end) if ok and type(s)=="string" and #s>500 then if writefile then pcall(writefile,C,s) end local f=loadstring(s) if f then g.__JanusBootLock=nil f() return end end if i>=4 and isfile and readfile then local okE,ex=pcall(isfile,C) if okE and ex then local okR,cs=pcall(readfile,C) if okR and type(cs)=="string" and #cs>500 then local cf=loadstring(cs) if cf then g.__JanusBootLock=nil cf() return end end end end task.wait(i<=10 and 3 or 5) end g.__JanusBootLock=nil end)',
         envHook,
         envPing,
+        CACHE_FILE_NAME,
         GITHUB_RAW_URL
     )
 end
 
-local function queueAutoExecute()
-    if not autoExecEnabled then
-        return false
+local function queueAutoExecuteOnce()
+    if not autoExecEnabled or queuedThisTeleport then
+        return queuedThisTeleport
     end
     saveLocalConfig()
     local qFn = resolveQueueOnTeleportFn()
@@ -477,6 +724,9 @@ local function queueAutoExecute()
         return false
     end
     local ok = pcall(qFn, buildReexecBootstrap())
+    if ok then
+        queuedThisTeleport = true
+    end
     return ok
 end
 
@@ -492,7 +742,7 @@ local function readActiveErrorReason(fallbackText)
         local promptGui = CoreGui:FindFirstChild("RobloxPromptGui")
         local overlay = promptGui and promptGui:FindFirstChild("promptOverlay")
         local errPrompt = overlay and overlay:FindFirstChild("ErrorPrompt")
-        if errPrompt then
+        if errPrompt and errPrompt.Visible then
             for _, d in ipairs(errPrompt:GetDescendants()) do
                 if d:IsA("TextLabel") and (d.Name == "ErrorMessage" or d.Name == "ErrorTitle") and type(d.Text) == "string" and d.Text ~= "" then
                     if msg == "" or not msg:find(d.Text, 1, true) then
@@ -514,8 +764,9 @@ local function shouldTrySameJobId(reasonText)
     end
     local low = reasonText:lower()
     if low:find("kick") or low:find("shutdown") or low:find("closed") or low:find("restricted")
-        or low:find("idle") or low:find("same account") or low:find("264") or low:find("267")
-        or low:find("272") or low:find("273") or low:find("277") or low:find("278") or low:find("279") then
+        or low:find("idle") or low:find("same account") or low:find("full") or low:find("refresh")
+        or low:find("264") or low:find("267") or low:find("272") or low:find("273")
+        or low:find("277") or low:find("278") or low:find("279") or low:find("285") then
         return false
     end
     local errCodeOk, errCode = pcall(function()
@@ -527,48 +778,78 @@ local function shouldTrySameJobId(reasonText)
     return true
 end
 
-local function scheduleAutoRejoin(reasonText)
+local function restoreClientRenderForTeleport()
+    powerSavingReady = false
+    applyFpsSetting(false)
+    pcall(function()
+        RunService:Set3dRenderingEnabled(true)
+    end)
+end
+
+local function scheduleAutoRejoin(reasonText, isProactiveRefresh)
     if not running or not autoRejoinEnabled or isRejoining then
         return
     end
     isRejoining = true
     saveLocalConfig()
+    restoreClientRenderForTeleport()
 
-    local fullReason = readActiveErrorReason(reasonText)
-    lastStatusText = "ĐANG TỰ ĐỘNG REJOIN..."
+    local fullReason = isProactiveRefresh and tostring(reasonText or "Làm mới phiên định kỳ") or readActiveErrorReason(reasonText)
+    lastStatusText = isProactiveRefresh and "ĐANG LÀM MỚI PHIÊN..." or "ĐANG TỰ ĐỘNG REJOIN..."
     lastDetailText = "[Rejoin] " .. fullReason:sub(1, 70)
     if updateUINow then
         updateUINow(true)
     end
 
     task.spawn(function()
-        task.wait(2.5)
+        task.wait(isProactiveRefresh and 1.0 or 2.5)
         local triedSameServer = false
+        local triedNativeDoRejoin = false
         local attempt = 0
+        local desiredTeam = (targetTeamName == "Pirates") and "Pirates" or "Marines"
+        local teleportData = autoTeamEnabled and { AutoJoinTeam = desiredTeam } or nil
+
         while running and autoRejoinEnabled do
             attempt = attempt + 1
-            queuedThisTeleport = false
-            if autoExecEnabled then
-                if queueAutoExecute() then
-                    queuedThisTeleport = true
+            restoreClientRenderForTeleport()
+
+            -- Chỉ nạp queue_on_teleport ĐÚNG 1 LẦN cho tới khi OnTeleport/TeleportInitFailed báo hủy (chống cộng dồn 20-30 bản gây crash!)
+            if autoExecEnabled and not queuedThisTeleport then
+                queueAutoExecuteOnce()
+            end
+
+            if not isProactiveRefresh then
+                fullReason = readActiveErrorReason(reasonText)
+            end
+
+            -- Xóa trạng thái khóa ErrorPrompt của Roblox Client trước khi gọi TeleportService
+            pcall(function()
+                GuiService:ClearError()
+            end)
+
+            local ok = false
+            if isProactiveRefresh and not triedNativeDoRejoin then
+                triedNativeDoRejoin = true
+                local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+                local doRejoin = remotes and remotes:FindFirstChild("DoRejoin")
+                if doRejoin and doRejoin:IsA("RemoteEvent") then
+                    ok = pcall(function()
+                        doRejoin:FireServer()
+                    end)
                 end
             end
 
-            fullReason = readActiveErrorReason(reasonText)
-            local ok = false
-            if not triedSameServer and game.JobId ~= "" and shouldTrySameJobId(fullReason) then
-                triedSameServer = true
-                ok = pcall(function()
-                    TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
-                end)
-            elseif attempt % 3 == 0 then
-                ok = pcall(function()
-                    TeleportService:TeleportAsync(game.PlaceId, { LocalPlayer })
-                end)
-            else
-                ok = pcall(function()
-                    TeleportService:Teleport(game.PlaceId, LocalPlayer)
-                end)
+            if not ok then
+                if not isProactiveRefresh and not triedSameServer and game.JobId ~= "" and shouldTrySameJobId(fullReason) then
+                    triedSameServer = true
+                    ok = pcall(function()
+                        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer, nil, teleportData)
+                    end)
+                else
+                    ok = pcall(function()
+                        TeleportService:Teleport(game.PlaceId, LocalPlayer, teleportData)
+                    end)
+                end
             end
 
             lastDetailText = string.format("[Rejoin #%d] %s", attempt, fullReason:sub(1, 55))
@@ -576,11 +857,9 @@ local function scheduleAutoRejoin(reasonText)
                 updateUINow(true)
             end
 
-            if ok then
-                task.wait(6)
-            else
-                task.wait(4)
-            end
+            -- Backoff tăng dần (6s -> 9s -> 12s -> 15s) tránh bị Roblox chặn Teleport Flood khi rớt mạng ban đêm
+            local waitSec = (attempt <= 2) and 6 or ((attempt <= 5) and 10 or 15)
+            task.wait(waitSec)
         end
         isRejoining = false
     end)
@@ -594,14 +873,14 @@ local function hookErrorOverlay(overlay)
         if not (running and autoRejoinEnabled and child and child.Name == "ErrorPrompt") then
             return
         end
-        task.delay(0.15, function()
-            if running and autoRejoinEnabled and child.Parent then
-                scheduleAutoRejoin("ErrorPrompt")
+        task.delay(0.2, function()
+            if running and autoRejoinEnabled and child.Parent and child.Visible then
+                scheduleAutoRejoin("ErrorPrompt", false)
             end
         end)
         trackConn(child:GetPropertyChangedSignal("Visible"):Connect(function()
             if child.Visible and running and autoRejoinEnabled then
-                scheduleAutoRejoin("ErrorPrompt")
+                scheduleAutoRejoin("ErrorPrompt", false)
             end
         end))
     end
@@ -617,23 +896,26 @@ local function attachRejoinAndAutoExecListeners()
     trackConn(LocalPlayer.OnTeleport:Connect(function(state)
         if state == Enum.TeleportState.Started then
             saveLocalConfig()
+            restoreClientRenderForTeleport()
             if autoExecEnabled and not queuedThisTeleport then
-                if queueAutoExecute() then
-                    queuedThisTeleport = true
-                end
+                queueAutoExecuteOnce()
             end
         elseif state == Enum.TeleportState.Failed then
             queuedThisTeleport = false
         end
     end))
 
-    trackConn(TeleportService.TeleportInitFailed:Connect(function(player)
+    trackConn(TeleportService.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage)
         if player == LocalPlayer then
             queuedThisTeleport = false
-            if running and autoRejoinEnabled and isRejoining then
-                lastDetailText = "[Rejoin] Lỗi vào server cũ, đang thử server khác..."
-                if updateUINow then
-                    updateUINow(true)
+            if running and autoRejoinEnabled then
+                if isRejoining then
+                    lastDetailText = "[Rejoin] Đổi phương thức (" .. tostring(teleportResult):sub(1, 28) .. ")..."
+                    if updateUINow then
+                        updateUINow(true)
+                    end
+                elseif errorMessage and errorMessage ~= "" then
+                    scheduleAutoRejoin("TeleportFailed: " .. tostring(errorMessage):sub(1, 45), false)
                 end
             end
         end
@@ -641,13 +923,13 @@ local function attachRejoinAndAutoExecListeners()
 
     trackConn(NetworkClient.ChildRemoved:Connect(function(child)
         if running and autoRejoinEnabled and (child:IsA("ClientReplicator") or #NetworkClient:GetChildren() == 0) then
-            scheduleAutoRejoin("Ngắt kết nối NetworkClient")
+            scheduleAutoRejoin("Ngắt kết nối NetworkClient", false)
         end
     end))
 
     trackConn(GuiService.ErrorMessageChanged:Connect(function(msg)
         if running and autoRejoinEnabled and type(msg) == "string" and msg ~= "" then
-            scheduleAutoRejoin(msg:sub(1, 60))
+            scheduleAutoRejoin(msg:sub(1, 60), false)
         end
     end))
 
@@ -682,7 +964,7 @@ local function attachRejoinAndAutoExecListeners()
         local currentErr = GuiService:GetErrorMessage()
         local errCode = GuiService:GetErrorCode()
         if autoRejoinEnabled and ((type(currentErr) == "string" and currentErr ~= "") or (errCode and errCode ~= Enum.ConnectionError.OK)) then
-            scheduleAutoRejoin(currentErr)
+            scheduleAutoRejoin(currentErr, false)
         end
     end)
 end
@@ -801,7 +1083,7 @@ do
         Body = ""
     }
     local questBodyTable = {
-        username = "Gái Alime Roblox",
+        username = "Bố của janus",
         avatar_url = WEBHOOK_AVATAR_URL,
         content = "",
         allowed_mentions = ALLOWED_MENTIONS_ALL
@@ -813,7 +1095,7 @@ do
         Body = ""
     }
     local testBodyTable = {
-        username = "Bố của janus",
+        username = "Gái Alime Roblox 🐧",
         avatar_url = WEBHOOK_AVATAR_URL,
         content = "",
         allowed_mentions = ALLOWED_MENTIONS_ALL
@@ -961,126 +1243,179 @@ end
 -- ============================================================================
 -- LOGIC BAY ĐẾN TỌA ĐỘ + BUFFER 2 STUDS (NGẮT HEARTBEAT KHI ĐỨNG IM -> 0% CPU IDLE)
 -- ============================================================================
-local function clearNoclipState()
-    for i = 1, #noclipParts do
-        local part = noclipParts[i]
-        local oldCollide = savedCollideStates[part]
-        if part and part.Parent and oldCollide ~= nil then
-            part.CanCollide = oldCollide
+local stopFlying, engagePowerSavingNow
+do
+    local MAX_FORCE_VEC = Vector3.new(1e5, 1e5, 1e5)
+    local ZERO_VEC = Vector3.zero
+    local activeMover = nil
+    local noclipParts = {}
+    local savedCollideStates = {}
+    local lastStreamRequestClock = -999
+
+    local function clearNoclipState()
+        for i = 1, #noclipParts do
+            local part = noclipParts[i]
+            local oldCollide = savedCollideStates[part]
+            if part and part.Parent and oldCollide ~= nil then
+                part.CanCollide = oldCollide
+            end
+        end
+        table.clear(noclipParts)
+        table.clear(savedCollideStates)
+    end
+
+    local function applyNoclipOnce(char)
+        if not char or #noclipParts > 0 then
+            return
+        end
+        local descendants = char:GetDescendants()
+        for i = 1, #descendants do
+            local inst = descendants[i]
+            if inst:IsA("BasePart") then
+                savedCollideStates[inst] = inst.CanCollide
+                noclipParts[#noclipParts + 1] = inst
+                inst.CanCollide = false
+            end
         end
     end
-    table.clear(noclipParts)
-    table.clear(savedCollideStates)
-end
 
-local function applyNoclipOnce(char)
-    if not char or #noclipParts > 0 then
-        return
-    end
-    local descendants = char:GetDescendants()
-    for i = 1, #descendants do
-        local inst = descendants[i]
-        if inst:IsA("BasePart") then
-            savedCollideStates[inst] = inst.CanCollide
-            noclipParts[#noclipParts + 1] = inst
-            inst.CanCollide = false
+    stopFlying = function()
+        isFlying = false
+        if flyConn then
+            flyConn:Disconnect()
+            flyConn = nil
         end
-    end
-end
+        if activeMover then
+            if activeMover.Parent then
+                activeMover:Destroy()
+            end
+            activeMover = nil
+        end
 
-local function stopFlying()
-    isFlying = false
-    if flyConn then
-        flyConn:Disconnect()
-        flyConn = nil
+        local _, root, hum = refreshCharacterCache()
+        if hum then
+            hum.PlatformStand = false
+        end
+        if root then
+            root.AssemblyLinearVelocity = ZERO_VEC
+            root.AssemblyAngularVelocity = ZERO_VEC
+        end
+        clearNoclipState()
     end
-    if activeMover then
-        if activeMover.Parent then
+
+    local function ensureFlyMover(root)
+        if activeMover and activeMover.Parent == root then
+            return activeMover
+        end
+        if activeMover then
             activeMover:Destroy()
         end
-        activeMover = nil
+        local bv = Instance.new("BodyVelocity")
+        bv.Name = "JanusBotHold"
+        bv.MaxForce = MAX_FORCE_VEC
+        bv.Velocity = ZERO_VEC
+        bv.P = 1250
+        bv.Parent = root
+        activeMover = bv
+        return bv
     end
 
-    local _, root, hum = refreshCharacterCache()
-    if hum then
-        hum.PlatformStand = false
+    engagePowerSavingNow = function()
+        powerSavingReady = true
+        applyFpsSetting(lowFpsEnabled)
+        if render3dDisabled and not isRejoining then
+            pcall(function()
+                RunService:Set3dRenderingEnabled(false)
+            end)
+        end
     end
-    if root then
+
+    local function requestMiddleTownStreamHint()
+        local now = os.clock()
+        if (now - lastStreamRequestClock) < 12 then
+            return
+        end
+        lastStreamRequestClock = now
+        task.spawn(function()
+            pcall(function()
+                LocalPlayer:RequestStreamAroundAsync(TARGET_POSITION, 5)
+            end)
+        end)
+    end
+
+    local function onFlyHeartbeat(dt)
+        if not (running and botEnabled) then
+            stopFlying()
+            return
+        end
+
+        local char, root, hum = refreshCharacterCache()
+        if not (char and root and hum and hum.Health > 0) then
+            stopFlying()
+            return
+        end
+
+        local offset = TARGET_POSITION - root.Position
+        local dist = offset.Magnitude
+        if dist <= ARRIVAL_BUFFER_STUDS then
+            stopFlying()
+            if not powerSavingReady then
+                engagePowerSavingNow()
+            end
+            return
+        end
+
+        if dist > 180 then
+            requestMiddleTownStreamHint()
+        end
+
+        hum.PlatformStand = true
+        applyNoclipOnce(char)
+        ensureFlyMover(root)
+
         root.AssemblyLinearVelocity = ZERO_VEC
         root.AssemblyAngularVelocity = ZERO_VEC
-    end
-    clearNoclipState()
-end
 
-local function ensureFlyMover(root)
-    if activeMover and activeMover.Parent == root then
-        return activeMover
-    end
-    if activeMover then
-        activeMover:Destroy()
-    end
-    local bv = Instance.new("BodyVelocity")
-    bv.Name = "JanusBotHold"
-    bv.MaxForce = MAX_FORCE_VEC
-    bv.Velocity = ZERO_VEC
-    bv.P = 1250
-    bv.Parent = root
-    activeMover = bv
-    return bv
-end
-
-local function onFlyHeartbeat(dt)
-    if not (running and botEnabled) then
-        stopFlying()
-        return
+        local stepDist = math.min(dist, FLY_SPEED * math.min(dt, 0.05))
+        local nextPos = root.Position + offset.Unit * stepDist
+        local rotOnly = root.CFrame - root.CFrame.Position
+        root.CFrame = CFrame.new(nextPos) * rotOnly
     end
 
-    local char, root, hum = refreshCharacterCache()
-    if not (char and root and hum and hum.Health > 0) then
-        stopFlying()
-        return
+    local function onFlyHeartbeatSafe(dt)
+        local ok = pcall(onFlyHeartbeat, dt)
+        if not ok then
+            stopFlying()
+        end
     end
 
-    local offset = TARGET_POSITION - root.Position
-    local dist = offset.Magnitude
-    if dist <= ARRIVAL_BUFFER_STUDS then
-        stopFlying()
-        return
+    ensureFlyStarted = function()
+        if flyConn or not (running and botEnabled) or isRejoining then
+            return
+        end
+        if LocalPlayer.Team == nil then
+            if autoTeamEnabled then
+                ensureTeamSelected()
+            end
+            return
+        end
+        local char, root, hum = refreshCharacterCache()
+        if not (char and root and hum and hum.Health > 0) then
+            return
+        end
+        local dist = (TARGET_POSITION - root.Position).Magnitude
+        if dist <= REFLY_THRESHOLD_STUDS then
+            if not powerSavingReady then
+                engagePowerSavingNow()
+            end
+            return
+        end
+        if dist > 180 then
+            requestMiddleTownStreamHint()
+        end
+        isFlying = true
+        flyConn = RunService.Heartbeat:Connect(onFlyHeartbeatSafe)
     end
-
-    hum.PlatformStand = true
-    applyNoclipOnce(char)
-    ensureFlyMover(root)
-
-    root.AssemblyLinearVelocity = ZERO_VEC
-    root.AssemblyAngularVelocity = ZERO_VEC
-
-    local stepDist = math.min(dist, FLY_SPEED * math.min(dt, 0.05))
-    local nextPos = root.Position + offset.Unit * stepDist
-    local rotOnly = root.CFrame - root.CFrame.Position
-    root.CFrame = CFrame.new(nextPos) * rotOnly
-end
-
-local function onFlyHeartbeatSafe(dt)
-    local ok = pcall(onFlyHeartbeat, dt)
-    if not ok then
-        stopFlying()
-    end
-end
-
-local function ensureFlyStarted()
-    if flyConn or not (running and botEnabled) then
-        return
-    end
-    local char, root, hum = refreshCharacterCache()
-    if not (char and root and hum and hum.Health > 0) then
-        return
-    end
-    if (TARGET_POSITION - root.Position).Magnitude <= REFLY_THRESHOLD_STUDS then
-        return
-    end
-    isFlying = true
-    flyConn = RunService.Heartbeat:Connect(onFlyHeartbeatSafe)
 end
 
 trackConn(LocalPlayer.CharacterRemoving:Connect(function()
@@ -1094,6 +1429,14 @@ trackConn(LocalPlayer.CharacterAdded:Connect(function()
     cachedChar = nil
     cachedRoot = nil
     cachedHum = nil
+    task.delay(0.35, function()
+        if running and not isRejoining then
+            cleanupTeamSelectionUI()
+            if botEnabled then
+                ensureFlyStarted()
+            end
+        end
+    end)
 end))
 
 -- ============================================================================
@@ -1138,7 +1481,24 @@ end))
 -- ============================================================================
 -- NHẬN DIỆN TRẠNG THÁI NPC JANUS (100% CLIENT-SIDE, LOW-GC)
 -- ============================================================================
-local function findTesterSignPrompt()
+do
+    local MSG_WAITING_TEAM = "Chưa vào phe -> Đang tự động chọn phe Marines..."
+    local MSG_NOT_IN_TOWN_PREFIX = "Chưa ở Middle Town: "
+    local MSG_DEVBROS_CHILLING = "Janus đang trong phòng nghỉ (DevBrosChilling)"
+    local MSG_SIGN_PROMPT = "TesterSign đang bật -> Janus chưa ra quầy"
+    local MSG_EA_COMPLETED = "Tài khoản đã hoàn thành nhiệm vụ Early Access"
+    local MSG_EA_UNAVAILABLE = "Trạng thái Early Access chưa mở (available = false)"
+    local MSG_RS_HIDDEN = "Janus đang ẩn (NPCHidden = true trong ReplicatedStorage)"
+    local MSG_NOT_STREAMED = "Janus chưa xuất hiện trong Workspace.NPCs"
+    local MSG_NO_MODEL = "Không tìm thấy model robotmega superfan"
+    local MSG_ATTR_HIDDEN = "Janus đang ẩn (NPCHidden = true)"
+    local MSG_LOCKED = "Janus đang bị khóa tương tác"
+    local MSG_LOADING = "Janus đang tải dữ liệu NPC"
+    local MSG_NO_SIGN_PROMPT = "Chưa tải scene Early Access (chưa thấy TesterSignPrompt)"
+    local MSG_WAIT_EA_LOAD = "Đang chờ Early Access đồng bộ trạng thái từ server..."
+    local MSG_AVAILABLE = "Janus đã ra ngoài — Có thể nhận nhiệm vụ!"
+
+    local function findTesterSignPrompt()
     if cachedSignPrompt and cachedSignPrompt.Parent then
         return cachedSignPrompt
     end
@@ -1192,6 +1552,13 @@ local function readLoadedEarlyAccessState()
 end
 
 local function checkJanusQuestStatus()
+    if LocalPlayer.Team == nil then
+        if autoTeamEnabled then
+            ensureTeamSelected()
+        end
+        return false, MSG_WAITING_TEAM, false
+    end
+
     local currentLoc = LocalPlayer:GetAttribute("CurrentLocation")
     if currentLoc ~= "Middle Town" then
         return false, MSG_NOT_IN_TOWN_PREFIX .. tostring(currentLoc), false
@@ -1283,6 +1650,7 @@ evaluateJanus = function(triggerSource)
     end
 
     lastCanQuest = canQuest
+    lastDefiniteUnavailable = (canQuest == false and definiteUnavailable == true)
     lastStatusText = canQuest and "CÓ THỂ NHẬN NHIỆM VỤ" or "CHƯA SẴN SÀNG"
     lastDetailText = "[" .. (triggerSource or "Quét") .. "] " .. reason
 
@@ -1323,6 +1691,7 @@ evaluateJanus = function(triggerSource)
     if updateUINow then
         updateUINow(true)
     end
+end
 end
 
 -- ============================================================================
@@ -1490,7 +1859,7 @@ local function attachPassiveListeners()
 end
 
 -- ============================================================================
--- TỐI ƯU ĐỒ HỌA TỐI ĐA & DỌN MAP THỪA (TỰ CHẠY KHI KHỞI ĐỘNG)
+-- TỐI ƯU ĐỒ HỌA TỐI ĐA & DỌN MAP AN TOÀN (KHÔNG XÓA VỎ FOLDER GỐC GÂY RÒ RỈ COROUTINE)
 -- ============================================================================
 local pruneRuntimeBloat, runOptimizeGraphicsTask
 do
@@ -1500,310 +1869,453 @@ do
         InvisWall = true
     }
 
-local PROTECTED_WORLD_ORIGIN = {
-    Locations = true,
-    SafeZones = true,
-    PlayerSpawns = true,
-    EnemyRegions = true,
-    EarlyAccessBonusMomentAssets = true,
-    MiddleTownTreasureMapSteps = true,
-    PersistentParts = true
-}
+    -- Các mô hình đảo tĩnh trang trí ngoài khơi có thể xóa hẳn
+    local STATIC_DECOR_MODELS = {
+        Colosseum = true,
+        Desert = true,
+        FanArt = true,
+        Fountain = true,
+        Ice = true,
+        Magma = true,
+        Prison = true,
+        CloudPieces = true
+    }
 
-local EXTRA_ISLAND_MODELS = {
-    Colosseum = true,
-    Desert = true,
-    FanArt = true,
-    Fountain = true,
-    Ice = true,
-    Magma = true,
-    Prison = true,
-    Boats = true,
-    ChestModels = true,
-    CloudPieces = true,
-    CutParts = true,
-    FishmenBubbles = true,
-    SeaBeasts = true,
-    SeaEvents = true,
-    SlappingMinigameFolder = true,
-    ActiveFishingSpots = true
-}
+    -- Các Folder container runtime của Blox Fruits: TUYỆT ĐỐI giữ nguyên vỏ Folder (tránh treo WaitForChild của script game), chỉ xóa con bên trong!
+    local RUNTIME_CONTAINER_FOLDERS = {
+        Boats = true,
+        ChestModels = true,
+        CutParts = true,
+        FishmenBubbles = true,
+        SeaBeasts = true,
+        SeaEvents = true,
+        SlappingMinigameFolder = true,
+        ActiveFishingSpots = true
+    }
 
-local function safeDestroyInst(inst)
-    inst:Destroy()
-end
+    local WEATHER_EMITTER_NAMES = {
+        AshEmitterPart = true,
+        RainEmitterPart = true,
+        SnowEmitterPart = true,
+        Fireflies = true
+    }
 
-local function safeDisableAndDestroy(inst)
-    inst.Enabled = false
-    inst:Destroy()
-end
-
-local function safeClearMeshVisual(mesh)
-    mesh.TextureID = ""
-    mesh.RenderFidelity = Enum.RenderFidelity.Performance
-end
-
-local function safeSetLightingCompat()
-    if type(sethiddenproperty) == "function" then
-        sethiddenproperty(Lighting, "Technology", Enum.Technology.Compatibility)
-    end
-end
-
-local function hideOtherCharacterVisuals(charObj)
-    if not (charObj and charObj.Parent and charObj.Name ~= LocalPlayer.Name) then
-        return 0
-    end
-    local count = 0
-    local desc = charObj:GetDescendants()
-    for j = 1, #desc do
-        local d = desc[j]
-        if d:IsA("BasePart") or d:IsA("Decal") then
-            if d.Transparency < 1 then
-                d.Transparency = 1
-                count = count + 1
-            end
-        elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Light") or d:IsA("Highlight") then
-            if d.Enabled then
-                d.Enabled = false
-            end
-        end
-    end
-    return count
-end
-
-local function handlePostEffectOrSky(item)
-    if not (item and item.Parent) then
-        return false
-    end
-    if item:IsA("PostEffect") then
-        item.Enabled = false
-        return false
-    elseif item:IsA("Atmosphere") or item:IsA("Sky") or item:IsA("Clouds") then
-        return pcall(safeDestroyInst, item)
-    end
-    return false
-end
-
-local function attachIncrementalPruners()
-    if prunersAttached then
-        return
-    end
-    prunersAttached = true
-
-    local charsFolder = workspace:FindFirstChild("Characters")
-    if charsFolder then
-        trackConn(charsFolder.ChildAdded:Connect(function(ch)
-            if running and mapOptimized and ch.Name ~= LocalPlayer.Name then
-                task.delay(1.2, hideOtherCharacterVisuals, ch)
-            end
-        end))
+    local function safeDestroyInst(inst)
+        inst:Destroy()
     end
 
-    local worldOrigin = workspace:FindFirstChild("_WorldOrigin")
-    if worldOrigin then
-        trackConn(worldOrigin.ChildAdded:Connect(function(ch)
-            if running and mapOptimized and not PROTECTED_WORLD_ORIGIN[ch.Name] then
-                task.defer(pcall, safeDestroyInst, ch)
-            end
-        end))
+    local function safeDisableAndDestroy(inst)
+        inst.Enabled = false
+        inst:Destroy()
     end
 
-    local mapFolder = workspace:FindFirstChild("Map")
-    if mapFolder then
-        trackConn(mapFolder.ChildAdded:Connect(function(ch)
-            if running and mapOptimized and not PROTECTED_MAP_CHILDREN[ch.Name] then
-                task.defer(pcall, safeDestroyInst, ch)
-            end
-        end))
+    local function safeClearMeshVisual(mesh)
+        mesh.TextureID = ""
+        mesh.RenderFidelity = Enum.RenderFidelity.Performance
     end
 
-    trackConn(workspace.ChildAdded:Connect(function(ch)
-        if running and mapOptimized and EXTRA_ISLAND_MODELS[ch.Name] then
-            task.defer(pcall, safeDestroyInst, ch)
-        end
-    end))
-
-    trackConn(Lighting.ChildAdded:Connect(function(item)
-        if running and mapOptimized then
-            task.defer(handlePostEffectOrSky, item)
-        end
-    end))
-end
-
-pruneRuntimeBloat = function()
-    if not (running and mapOptimized) then
-        return
-    end
-    local worldOrigin = workspace:FindFirstChild("_WorldOrigin")
-    if worldOrigin then
-        for _, ch in ipairs(worldOrigin:GetChildren()) do
-            if not PROTECTED_WORLD_ORIGIN[ch.Name] then
-                pcall(safeDestroyInst, ch)
-            end
-        end
-    end
-    local mapFolder = workspace:FindFirstChild("Map")
-    if mapFolder then
-        for _, ch in ipairs(mapFolder:GetChildren()) do
-            if not PROTECTED_MAP_CHILDREN[ch.Name] then
-                pcall(safeDestroyInst, ch)
-            end
-        end
-    end
-    for _, ch in ipairs(workspace:GetChildren()) do
-        if EXTRA_ISLAND_MODELS[ch.Name] then
-            pcall(safeDestroyInst, ch)
-        end
-    end
-    local charsFolder = workspace:FindFirstChild("Characters")
-    if charsFolder then
-        for _, c in ipairs(charsFolder:GetChildren()) do
-            hideOtherCharacterVisuals(c)
-        end
-    end
-    for _, item in ipairs(Lighting:GetChildren()) do
-        handlePostEffectOrSky(item)
-    end
-end
-
-local function optimizeGraphicsAndMap()
-    local removedCount = 0
-    local tweakedCount = 0
-
-    local wsNPCs = workspace:FindFirstChild("NPCs")
-    local eaScene = workspace:FindFirstChild("EarlyAccessLocalScene")
-    local worldOrigin = workspace:FindFirstChild("_WorldOrigin")
-    local eaAssets = worldOrigin and worldOrigin:FindFirstChild("EarlyAccessBonusMomentAssets")
-    local char = LocalPlayer.Character
-
-    local function isProtected(inst)
-        if char and (inst == char or inst:IsDescendantOf(char)) then
-            return true
-        end
-        if wsNPCs and (inst == wsNPCs or inst:IsDescendantOf(wsNPCs)) then
-            return true
-        end
-        if eaScene and (inst == eaScene or inst:IsDescendantOf(eaScene)) then
-            return true
-        end
-        if eaAssets and (inst == eaAssets or inst:IsDescendantOf(eaAssets)) then
-            return true
-        end
-        return false
-    end
-
-    -- 1. Xóa các đảo khác trong Workspace.Map (giữ lại Town, WaterBase-Plane, InvisWall)
-    local mapFolder = workspace:FindFirstChild("Map")
-    if mapFolder then
-        local mapChildren = mapFolder:GetChildren()
-        for i = 1, #mapChildren do
-            local child = mapChildren[i]
-            if not PROTECTED_MAP_CHILDREN[child.Name] and pcall(safeDestroyInst, child) then
-                removedCount = removedCount + 1
-            end
+    local function safeSetLightingCompat()
+        if type(sethiddenproperty) == "function" then
+            sethiddenproperty(Lighting, "Technology", Enum.Technology.Compatibility)
         end
     end
 
-    -- 2. Xóa các cụm model đảo/biển không cần thiết ở cấp Workspace
-    local wsChildren = workspace:GetChildren()
-    for i = 1, #wsChildren do
-        local child = wsChildren[i]
-        if EXTRA_ISLAND_MODELS[child.Name] and pcall(safeDestroyInst, child) then
-            removedCount = removedCount + 1
+    local function clearContainerChildrenSafe(container)
+        if not (container and container.Parent) then
+            return 0
         end
-    end
-
-    -- 3. Dọn hiệu ứng rác trong Workspace._WorldOrigin
-    if worldOrigin then
-        local woChildren = worldOrigin:GetChildren()
-        for i = 1, #woChildren do
-            local child = woChildren[i]
-            if not PROTECTED_WORLD_ORIGIN[child.Name] and pcall(safeDestroyInst, child) then
-                removedCount = removedCount + 1
-            end
-        end
-    end
-
-    -- 4. Ẩn nhân vật người chơi khác để giảm tải GPU mobile
-    local charsFolder = workspace:FindFirstChild("Characters")
-    if charsFolder then
-        local otherChars = charsFolder:GetChildren()
-        for i = 1, #otherChars do
-            tweakedCount = tweakedCount + hideOtherCharacterVisuals(otherChars[i])
-        end
-    end
-
-    -- 5. Giảm đồ họa phần còn lại (giữ nguyên collider và ProximityPrompt của Town/JanusHideout)
-    if mapFolder then
-        local desc = mapFolder:GetDescendants()
-        for i = 1, #desc do
-            local inst = desc[i]
-            if not isProtected(inst) then
-                if inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam")
-                    or inst:IsA("Smoke") or inst:IsA("Fire") or inst:IsA("Sparkles")
-                    or inst:IsA("Explosion") or inst:IsA("PointLight") or inst:IsA("SpotLight") or inst:IsA("SurfaceLight") then
-                    if pcall(safeDisableAndDestroy, inst) then
-                        removedCount = removedCount + 1
-                    end
-                elseif inst:IsA("Decal") or inst:IsA("Texture") or inst:IsA("SurfaceAppearance") then
-                    if not inst:FindFirstAncestor("TesterSign") and pcall(safeDestroyInst, inst) then
-                        removedCount = removedCount + 1
-                    end
-                elseif inst:IsA("BasePart") then
-                    inst.CastShadow = false
-                    inst.Material = Enum.Material.SmoothPlastic
-                    inst.Reflectance = 0
-                    if inst:IsA("MeshPart") then
-                        pcall(safeClearMeshVisual, inst)
-                    end
-                    tweakedCount = tweakedCount + 1
+        local myChar = LocalPlayer.Character
+        local removed = 0
+        local children = container:GetChildren()
+        for i = 1, #children do
+            local ch = children[i]
+            if not (myChar and (ch == myChar or myChar:IsDescendantOf(ch))) then
+                if pcall(safeDestroyInst, ch) then
+                    removed = removed + 1
                 end
             end
-            if i % 350 == 0 then
-                task.wait()
+        end
+        return removed
+    end
+
+    local function stripEntityVisuals(entityObj, skipLocalPlayer)
+        if not (entityObj and entityObj.Parent) then
+            return 0
+        end
+        if skipLocalPlayer and (entityObj == LocalPlayer.Character or entityObj.Name == LocalPlayer.Name) then
+            return 0
+        end
+        local count = 0
+        local desc = entityObj:GetDescendants()
+        for j = 1, #desc do
+            local d = desc[j]
+            if d:IsA("BasePart") then
+                if d.Transparency < 1 then
+                    d.Transparency = 1
+                    count = count + 1
+                end
+                d.CastShadow = false
+                if d:IsA("MeshPart") then
+                    pcall(safeClearMeshVisual, d)
+                end
+            elseif d:IsA("Decal") or d:IsA("Texture") then
+                if d.Transparency < 1 then
+                    d.Transparency = 1
+                    count = count + 1
+                end
+            elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Light") or d:IsA("Highlight") then
+                if d.Enabled then
+                    d.Enabled = false
+                end
+            elseif d:IsA("BillboardGui") or d:IsA("SurfaceGui") then
+                if d.Enabled then
+                    d.Enabled = false
+                end
             end
         end
+        return count
     end
 
-    -- 6. Giảm Lighting, Terrain, Clouds, QualityLevel & áp dụng FPS tiết kiệm
-    Lighting.GlobalShadows = false
-    Lighting.FogEnd = 9e9
-    Lighting.Brightness = 1
-    Lighting.EnvironmentDiffuseScale = 0
-    Lighting.EnvironmentSpecularScale = 0
-    pcall(safeSetLightingCompat)
+    local function pruneWorldOriginSafe(worldOrigin)
+        if not (worldOrigin and worldOrigin.Parent) then
+            return 0
+        end
+        local cleaned = 0
+        local children = worldOrigin:GetChildren()
+        for i = 1, #children do
+            local ch = children[i]
+            local name = ch.Name
+            if WEATHER_EMITTER_NAMES[name] then
+                local desc = ch:GetDescendants()
+                for j = 1, #desc do
+                    local d = desc[j]
+                    if (d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail")) and d.Enabled then
+                        d.Enabled = false
+                        cleaned = cleaned + 1
+                    end
+                end
+            elseif name == "Folder" then
+                -- Folder tạm chứa part hiệu ứng văng của _WorldOrigin (giữ vỏ Folder, dọn con)
+                cleaned = cleaned + clearContainerChildrenSafe(ch)
+            elseif name == "Sounds" then
+                -- Dọn các Sound phát một lần đã dừng hẳn để tránh phình bộ nhớ sau >15h, giữ nguyên vỏ Sounds
+                local snds = ch:GetChildren()
+                for j = 1, #snds do
+                    local s = snds[j]
+                    if s:IsA("Sound") and not s.IsPlaying and not s.Looped then
+                        if pcall(safeDestroyInst, s) then
+                            cleaned = cleaned + 1
+                        end
+                    end
+                end
+            end
+        end
+        return cleaned
+    end
 
-    local lightChildren = Lighting:GetChildren()
-    for i = 1, #lightChildren do
-        if handlePostEffectOrSky(lightChildren[i]) then
-            removedCount = removedCount + 1
+    local function handleLightingNodeSafe(item)
+        if not (item and item.Parent) then
+            return false
+        end
+        if item:IsA("PostEffect") then
+            item.Enabled = false
+            return false
+        elseif item:IsA("Atmosphere") then
+            -- Giữ nguyên thực thể BaseAtmosphere để LightingController không lỗi reference, chỉ triệt tiêu mật độ mù
+            pcall(function()
+                item.Density = 0
+                item.Haze = 0
+                item.Glare = 0
+            end)
+            return false
+        elseif item:IsA("Clouds") then
+            return pcall(safeDestroyInst, item)
+        elseif item:IsA("Folder") then
+            local sub = item:GetDescendants()
+            for i = 1, #sub do
+                local d = sub[i]
+                if d:IsA("PostEffect") then
+                    d.Enabled = false
+                elseif d:IsA("Atmosphere") then
+                    pcall(function()
+                        d.Density = 0
+                        d.Haze = 0
+                        d.Glare = 0
+                    end)
+                end
+            end
+        end
+        return false
+    end
+
+    local function bindRuntimeContainerPruner(container)
+        if not container then
+            return
+        end
+        trackConn(container.ChildAdded:Connect(function(ch)
+            if running and mapOptimized then
+                local myChar = LocalPlayer.Character
+                if not (myChar and (ch == myChar or myChar:IsDescendantOf(ch))) then
+                    task.defer(pcall, safeDestroyInst, ch)
+                end
+            end
+        end))
+    end
+
+    local function attachIncrementalPruners()
+        if prunersAttached then
+            return
+        end
+        prunersAttached = true
+
+        local charsFolder = workspace:FindFirstChild("Characters")
+        if charsFolder then
+            trackConn(charsFolder.ChildAdded:Connect(function(ch)
+                if running and mapOptimized and ch.Name ~= LocalPlayer.Name then
+                    task.delay(1.2, stripEntityVisuals, ch, true)
+                end
+            end))
+        end
+
+        local enemiesFolder = workspace:FindFirstChild("Enemies")
+        if enemiesFolder then
+            trackConn(enemiesFolder.ChildAdded:Connect(function(enemy)
+                if running and mapOptimized then
+                    task.delay(0.8, stripEntityVisuals, enemy, false)
+                end
+            end))
+        end
+
+        for folderName in pairs(RUNTIME_CONTAINER_FOLDERS) do
+            local container = workspace:FindFirstChild(folderName)
+            if container then
+                bindRuntimeContainerPruner(container)
+            end
+        end
+
+        local mapFolder = workspace:FindFirstChild("Map")
+        if mapFolder then
+            trackConn(mapFolder.ChildAdded:Connect(function(ch)
+                if running and mapOptimized and not PROTECTED_MAP_CHILDREN[ch.Name] then
+                    task.defer(pcall, safeDestroyInst, ch)
+                end
+            end))
+        end
+
+        trackConn(workspace.ChildAdded:Connect(function(ch)
+            if not (running and mapOptimized and ch) then
+                return
+            end
+            if STATIC_DECOR_MODELS[ch.Name] then
+                task.defer(pcall, safeDestroyInst, ch)
+            elseif RUNTIME_CONTAINER_FOLDERS[ch.Name] then
+                task.defer(clearContainerChildrenSafe, ch)
+            end
+        end))
+
+        trackConn(Lighting.ChildAdded:Connect(function(item)
+            if running and mapOptimized then
+                task.defer(handleLightingNodeSafe, item)
+            end
+        end))
+    end
+
+    pruneRuntimeBloat = function()
+        compactPersistentConns()
+        if not (running and mapOptimized) then
+            return
+        end
+
+        local worldOrigin = workspace:FindFirstChild("_WorldOrigin")
+        if worldOrigin then
+            pruneWorldOriginSafe(worldOrigin)
+        end
+
+        local mapFolder = workspace:FindFirstChild("Map")
+        if mapFolder then
+            for _, ch in ipairs(mapFolder:GetChildren()) do
+                if not PROTECTED_MAP_CHILDREN[ch.Name] then
+                    pcall(safeDestroyInst, ch)
+                end
+            end
+        end
+
+        for _, ch in ipairs(workspace:GetChildren()) do
+            if STATIC_DECOR_MODELS[ch.Name] then
+                pcall(safeDestroyInst, ch)
+            elseif RUNTIME_CONTAINER_FOLDERS[ch.Name] then
+                clearContainerChildrenSafe(ch)
+            elseif ch:IsA("Tool") or (ch:IsA("Model") and ch.Name:find("Fruit", 1, true)) then
+                -- Ẩn visual vật phẩm / trái rơi ngoài map để không rò rỉ Mesh/Particle dài hạn
+                stripEntityVisuals(ch, false)
+            end
+        end
+
+        local charsFolder = workspace:FindFirstChild("Characters")
+        if charsFolder then
+            for _, c in ipairs(charsFolder:GetChildren()) do
+                stripEntityVisuals(c, true)
+            end
+        end
+
+        local enemiesFolder = workspace:FindFirstChild("Enemies")
+        if enemiesFolder then
+            for _, e in ipairs(enemiesFolder:GetChildren()) do
+                stripEntityVisuals(e, false)
+            end
+        end
+
+        for _, item in ipairs(Lighting:GetChildren()) do
+            handleLightingNodeSafe(item)
         end
     end
 
-    local terrain = workspace.Terrain
-    if terrain then
-        terrain.WaterWaveSize = 0
-        terrain.WaterWaveSpeed = 0
-        terrain.WaterReflectance = 0
-        terrain.WaterTransparency = 0
-        local clouds = terrain:FindFirstChildOfClass("Clouds")
-        if clouds and pcall(safeDestroyInst, clouds) then
-            removedCount = removedCount + 1
+    local function optimizeGraphicsAndMap()
+        local removedCount = 0
+        local tweakedCount = 0
+
+        local wsNPCs = workspace:FindFirstChild("NPCs")
+        local eaScene = workspace:FindFirstChild("EarlyAccessLocalScene")
+        local worldOrigin = workspace:FindFirstChild("_WorldOrigin")
+        local eaAssets = worldOrigin and worldOrigin:FindFirstChild("EarlyAccessBonusMomentAssets")
+        local char = LocalPlayer.Character
+
+        local function isProtected(inst)
+            if char and (inst == char or inst:IsDescendantOf(char)) then
+                return true
+            end
+            if wsNPCs and (inst == wsNPCs or inst:IsDescendantOf(wsNPCs)) then
+                return true
+            end
+            if eaScene and (inst == eaScene or inst:IsDescendantOf(eaScene)) then
+                return true
+            end
+            if eaAssets and (inst == eaAssets or inst:IsDescendantOf(eaAssets)) then
+                return true
+            end
+            return false
         end
-        if type(sethiddenproperty) == "function" then
-            pcall(sethiddenproperty, terrain, "Decoration", false)
+
+        -- 1. Xóa các đảo khác trong Workspace.Map (giữ lại Town, WaterBase-Plane, InvisWall)
+        local mapFolder = workspace:FindFirstChild("Map")
+        if mapFolder then
+            local mapChildren = mapFolder:GetChildren()
+            for i = 1, #mapChildren do
+                local child = mapChildren[i]
+                if not PROTECTED_MAP_CHILDREN[child.Name] and pcall(safeDestroyInst, child) then
+                    removedCount = removedCount + 1
+                end
+            end
         end
+
+        -- 2. Xóa đảo trang trí tĩnh & dọn sạch con bên trong các Folder runtime (GIỮ VỎ FOLDER!)
+        local wsChildren = workspace:GetChildren()
+        for i = 1, #wsChildren do
+            local child = wsChildren[i]
+            if STATIC_DECOR_MODELS[child.Name] then
+                if pcall(safeDestroyInst, child) then
+                    removedCount = removedCount + 1
+                end
+            elseif RUNTIME_CONTAINER_FOLDERS[child.Name] then
+                removedCount = removedCount + clearContainerChildrenSafe(child)
+            end
+        end
+
+        -- 3. Dọn hiệu ứng thời tiết / âm thanh rác trong Workspace._WorldOrigin mà KHÔNG phá 35 Folder cấu trúc
+        if worldOrigin then
+            removedCount = removedCount + pruneWorldOriginSafe(worldOrigin)
+        end
+
+        -- 4. Ẩn nhân vật người chơi khác & quái trong Workspace.Enemies để chống phình Texture/Mesh RAM sau >18h
+        local charsFolder = workspace:FindFirstChild("Characters")
+        if charsFolder then
+            local otherChars = charsFolder:GetChildren()
+            for i = 1, #otherChars do
+                tweakedCount = tweakedCount + stripEntityVisuals(otherChars[i], true)
+            end
+        end
+
+        local enemiesFolder = workspace:FindFirstChild("Enemies")
+        if enemiesFolder then
+            local enemies = enemiesFolder:GetChildren()
+            for i = 1, #enemies do
+                tweakedCount = tweakedCount + stripEntityVisuals(enemies[i], false)
+            end
+        end
+
+        -- 5. Giảm đồ họa phần còn lại (giữ nguyên collider và ProximityPrompt của Town/JanusHideout)
+        if mapFolder then
+            local desc = mapFolder:GetDescendants()
+            for i = 1, #desc do
+                local inst = desc[i]
+                if not isProtected(inst) then
+                    if inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam")
+                        or inst:IsA("Smoke") or inst:IsA("Fire") or inst:IsA("Sparkles")
+                        or inst:IsA("Explosion") or inst:IsA("PointLight") or inst:IsA("SpotLight") or inst:IsA("SurfaceLight") then
+                        if pcall(safeDisableAndDestroy, inst) then
+                            removedCount = removedCount + 1
+                        end
+                    elseif inst:IsA("Decal") or inst:IsA("Texture") or inst:IsA("SurfaceAppearance") then
+                        if not inst:FindFirstAncestor("TesterSign") and pcall(safeDestroyInst, inst) then
+                            removedCount = removedCount + 1
+                        end
+                    elseif inst:IsA("BasePart") then
+                        inst.CastShadow = false
+                        inst.Material = Enum.Material.SmoothPlastic
+                        inst.Reflectance = 0
+                        if inst:IsA("MeshPart") then
+                            pcall(safeClearMeshVisual, inst)
+                        end
+                        tweakedCount = tweakedCount + 1
+                    end
+                end
+                if i % 350 == 0 then
+                    task.wait()
+                end
+            end
+        end
+
+        -- 6. Giảm Lighting, Terrain, Clouds, QualityLevel & áp dụng FPS tiết kiệm
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 9e9
+        Lighting.Brightness = 1
+        Lighting.EnvironmentDiffuseScale = 0
+        Lighting.EnvironmentSpecularScale = 0
+        pcall(safeSetLightingCompat)
+
+        local lightChildren = Lighting:GetChildren()
+        for i = 1, #lightChildren do
+            if handleLightingNodeSafe(lightChildren[i]) then
+                removedCount = removedCount + 1
+            end
+        end
+
+        local terrain = workspace.Terrain
+        if terrain then
+            terrain.WaterWaveSize = 0
+            terrain.WaterWaveSpeed = 0
+            terrain.WaterReflectance = 0
+            terrain.WaterTransparency = 0
+            local clouds = terrain:FindFirstChildOfClass("Clouds")
+            if clouds and pcall(safeDestroyInst, clouds) then
+                removedCount = removedCount + 1
+            end
+            if type(sethiddenproperty) == "function" then
+                pcall(sethiddenproperty, terrain, "Decoration", false)
+            end
+        end
+
+        pcall(function()
+            settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+        end)
+
+        mapOptimized = true
+        attachIncrementalPruners()
+        if powerSavingReady then
+            applyFpsSetting(lowFpsEnabled)
+        end
+        return removedCount, tweakedCount
     end
-
-    pcall(function()
-        settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
-    end)
-
-    mapOptimized = true
-    attachIncrementalPruners()
-    applyFpsSetting(lowFpsEnabled)
-    return removedCount, tweakedCount
-end
 
     runOptimizeGraphicsTask = function()
         if isOptimizing or not running then
@@ -2164,11 +2676,7 @@ local function createUI()
     local copyAutoExecBtn = makeButton(row4, UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0), "Cài / Chép AutoExec", Color3.fromRGB(78, 92, 138))
 
     local renderBtn = makeButton(body, UDim2.new(1, 0, 0, 24), nil, render3dDisabled and "3D Render: ĐANG TẮT (Siêu nhẹ GPU - Bấm để bật)" or "3D Render: ĐANG BẬT (Tắt để treo 24/7 siêu nhẹ)", render3dDisabled and COLOR_BTN_RENDER_OFF or COLOR_BTN_RENDER_ON, 10)
-    if render3dDisabled then
-        pcall(function()
-            RunService:Set3dRenderingEnabled(false)
-        end)
-    end
+    -- Không tắt 3D Render ngay khi chưa chọn phe / chưa bay tới Middle Town để tránh kẹt Streaming trên Mobile
 
     -- Cache giá trị UI trước đó để tránh gán Property lặp gây tốn CPU/bridge
     local prevBadgeText, prevBadgeColor
@@ -2201,7 +2709,7 @@ local function createUI()
 
         local _, root = refreshCharacterCache()
         local distText = "--"
-        local moveState = "Đứng chờ"
+        local moveState = (LocalPlayer.Team == nil and autoTeamEnabled) and ("Đang chọn phe " .. tostring(targetTeamName)) or "Đứng chờ"
         if root then
             local d = (root.Position - TARGET_POSITION).Magnitude
             local roundedD = math.floor(d * 2 + 0.5) / 2
@@ -2412,37 +2920,69 @@ local function createUI()
 end
 
 -- ============================================================================
--- KHỞI CHẠY HỆ THỐNG (TỰ ĐỌC CONFIG, ĐỒNG BỘ GIỜ NGOÀI, TỰ CÀI AUTOEXEC & REJOIN)
+-- KHỞI CHẠY HỆ THỐNG (TỰ ĐỌC CONFIG, TỰ CHỌN PHE MARINES, CACHE & AUTO-REJOIN)
 -- ============================================================================
 loadLocalConfig()
 if autoExecEnabled then
     pcall(installAutoExecFile)
+    warmLocalScriptCache()
 end
-applyFpsSetting(lowFpsEnabled)
 task.spawn(extTime.sync, true)
 createUI()
+bindTeamSelectionWatchers()
 attachRejoinAndAutoExecListeners()
 attachPassiveListeners()
+ensureTeamSelected()
 ensureFlyStarted()
 evaluateJanus("Khởi tạo")
 
--- Tự động giảm hết đồ họa ngay khi bật (chờ Map/Town tải tối đa 5s để dọn sạch triệt để)
+-- Tự động giảm hết đồ họa sau khi đã chọn phe Marines + bay tới gần Middle Town (chờ tối đa 35s để Town stream đầy đủ)
 if AUTO_OPTIMIZE_ON_START then
     task.spawn(function()
-        local mapObj = workspace:FindFirstChild("Map")
         local waitStart = os.clock()
-        while running and (os.clock() - waitStart) < 5 do
-            if mapObj and mapObj:FindFirstChild("Town") then
-                break
+        while running and (os.clock() - waitStart) < 35 do
+            if LocalPlayer.Team ~= nil then
+                local mapObj = workspace:FindFirstChild("Map")
+                local _, root = refreshCharacterCache()
+                if mapObj and mapObj:FindFirstChild("Town") and root and (root.Position - TARGET_POSITION).Magnitude <= 60 then
+                    break
+                end
             end
-            task.wait(0.25)
-            mapObj = workspace:FindFirstChild("Map")
+            task.wait(0.35)
         end
         if not running then
             return
         end
         pcall(runOptimizeGraphicsTask)
+        if running and not isRejoining and not powerSavingReady then
+            engagePowerSavingNow()
+        end
     end)
+else
+    task.delay(15, function()
+        if running and not isRejoining and not powerSavingReady then
+            engagePowerSavingNow()
+        end
+    end)
+end
+
+local function canSafelyProactiveRefresh()
+    if not (proactiveRefreshEnabled and autoRejoinEnabled and autoExecEnabled) then
+        return false
+    end
+    if isRejoining or isSendingWebhook or isSelectingTeam then
+        return false
+    end
+    -- Chỉ chủ động Rejoin làm sạch RAM khi chắc chắn Executor có cơ chế tự chạy lại (queue_on_teleport hoặc AutoExec đã cài)
+    if not (resolveQueueOnTeleportFn() ~= nil or autoExecState.installed) then
+        return false
+    end
+    local uptimeSec = os.clock() - startClock
+    if uptimeSec < (proactiveRefreshHours * 3600) then
+        return false
+    end
+    -- Chỉ thực hiện vào đúng lúc Janus chắc chắn đang ẩn / nghỉ để không bao giờ bỏ lỡ đợt spawn
+    return (lastCanQuest == false and lastDefiniteUnavailable == true)
 end
 
 local function runMonitorTick()
@@ -2451,19 +2991,46 @@ local function runMonitorTick()
         saveLocalConfig()
     end
 
-    -- Kiểm tra dự phòng nếu bị ngắt kết nối mà sự kiện Prompt không kích hoạt kịp
+    -- 1. Kiểm tra dự phòng mất kết nối (cả ErrorCode, ErrorPrompt ẩn VÀ đứt ngầm ClientReplicator ở mốc 18-20h)
     if autoRejoinEnabled and not isRejoining then
         local okErr, errCode = pcall(function()
             return GuiService:GetErrorCode()
         end)
         if okErr and errCode ~= nil and errCode ~= Enum.ConnectionError.OK then
-            scheduleAutoRejoin("ConnectionError: " .. tostring(errCode))
+            scheduleAutoRejoin("ConnectionError: " .. tostring(errCode), false)
+            return
+        end
+
+        if (os.clock() - startClock) > 30 then
+            local okNet, netCount = pcall(function()
+                return #NetworkClient:GetChildren()
+            end)
+            if okNet and netCount == 0 then
+                zeroReplicatorTicks = zeroReplicatorTicks + 1
+                if zeroReplicatorTicks >= 4 then
+                    zeroReplicatorTicks = 0
+                    scheduleAutoRejoin("Mất ClientReplicator (Đứt kết nối ngầm)", false)
+                    return
+                end
+            else
+                zeroReplicatorTicks = 0
+            end
+        end
+
+        -- 2. Chủ động làm mới phiên (Proactive Refresh ~14h) giải phóng 100% RAM C++ trước ngưỡng crash 18-20h
+        if canSafelyProactiveRefresh() then
+            scheduleAutoRejoin(string.format("Làm mới RAM định kỳ (%dh)", proactiveRefreshHours), true)
             return
         end
     end
 
+    -- 3. Tự động chọn phe Marines bất cứ khi nào chưa vào phe (vừa load script / vừa rejoin xong)
+    if autoTeamEnabled and not isRejoining and LocalPlayer.Team == nil then
+        ensureTeamSelected()
+    end
+
     if botEnabled and not isRejoining then
-        if not isFlying then
+        if not isFlying and LocalPlayer.Team ~= nil then
             ensureFlyStarted()
         end
 
